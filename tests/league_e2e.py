@@ -79,15 +79,14 @@ with sync_playwright() as pw:
             a.click('#bench [data-i="0"]')
             a.click('#front [data-i="6"]')
             assert a.locator('#tField b').inner_text() == '4/4'
-            assert a.locator('#zfN').inner_text() == '0'
-            assert a.locator('#zbN').inner_text() == '4'
+            assert a.evaluate('FA.shopHost.run().front.filter(Boolean).length') == 0
+            assert a.evaluate('FA.shopHost.run().back.filter(Boolean).length') == 4
             drawer = a.locator('#shopDrawer')
-            folded = 'fold' in drawer.get_attribute('class').split()
+            folded = 'hidden' in drawer.get_attribute('class').split()
             a.click('#bShop')
-            a.wait_for_function('folded => document.querySelector("#shopDrawer").classList.contains("fold") !== folded', arg=folded)
-            a.wait_for_function('!document.querySelector("#shopDrawer").matches(".dr-in,.dr-out")')
+            a.wait_for_function('folded => document.querySelector("#shopDrawer").classList.contains("hidden") !== folded', arg=folded)
             a.click('#bShop')
-            a.wait_for_function('folded => document.querySelector("#shopDrawer").classList.contains("fold") === folded', arg=folded)
+            a.wait_for_function('folded => document.querySelector("#shopDrawer").classList.contains("hidden") === folded', arg=folded)
             a.screenshot(path=f'{OUT}/02_shop_A.png')
             info = a.inner_text('#enemyInfo'); print('A 商店資訊列：', info.replace('\n', ' '))
             assert '敵強化' not in info, '連線自走棋不該顯示敵強化'
