@@ -2,7 +2,7 @@
 # 先在 repo 根目錄開：python3 -m http.server 8851
 # 兩個分頁各帶遙控炸彈＋幻影劍士。輪到有可點角色的一方：本機預演（aimRelease）→ 飛行中用真的滑鼠點畫面 → 送出帶 tap 的 move，
 # 檢查：move 有 tap 欄位、兩端 hash 相同、兩端 tapLog 相同（seat1 是翻轉畫面，順便驗證座標翻轉）。其餘發用 AI（也可能帶 tap）。
-import sys, os, time, json
+import sys, os, time, json, shutil
 from playwright.sync_api import sync_playwright
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/taptest'
@@ -50,7 +50,7 @@ PICK = '''seat => { const B = FA.online.battle(), av = FA.battle.avail(B, seat).
   return { idx: m.i, angle: Math.atan2(best.y - m.y, best.x - m.x), id: m.id }; }'''
 
 with sync_playwright() as pw:
-    br = pw.chromium.launch(executable_path='/usr/bin/google-chrome', headless=os.environ.get('HEADED') != '1', args=['--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'])
+    br = pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'), headless=os.environ.get('HEADED') != '1', args=['--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'])
     ctx = br.new_context(viewport={'width': 844, 'height': 390})
     ctx.add_init_script("localStorage.setItem('fa_tut', JSON.stringify({skip: 1}))")
     a = open_page(ctx, 'A')

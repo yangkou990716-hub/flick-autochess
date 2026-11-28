@@ -21,15 +21,34 @@ localStorage.setItem('fa_tut', JSON.stringify({skip: 1}));
 (() => {
   const raf = window.requestAnimationFrame.bind(window), Q = window.__perf = { on: false, work: [], gap: [], ph: [], dr: [], st: [], sn: [], cd: 0, cs: 0, cn: 0, last: 0, cur: 0, tick: 0, timers: 0, intervals: 0 };
   let pend = [], sched = false, prevEnemy = false;
-  Q.enemyWork = []; Q.enemyGap = [];
+  Q.enemyWork = []; Q.enemyGap = []; Q.peaks = [];
   const enemyAim = () => {
     if (!Q.on || !window.FA || !FA.debug) return false;
     const b = FA.debug().battle;
     return !!b && b.phase === 'aim' && b.turn === 1;
   };
-  const flush = ts => { sched = false; const list = pend; pend = []; const t0 = performance.now(), enemy = enemyAim(); Q.cd = Q.cs = Q.cn = 0;
+  const flush = ts => {
+    sched = false;
+    const list = pend, t0 = performance.now(), enemy = enemyAim();
+    pend = [];
+    Q.cd = Q.cs = Q.cn = 0;
     for (const f of list) { try { f(ts); } catch (e) { setTimeout(() => { throw e; }); } }
-    const w = performance.now() - t0; if (enemy) Q.enemyWork.push(w); if (prevEnemy && Q.on) Q.enemyGap.push(ts - Q.last); prevEnemy = enemy; if (Q.on) { let ph = ''; try { const b = FA.debug().battle; ph = b ? b.phase + b.turn : ''; } catch (e) { } Q.work.push(w); Q.ph.push(ph); Q.dr.push(Q.cd); Q.st.push(Q.cs); Q.sn.push(Q.cn); if (Q.last) Q.gap.push(ts - Q.last); } Q.last = ts; };
+    const work = performance.now() - t0, gap = ts - Q.last;
+    if (enemy) Q.enemyWork.push(work);
+    if (prevEnemy && Q.on) Q.enemyGap.push(gap);
+    prevEnemy = enemy;
+    if (Q.on) {
+      const b = FA.debug().battle, phase = b ? b.phase + b.turn : '';
+      Q.work.push(work); Q.ph.push(phase); Q.dr.push(Q.cd); Q.st.push(Q.cs); Q.sn.push(Q.cn);
+      if (Q.last) Q.gap.push(gap);
+      if (work >= 50 || gap >= 100) {
+        const v = FA.view;
+        Q.peaks.push({ work, draw: Q.cd, step: Q.cs, gap, phase,
+          parts: v.parts.length, cutin: !!v.cutin, banner: !!v.banner, lowFx: v.lowFx });
+      }
+    }
+    Q.last = ts;
+  };
   window.requestAnimationFrame = f => { pend.push(f); if (!sched) { sched = true; raf(flush); } return ++Q.tick; };
   const st = window.setTimeout, si = window.setInterval, ct = window.clearTimeout, ci = window.clearInterval, live = new Set(), liveI = new Set();
   window.setTimeout = (f, ms, ...a) => { const id = st(() => { live.delete(id); typeof f === 'function' ? f(...a) : 0; }, ms); live.add(id); return id; };
@@ -125,7 +144,7 @@ def bench_enemy_turn(p, cdp):
             };
             FA.settings.speed = 1;
         }""", seed)
-        p.click('#bDuel'); p.fill('#duelCode', code); p.click('#modalBox button.go')
+        p.click('#bMenu'); p.click('#bDuel'); p.fill('#duelCode', code); p.click('#modalBox button.go')
         # 先畫出場地與棋子，再由我方原地出手，量進入敵方回合的幀。
         p.evaluate("""async () => {
             for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
@@ -195,6 +214,7 @@ with sync_playwright() as pw:
             time.sleep(0.3); p.screenshot(path=f'{OUT}/battle_moving.png'); shot_png = True
         time.sleep(0.05)
     p.evaluate('window.__perf.on = false; window.__keep = false')
+    assert len(shots) == 14, f'戰鬥壓測只完成 {len(shots)} 次出手'
     w = p.evaluate('window.__perf.work'); g = p.evaluate('window.__perf.gap'); ph = p.evaluate('window.__perf.ph')
     mv = [x for x, f in zip(w, ph) if f.startswith('moving')]
     dr = p.evaluate('window.__perf.dr'); stm = p.evaluate('window.__perf.st'); sn = p.evaluate('window.__perf.sn')
@@ -204,7 +224,9 @@ with sync_playwright() as pw:
     est = [d + per * 4 + max(0, x - d - s) for x, d, s in zip(mv, drm, stmm)]
     print('  飛行中 繪製', summ(drm), f'｜物理每步 {per:.3f}ms', '｜估計 60fps 幀成本（繪製＋4 步＋其他）', summ(est))
     print(f'CPU 節流 {RATE}x｜戰鬥（6v6 全 3 星、大招、2x 播放）出手 {len(shots)}：每幀 JS 全部', summ(w), '｜飛行中', summ(mv), '｜幀間隔', summ(g), '｜lowFx', p.evaluate('FA.view.lowFx'), '繪製平均', round(p.evaluate('FA.view.drawMs || 0'), 2))
-    res = {'battle_work': summ(w), 'battle_work_moving': summ(mv), 'battle_gap': summ(g), 'battle_draw_moving': summ(drm), 'step_ms': per, 'battle_est_frame': summ(est)}
+    peaks = p.evaluate('window.__perf.peaks')
+    print('  戰鬥最長 JS 幀', sorted(peaks, key=lambda f: f['work'], reverse=True)[:5])
+    res = {'battle_peaks': peaks, 'battle_work': summ(w), 'battle_work_moving': summ(mv), 'battle_gap': summ(g), 'battle_draw_moving': summ(drm), 'step_ms': per, 'battle_est_frame': summ(est)}
     # 打完這場
     cdp.send('Emulation.setCPUThrottlingRate', {'rate': 1})
     while True:
@@ -257,3 +279,4 @@ with sync_playwright() as pw:
     br.close()
 
 print('console 錯誤：', errors if errors else '無')
+assert not errors, errors
