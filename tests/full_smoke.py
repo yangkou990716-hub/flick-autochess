@@ -4,7 +4,7 @@
 # 段落：a0 單人 A0 打到結束｜a5 單人 A5 打到結束｜hot 同手機 2 人｜duel 隊伍代碼對戰｜codex 圖鑑每個分頁｜tut 教學重看｜
 #       pause 暫停／繼續／切背景｜reload 重新整理後讀檔續玩｜old 舊版存檔／損毀存檔／localStorage 寫滿｜net 連線 1v1｜league 連線自走棋 3 人
 # 收集所有 console error、pageerror、未處理的 promise（unhandledrejection），有就失敗。
-import sys, os, time, json, math, random
+import sys, os, time, json, math, random, shutil
 from playwright.sync_api import sync_playwright
 
 TUTNEXT = "(() => { const bs = [...document.querySelectorAll('#uxTut button')].filter(b => b.offsetParent && !/跳過/.test(b.textContent)); const b = bs[bs.length - 1]; if (b) { b.click(); return true; } return false; })()"
@@ -121,7 +121,7 @@ def start_single(p, asc):
 import atexit
 atexit.register(lambda: errors and print('收集到的錯誤：', '\n'.join(errors[:10])))
 with sync_playwright() as pw:
-    br = pw.chromium.launch(executable_path='/usr/bin/google-chrome', headless=os.environ.get('HEADED') != '1',
+    br = pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'), headless=os.environ.get('HEADED') != '1',
                             args=['--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'])
 
     # ---------- 單人 A0／A5 打到結束 ----------
@@ -364,7 +364,10 @@ with sync_playwright() as pw:
     # ---------- 實際播放（不帶 qafast）：畫面每幀都畫，含低階手機降特效模式 ----------
     if want('live'):
         ctx = new_ctx(br); p = hook(ctx.new_page(), 'live')
-        p.goto(ROOT); p.wait_for_function('window.FA && FA.debug'); p.evaluate('FA.settings.speed = 2')
+        p.goto(ROOT); p.wait_for_function('window.FA && FA.debug')
+        # 實際播放照樣測 A3，先建立已通關 A0～A2 的局外進度。
+        p.evaluate("localStorage.setItem('fa_meta', JSON.stringify({...FA.meta.state(), clears: [0, 1, 2]}))")
+        p.reload(); p.wait_for_function('window.FA && FA.debug'); p.evaluate('FA.settings.speed = 2')
         p.select_option('#selAsc', '3'); p.click('#btnNew')
         for k in range(2):
             if k == 1: p.evaluate('FA.view.lowFx = true; FA.view.drawMs = 99')  # 第 2 場強制低特效

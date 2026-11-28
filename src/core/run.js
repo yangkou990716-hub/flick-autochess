@@ -7,7 +7,7 @@
 
   function pickN(r, arr, n) { const a = arr.slice(), out = []; while (out.length < n && a.length) out.push(a.splice(R().int(r.rng, a.length), 1)[0]); return out; }
 
-  function newRun(seed, asc) {
+  function newRun(seed, asc, allow = () => true) {
     const c = C(), A = RD().ascensions ? RD().ascensions[asc || 0] : { threat: 0, hp: c.squadHp };
     const r = { v: 3, rng: { s: seed | 0 }, plane: 1, step: 0, stage: 0, asc: asc || 0, hp: A.hp, maxHp: A.hp, gold: c.startGold, level: 1, xp: 0, streak: 0,
       front: Array(c.maxFront).fill(null), back: Array(c.maxBack || 3).fill(null), bench: Array(c.benchSize).fill(null),
@@ -17,7 +17,7 @@
     r.bossVar = R().int(r.rng, D().enemies.bosses[0].length);
     initCons(r, A); // ---- 道具 ----
     r.ecoRng = { s: ((seed | 0) ^ 0x2c1b3c6d) | 0 }; ecoNode(r); // ---- 經濟擴充 ----
-    r.pending = { type: 'opener', options: pickN(r, Object.keys(RD().openers), 3) };
+    r.pending = { type: 'opener', options: pickN(r, Object.keys(RD().openers).filter(id => allow('opener', id)), 3) };
     rollAffixes(r, seed); // ---- 敵人詞綴 ----
     rollShop(r, true);
     return r;
@@ -269,13 +269,13 @@
   }
 
   // 回傳 'battle' 代表要開戰
-  function choose(r, i) {
+  function choose(r, i, allow) {
     const p = r.pending; if (!p) return null;
     const id = p.options[i];
     r.pending = null;
     if (p.type === 'armory') { pickArmory(r, p, i); return null; } // ---- 道具 ----
     if (p.type === 'carrier') { pickCarrier(r, p, i); return null; } // ---- 補給 ----
-    if (p.type === 'opener') { r.opener = id; applyFx(r, RD().openers[id].fx); if (RD().openers[id].fx.bonusPick) r.futures.push({ at: 0, tier: RD().openers[id].fx.bonusPick }); r.pending = { type: 'env', options: envOptions(r) }; }
+    if (p.type === 'opener') { r.opener = id; applyFx(r, RD().openers[id].fx); if (RD().openers[id].fx.bonusPick) r.futures.push({ at: 0, tier: RD().openers[id].fx.bonusPick }); r.pending = { type: 'env', options: envOptions(r, allow) }; }
     else if (p.type === 'env') { r.env = id; envPicked(r); askStrategy(r); }
     else if (p.type === 'path') {
       if (efx(r).perNodeAtk) r.evoN = (r.evoN || 0) + 1; // ---- 經濟擴充 ----：進化演算法
@@ -334,7 +334,7 @@
     return { name: (enc ? `遭遇${enc.name}・` : '') + a.name, rules: [], front: fr.map(mk), back: a.back.slice(0, df.back).map(mk) };
   }
 
-  function startBattle(r) {
+  function startBattle(r, onDeploy) {
     const en = enemyTeam(r), s = sfx(r);
     affixEnemy(r, en); // ---- 敵人詞綴 ----
     r.enemy = { name: en.name, boss: !!en.boss, rules: en.rules, reward: !!en.reward };
@@ -346,6 +346,7 @@
       pExt: econExt(r, battleExt(s)), eExt, eNoShots: !!en.reward, extraMoves: en.boss ? C().bossMovesAdd : 0,
       seed: Math.floor(R().next(r.rng) * 2 ** 31) });
     if (!en.reward) pinpoint(r, b); // ---- 經濟擴充 ----：定點爆破
+    onDeploy?.(en.front.concat(en.back));
     return b;
   }
 
@@ -547,8 +548,8 @@
   const eco = r => r.ecoRng || (r.ecoRng = { s: ((r.rng.s | 0) ^ 0x2c1b3c6d) | 0 });
   const note = (r, t) => (r.econNotes = r.econNotes || []).push(t);
   function hasFx(r, k) { for (const id of r.strats || []) { const S = RD().strategies[id]; if (S && S.fx[k] != null) return S.fx[k]; } return null; }
-  function envOptions(r) { // 概念股在選項裡最多 1 個
-    const E = RD().envs, keys = Object.keys(E), con = keys.filter(k => E[k].concept);
+  function envOptions(r, allow = () => true) { // 概念股在選項裡最多 1 個
+    const E = RD().envs, keys = Object.keys(E).filter(id => allow('env', id)), con = keys.filter(k => E[k].concept);
     return pickN(r, keys.filter(k => !E[k].concept).concat(con.length ? [R().pick(eco(r), con)] : []), 3);
   }
   function envPicked(r) {

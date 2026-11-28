@@ -1,6 +1,7 @@
 // 介面流程：標題 → 開局詞綴 → 投資環境 → 商店 ⇄ 節點（戰鬥/精英/獎勵/首領）→ 投資策略；存檔、暫停、輸入
 (function () {
   const FA = globalThis.FA, D = FA.DATA, C = D.config, RD = D.run, V = FA.view, RUN = FA.run;
+  const META = FA.meta;
   const $ = id => document.getElementById(id), KEY = 'flick_autochess_save_v2';
   let run = null, battle = null, sel = null, screen = 'title', paused = false, ai = null, drag = null, hs = null, mode = 'run', duelName = '';
   const ui = { aim: null, msg: '' };
@@ -50,6 +51,10 @@
       s.hs.cur = Math.max(0, Math.min(s.hs.players.length - 1, s.hs.cur | 0));
       s.hs.players.forEach((p, i) => { p.name = String(p.name || 'P' + (i + 1)); p.seen = p.seen | 0; p.done = !!p.done; });
     } else if (!(s.run = RUN.migrate(s.run))) return null;
+    const runs = s.hs ? s.hs.players.map(p => p.run) : [s.run];
+    runs.forEach(r => {
+      if (r.over && !r.meta) r.meta = { achievements: [], unlocks: [], legacyComplete: true };
+    });
     if (s.battle && !RUN.battleOk(s.battle)) { s.battle = null; s.dropped = true; }
     if (s.bst && typeof s.bst !== 'object') s.bst = null;
     return s;
@@ -150,11 +155,26 @@
   const choiceCls = (type, id) => 'm-' + (type === 'strategy' ? RD.strategies[id].tier : type);
   const choiceTitle = { opener: '選擇開局詞綴', env: '投資環境（持續整局）', path: '選擇路線', supply: '補給 3 選 1', encounter: '遭遇：選擇難度', strategy: '投資策略' };
   Object.assign(choiceTitle, { carrier: '補給：選 1 隻（連裝備）', armory: '武裝箱：3 選 1' }); // ---- 道具 ---- / ---- 補給 ----
+  function metaSummary(r) {
+    const achievements = D.meta.achievements.filter(a => r.meta?.achievements?.includes(a.id));
+    const unlocks = META.unlockNames(r.meta?.unlocks);
+    return (unlocks.length ? '<p>🔓 新解鎖<br>' + unlocks.join('、') + '</p>' : '') +
+      (achievements.length ? '<p>🏅 新成就<br>' + achievements.map(a => a.name).join('、') + '</p>' : '');
+  }
+  function lockedChoice(type, id) {
+    return '<span class="meta-lock">🔒 ' + META.condition(type, id) + '</span>';
+  }
+  function lockedOptions(type) {
+    const catalog = type === 'opener' ? RD.openers : type === 'env' ? RD.envs : null;
+    const locked = Object.keys(catalog || {}).filter(id => !META.unlocked(type, id));
+    return locked.length ? '<details class="meta-options"><summary>🔒 解鎖條件</summary>' +
+      locked.map(id => '<div>' + catalog[id].name + '　' + lockedChoice(type, id) + '</div>').join('') + '</details>' : '';
+  }
   function flow() {
     if (!run) return;
     if (hs) {
       const me = hs.players[hs.cur];
-      if (run.over && !me.done) { me.done = true; save(); return modal(`<h2>${me.name}：${run.over === 'win' ? '🏆 通關！' : '☠ 小隊血量歸零'}</h2>打到第 ${run.plane} 位面・第 ${run.stage} 個節點`, [{ t: '繼續', cls: 'go', f: flow }]); }
+      if (run.over && !me.done) { META.finish(run); me.done = true; save(); return modal(`<h2>${me.name}：${run.over === 'win' ? '🏆 通關！' : '☠ 小隊血量歸零'}</h2>打到第 ${run.plane} 位面・第 ${run.stage} 個節點${metaSummary(run)}`, [{ t: '繼續', cls: 'go', f: flow }]); }
       if (!run.pending && (run.over || run.stage !== me.seen)) {
         me.seen = run.stage;
         const alive = hs.players.filter(p => !p.run.over);
@@ -168,15 +188,19 @@
         return modal(`<h2>輪到 ${hs.players[k].name}</h2>把手機交給 ${hs.players[k].name}`, [{ t: '開始', cls: 'go', f: () => { show('shop'); renderShop(); flow(); } }]);
       }
     } else if (run.over) {
-      const won = run.over === 'win'; clearSave();
-      return modal(`<h2 class="res-h ${won ? 'win' : 'lose'}">${won ? '🏆 通關！' : '☠ 小隊血量歸零'}</h2>難度 ${RD.ascensions[run.asc || 0].name}・打到第 ${run.plane} 位面・第 ${run.stage} 個節點<br>投資策略 ${run.strats.length} 張`, [{ t: '回標題', f: toTitle }]);
+      const won = run.over === 'win'; META.finish(run);
+      return modal(`<h2 class="res-h ${won ? 'win' : 'lose'}">${won ? '🏆 通關！' : '☠ 小隊血量歸零'}</h2>難度 ${RD.ascensions[run.asc || 0].name}・打到第 ${run.plane} 位面・第 ${run.stage} 個節點<br>投資策略 ${run.strats.length} 張${metaSummary(run)}`, [{ t: '回標題', f: () => { clearSave(); run = null; toTitle(); } }]);
     }
     const p = run.pending;
     if (p) {
+      if (['opener', 'env'].includes(p.type) && p.options.some(id => !META.unlocked(p.type, id))) {
+        const catalog = p.type === 'opener' ? RD.openers : RD.envs;
+        p.options = [...new Set([...p.options, ...Object.keys(catalog)])].filter(id => META.unlocked(p.type, id)).slice(0, 3);
+      }
       const sub = p.type === 'env' ? '開局選一次，整局都生效' : p.type === 'path' ? `第 ${run.plane} 位面・節點 ${run.step + 1}/${RUN.steps(run).length}` : p.type === 'strategy' ? (p.tier ? RD.tiers[p.tier].name + '投資策略' : '黃金、稜彩越強，之後敵人也越強') : '';
       $('modalBox').className = 'box pick pick-' + p.type;
       $('modalBox').innerHTML = `<div class="pk-h"><h2>${choiceTitle[p.type]}</h2>${sub ? `<div class="lbl">${sub}</div>` : ''}</div>${p.type === 'path' ? planeMap(p.options) : ''}<div class="choices n${p.options.length}">` +
-        p.options.map((id, i) => `<div class="choice ${choiceCls(p.type, id)}" data-c="${i}">${choiceCard(p.type, id)}</div>`).join('') + '</div>' +
+        p.options.map((id, i) => `<div class="choice ${choiceCls(p.type, id)}" data-c="${i}">${choiceCard(p.type, id)}</div>`).join('') + '</div>' + lockedOptions(p.type) +
         ((p.type === 'path' || p.type === 'encounter' || p.type === 'carrier') ? `<div class="mbtns">${p.type === 'carrier' ? carrierBtn(p) : ''}${p.type === 'path' || p.type === 'encounter' ? '<button data-back="1">↩ 先回商店</button>' : ''}</div>` : '');
       $('modal').classList.remove('hidden'); setTimeout(() => tutPending(p.type), 60);
       $('modalBox').onclick = e => {
@@ -185,7 +209,7 @@
         const t = e.target.closest('[data-c]'); if (!t) return;
         $('modal').classList.add('hidden');
         FA.sound.play(p.type === 'strategy' ? 'strategy' : 'click');
-        const r = RUN.choose(run, +t.dataset.c); save();
+        const r = RUN.choose(run, +t.dataset.c, META.unlocked); save();
         if (r === 'battle') return startFight();
         flow();
       };
@@ -206,6 +230,14 @@
   }
   const ui2 = () => FA.settings;
   function renderShop() {
+    if (mode === 'run') {
+      const count = run.meta?.achievements?.length || 0;
+      META.observe(run);
+      if ((run.meta?.achievements?.length || 0) > count) save();
+    }
+    const cosmetic = mode === 'run' && META.cosmetic();
+    if (cosmetic) $('shopRow').style.setProperty('--meta-card', cosmetic.color);
+    else $('shopRow').style.removeProperty('--meta-card');
     const lv = RUN.lv(run), boss = RUN.isBoss(run), st = RUN.steps(run), S2 = ui2();
     // 上方資訊列：位面節點進度／小隊血量／金幣（含利息預覽）／等級與經驗條
     $('tStage').innerHTML = `${hs ? `<b>${hs.players[hs.cur].name}</b> ` : ''}<span class="pm-t">位面${run.plane}</span><span class="pm-s">${st.map((x, k) => `<i class="${k < run.step ? 'done' : k === run.step ? 'now' : ''}${x === 'boss' ? ' boss' : ''}"></i>`).join('')}</span>${boss ? '<span class="pm-b">👑</span>' : ''}`;
@@ -519,7 +551,7 @@
   function startFight() {
     if (guideWanted()) return guideOffer(startFight);
     mode = 'run';
-    const b = RUN.startBattle(run); if (!b) { run.node = null; show('shop'); renderShop(); return flash('前台至少要放 1 隻'); }
+    const b = RUN.startBattle(run, enemies => META.observe(run, { deployed: true, enemies })); if (!b) { run.node = null; show('shop'); renderShop(); return flash('前台至少要放 1 隻'); }
     battle = b; bst = newStats(); V.reset(); ai = null; ui.aim = null; hideBInfo(); show('battle'); V.resize(); save();
     if (run.enemy.boss) { V.banner = { txt: '首領：' + run.enemy.name, life: 1.6 }; FA.sound.play('boss'); }
     else if (run.enemy.reward) V.banner = { txt: '次元撲滿會逃跑！每掉 1/4 血 +' + (RD.piggy.goldPerQuarter || 1) + ' 金', life: 1.6 };
@@ -650,10 +682,15 @@
     const b = battle;
     if (mode === 'guide') return guideOver(b);
     setTimeout(() => {
+      if (battle !== b) return;
       FA.sound.music(b.winner === 0 ? 'win' : 'lose'); hideBInfo(); // 勝負短音效由 render.js 的 over 事件播
-      const stats = movesRes(b) + statsHTML(); bst = null;
+      const stats = movesRes(b) + statsHTML(), measured = bst; bst = null;
       if (mode === 'duel') { battle = null; mode = 'run'; save(); modal(`<div class="res-grid"><div class="res-l"><h2 class="res-h ${b.winner === 0 ? 'win' : 'lose'}">${b.winner === 0 ? '🎉 你贏了' : '💥 你輸了'}</h2><div class="ux-res">對手：${duelName}</div><div class="lbl">${endReason(b)}</div></div><div class="res-r">${stats}</div></div>`, [{ t: '回商店', cls: 'go', f: () => { show('shop'); renderShop(); } }], 'res'); return tutResult(); }
-      const res = RUN.endBattle(run, b); battle = null; save();
+      const { plane, bossVar } = run;
+      const res = RUN.endBattle(run, b);
+      META.battleResult(run, b, res, measured, plane, bossVar || 0);
+      if (run.over) META.finish(run);
+      battle = null; save();
       const loot = res.drops.map(itemText).concat(res.weapons.map(weaponText)).concat((res.cons || []).map(k => CS[k] ? CS[k].icon + CS[k].name : '')); // ---- 道具 ----
       const gold = `<div class="ux-res">💰 收入 ${res.income}＋利息 ${res.interest}${res.streakBonus ? `＋連${run.streak > 0 ? '勝' : '敗'} ${res.streakBonus}` : ''}${res.gold ? `＋戰利 ${res.gold}` : ''}　→ 共 ${run.gold} 金</div>`;
       // 結算（橫向兩欄）：左＝勝負、小隊血量、金幣；右＝戰鬥數據、戰利品
@@ -719,7 +756,15 @@
             if (QF) acc = 1e9;
             while (acc >= C.dt && n++ < (QF ? 20000 : 16 * spd)) {
               acc -= C.dt;
-              if (FA.battle.step(battle)) { FA.battle.endShot(battle); acc = 0; consume(battle); afterShot(); break; }
+              if (bst && bst.shotIndex !== battle.shotCount) {
+                bst.shotIndex = battle.shotCount;
+                bst.moverHits = battle.bodies[battle.mover]?.hitCount || 0;
+              }
+              if (FA.battle.step(battle)) {
+                const mover = battle.bodies[battle.mover];
+                if (mover?.team === 0 && bst) bst.maxHits = Math.max(bst.maxHits || 0, mover.hitCount - bst.moverHits);
+                FA.battle.endShot(battle); acc = 0; consume(battle); afterShot(); break;
+              }
             }
           }
         } else if (battle.phase === 'aim' && battle.turn === 1) enemyThink(dt);
@@ -783,19 +828,37 @@
   $('enemyInfo').addEventListener('click', e => { if (e.target.closest('[data-af]') && run) affixModal(false); });
 
   // ---------- 圖鑑 ----------
+  const unknown = (label, art = '') => `<div class="choice cx-u meta-unknown">
+    ${art ? `<img src="${art}" alt="">` : '<span class="meta-silhouette" aria-hidden="true">◆</span>'}<b>${label}・未收集</b></div>`;
+  const known = (group, id) => META.bypass || META.state()[group].includes(id);
+  const withCollection = (group, id, label, html) => known(group, id) ? html : unknown(label);
   const CODEX = {
-    角色: () => Object.keys(D.units).sort((a, b) => D.units[a].cost - D.units[b].cost).map(id => `<div class="choice cx-u">${icon(id, 1, 52) ? `<img src="${icon(id, 1, 52)}" alt="">` : ''}<div>${unitInfo({ id, star: 1, items: [], weapon: null })}</div></div>`).join(''),
-    羈絆: () => Object.values(D.traits).map(T => `<div class="choice"><b style="color:${T.color}">${tIc(Object.keys(D.traits).find(x => D.traits[x] === T))} ${T.name}</b>：${Object.keys(D.units).filter(k => D.units[k].traits.includes(Object.keys(D.traits).find(x => D.traits[x] === T))).map(k => D.units[k].name).join('、')}<br>` + T.tiers.map(tierLine).join('<br>') + counterLine(T) + '</div>').join(''),
+    角色: () => RUN.shopIds().sort((a, b) => D.units[a].cost - D.units[b].cost).map(id => {
+      const art = icon(id, 1, 52), bits = META.state().units[id] || 0;
+      if (!META.bypass && !(bits & 1)) return unknown('角色', art);
+      return `<div class="choice cx-u">${art ? `<img src="${art}" alt="">` : ''}<div>${unitInfo({ id, star: 1, items: [], weapon: null })}
+        <div class="lbl">已見過 ・ ${bits & 2 ? '已上場' : '未上場'} ・ ${bits & 4 ? '已達 3 星' : '未達 3 星'}</div></div></div>`;
+    }).join(''),
+    羈絆: () => Object.entries(D.traits).map(([id, T]) => {
+      const tier = META.state().traits[id] || 0;
+      if (!tier && !META.bypass) return unknown('羈絆');
+      const members = RUN.shopIds().filter(k => D.units[k].traits.includes(id));
+      return `<div class="choice"><b style="color:${T.color}">${tIc(id)} ${T.name}</b> ・ 最高 ${tier}/${T.tiers.at(-1).n}<br>
+        ${members.map(k => META.bypass || META.state().units[k] ? D.units[k].name : '？').join('、')}<br>` +
+        T.tiers.map(tierLine).join('<br>') + counterLine(T) + '</div>';
+    }).join(''),
     陣營: () => '<div class="lbl">第二條羈絆軸：每隻角色屬於 1 個陣營，湊 3／5 隻給經濟或規則加成</div>' + Object.keys(FAC).map(k => `<div class="choice">${facInfo(k)}</div>`).join(''),
-    徽章: () => '<div class="lbl">徽章佔 1 格裝備：穿上的角色多 1 個該羈絆（羈絆計數 +1，原本就有的不重複算）。取得：補給、遭遇難度 3+、白銀策略「買彩票」</div>' + Object.keys(D.emblems).map(k => `<div class="choice">${itemText({ id: k, rolls: Object.fromEntries(Object.entries(D.emblems[k].affix).map(([m, v]) => [m, v[0]])) })}</div>`).join(''),
-    裝備: () => Object.values(D.items).filter(I => I.tier !== 'emblem').map(I => `<div class="choice"><b>${I.icon}${I.name}</b>${I.recipe ? `（${I.recipe.map(x => D.items[x].name).join('＋')}）` : '（基礎）'}<br>${Object.entries(I.affix).map(([k, v]) => D.modText[k] ? D.modText[k](v[0]) + (v[0] !== v[1] ? '～' + D.modText[k](v[1]).replace(/^[^\d+-]*/, '') : '') : '').join('、')}</div>`).join(''),
-    武器: () => Object.keys(D.weapons).map(id => `<div class="choice">${weaponText(id)}</div>`).join(''),
+    徽章: () => '<div class="lbl">徽章佔 1 格裝備：穿上的角色多 1 個該羈絆（羈絆計數 +1，原本就有的不重複算）。取得：補給、遭遇難度 3+、白銀策略「買彩票」</div>' + Object.keys(D.emblems).map(k => withCollection('items', k, '徽章', `<div class="choice">${itemText({ id: k, rolls: Object.fromEntries(Object.entries(D.emblems[k].affix).map(([m, v]) => [m, v[0]])) })}</div>`)).join(''),
+    裝備: () => Object.entries(D.items).filter(([, I]) => I.tier !== 'emblem').map(([id, I]) => withCollection('items', id, '裝備', `<div class="choice"><b>${I.icon}${I.name}</b>${I.recipe ? `（${I.recipe.map(x => D.items[x].name).join('＋')}）` : '（基礎）'}<br>${Object.entries(I.affix).map(([k, v]) => D.modText[k] ? D.modText[k](v[0]) + (v[0] !== v[1] ? '～' + D.modText[k](v[1]).replace(/^[^\d+-]*/, '') : '') : '').join('、')}</div>`)).join(''),
+    武器: () => Object.keys(D.weapons).map(id => withCollection('weapons', id, '武器', `<div class="choice">${weaponText(id)}</div>`)).join(''),
     策略: () => ['silver', 'gold', 'prism'].map(t => Object.values(RD.strategies).filter(S => S.tier === t).map(S => `<div class="choice m-${t}"><span class="tier">${RD.tiers[t].name}</span><b>${S.name}</b><br>${S.desc}</div>`).join('')).join(''),
-    環境: () => '<div class="lbl">投資環境：開局選一次，整局都生效</div>' + Object.values(RD.envs).map(E => `<div class="choice"><b>🌐${E.name}</b><br>${E.desc}</div>`).join('') + '<h3>開局詞綴</h3>' + Object.values(RD.openers).map(E => `<div class="choice"><b>${E.name}</b><br>${E.desc}</div>`).join(''),
+    環境: () => ['env', 'opener'].map(type => '<h3>' + choiceTitle[type] + '</h3>' +
+      Object.keys(type === 'env' ? RD.envs : RD.openers).map(id => `<div class="choice">${choiceCard(type, id)}
+        ${META.unlocked(type, id) ? '' : lockedChoice(type, id)}</div>`).join('')).join(''),
     節點: () => `<div class="choice"><b>⚔ 戰鬥規則</b><br>・直式場地，雙方輪流：每場隨機決定先手，一輪內交替出手，每隻都動過一次才換下一輪<br>・雙方各 ${C.movesEach} 動（首領戰 ${C.movesEach + C.bossMovesAdd}），每彈一次 -1<br>・被打倒在出生點滿血復活，但該方動數再 -${C.deathCost}<br>・<b>對方動數先歸零就贏</b>；擊倒首領直接獲勝<br>・🛟泳圈柱：加速且本發攻擊 +20%；🌵尖刺柱：撞到受傷<br>・⚡大招：${ultCharge}（見「大招」分頁）<br>・落敗扣小隊血：基礎 ${C.lossDamage.base}＋敵方每剩 ${C.deathCost} 動 +${C.lossDamage.perEnemy}＋關卡加成（首領 +4）</div>` + Object.values(RD.nodeInfo).map(N => `<div class="choice"><b>${N.icon} ${N.name}</b><br>${N.desc}</div>`).join('') + '<div class="lbl">投資策略：開局 1 次、位面 1、2 首領後各 1 次，部分策略會延後再給（期貨）。黃金讓敵人 +6%、稜彩 +20% 且多 1 隻。</div>' +
       '<h3>補給內容</h3>' + Object.values(RD.supplies).map(E => `<div class="choice"><b>${E.name}</b>：${E.desc}</div>`).join(''),
     詞綴: () => '<div class="lbl">敵人詞綴：A2 起開局依難度抽（A2 1 個溫和、A3 1、A4 2、A5 3），整局生效，第一場戰鬥前可免費重骰 1 次</div>' + Object.keys(D.enemies.affixes).map(affixCard).join(''), // ---- 敵人詞綴 ----
-    首領: () => D.enemies.bosses.map((L, i) => L.map(B => `<div class="choice"><b>位面${i + 1}：${B.name}</b><br>生命 ${B.hp}｜攻擊 ${B.atk}<br>${B.rules.map(r => D.enemies.ruleText[r]).join('、')}${B.split ? '、半血分裂' : ''}${B.ability ? '、' + ({ magnetStop: '停下吸附', freezeHit: '撞到冰凍', poisonHit: '撞到下毒', chainHit: '連鎖閃電' }[B.ability.type] || '') : ''}${B.zap ? '、每回合電擊' : ''}</div>`).join('')).join('')
+    首領: () => D.enemies.bosses.map((L, i) => L.map((B, v) => withCollection('bosses', (i + 1) + ':' + v, '位面 ' + (i + 1) + ' 首領', `<div class="choice"><b>位面${i + 1}：${B.name}</b><br>生命 ${B.hp}｜攻擊 ${B.atk}<br>${B.rules.map(r => D.enemies.ruleText[r]).join('、')}${B.split ? '、半血分裂' : ''}${B.ability ? '、' + ({ magnetStop: '停下吸附', freezeHit: '撞到冰凍', poisonHit: '撞到下毒', chainHit: '連鎖閃電' }[B.ability.type] || '') : ''}${B.zap ? '、每回合電擊' : ''}</div>`)).join('')).join('')
   };
   CODEX.大招 = () => `<div class="lbl">能量：${ultCharge}。能量滿的棋子會發光，按「⚡大招」再彈它發動；再按一次取消。大招依角色第一個羈絆決定（少數角色專屬）。</div>` +
     Object.keys(D.ults || {}).map(k => { const X = D.ults[k], tr = Object.keys(D.traitUlt || {}).filter(t => D.traitUlt[t] === k).map(t => D.traits[t].name), us = Object.keys(D.units).filter(id => D.units[id].role !== 'back' && !D.units[id].noShop && ultKey(id) === k).map(id => D.units[id].name);
@@ -804,7 +867,7 @@
   function codex(tab) {
     tab = tab || '角色';
     $('modalBox').className = 'box codex';
-    $('modalBox').innerHTML = `<h2>📖 圖鑑</h2><div class="traits">${Object.keys(CODEX).map(k => `<span class="tr ${k === tab ? 'act' : ''}" data-tab="${k}">${k}</span>`).join('')}</div><div class="choices">${CODEX[tab]()}</div><button data-close="1">關閉</button>`;
+    $('modalBox').innerHTML = `<h2>📖 圖鑑 <small>收集 ${META.collection()}%</small></h2><div class="traits">${Object.keys(CODEX).map(k => `<span class="tr ${k === tab ? 'act' : ''}" data-tab="${k}">${k}</span>`).join('')}</div><div class="choices">${CODEX[tab]()}</div><button data-close="1">關閉</button>`;
     $('modal').classList.remove('hidden'); $('modalBox').scrollTop = 0;
     $('modalBox').onclick = e => { if (e.target.dataset.tab) codex(e.target.dataset.tab); else if (e.target.dataset.close) $('modal').classList.add('hidden'); };
   }
@@ -1035,18 +1098,58 @@
   // ---------- 標題 ----------
   function toTitle() {
     if (mode === 'guide') { mode = 'run'; guideNext = null; coach(null); } battle = null; $('modal').classList.add('hidden'); show('title'); $('btnCont').classList.toggle('hidden', !load());
+    refreshMetaTitle();
     if (loadErr) { const t = loadErr; loadErr = null; modal(`<h2>⚠ 存檔無法讀取</h2>${t}`, [{ t: '知道了', cls: 'go' }]); }
   }
   $('btnCodex').onclick = () => codex();
   const setBtns = () => { speedBtn(); if (FA.settingsUI) FA.settingsUI.refresh(); }; // 音效／音樂／震動開關移到 ⚙ 設定（src/ui/settings.js）
   const toggleVib = () => { FA.settings.vibrate = !FA.settings.vibrate; saveSet(); setBtns(); vib(30); };
   $('uxTutBtn').onclick = tutMenu;
-  $('selAsc').innerHTML = RD.ascensions.map((a, i) => `<option value="${i}">${a.name}：${a.desc}</option>`).join('');
-  const seed = () => (Date.now() ^ (Math.random() * 1e9)) | 0, asc = () => +$('selAsc').value;
+  function refreshMetaTitle() {
+    const select = $('selAsc'), previous = +select.value;
+    select.innerHTML = RD.ascensions.map((a, i) => {
+      const open = META.unlocked('asc', i);
+      return `<option value="${i}" ${open ? '' : 'disabled'}>${a.name}：${open ? a.desc : '🔒 ' + META.condition('asc', i)}</option>`;
+    }).join('');
+    select.value = META.unlocked('asc', previous) ? previous : 0;
+    const reward = META.cosmetic();
+    $('metaTitle').textContent = reward ? '🏅 ' + reward.name : '';
+    $('metaTitle').classList.toggle('hidden', !reward);
+  }
+  function achievements() {
+    const m = META.state();
+    modal(`<h2>🏅 成就 <small>${m.achievements.length}/${D.meta.achievements.length}</small></h2>
+      <div class="choices meta-achievements">${D.meta.achievements.map(a => {
+        const earned = m.achievements.includes(a.id);
+        return `<div class="choice"><b>${earned ? '✓' : '🔒'} ${a.name}</b>
+          <div>${a.desc}</div>
+          ${a.id === 'styles' ? '<small>' + m.styles.length + '/' + Object.keys(D.traits).length + ' 種流派</small>' : ''}
+          <div class="meta-reward"><i style="background:${a.color}"></i>稱號與商店卡背</div>
+          ${earned ? `<button data-equip="${a.id}" ${m.cosmetic === a.id ? 'disabled' : ''}>
+            ${m.cosmetic === a.id ? '使用中' : '使用獎勵'}</button>` : ''}</div>`;
+      }).join('')}</div>`, [{ t: '關閉' }], 'codex meta-dialog');
+    const box = $('modalBox'), close = box.onclick;
+    box.onclick = e => {
+      const id = e.target.closest('[data-equip]')?.dataset.equip;
+      if (!id) return close(e);
+      const scroll = box.scrollTop;
+      META.equip(id); refreshMetaTitle(); achievements(); box.scrollTop = scroll;
+    };
+  }
+  $('btnAchievements').onclick = achievements;
+  const seed = () => (Date.now() ^ (Math.random() * 1e9)) | 0, asc = () => {
+    const value = +$('selAsc').value;
+    return RD.ascensions[value] && META.unlocked('asc', value) ? value : 0;
+  };
+  function newMetaRun(s) {
+    const r = RUN.newRun(s, asc(), META.unlocked);
+    r.meta = { achievements: [], unlocks: [], saved: false, fromStart: true };
+    return r;
+  }
   const confirmNew = go => load() ? modal('<h2>開新局？</h2>目前進度會被覆蓋', [{ t: '開新局', cls: 'go', f: go }, { t: '取消' }]) : go();
-  $('btnNew').onclick = () => confirmNew(() => { hs = null; mode = 'run'; run = RUN.newRun(seed(), asc()); battle = null; sel = null; save(); show('shop'); renderShop(); flow(); });
+  $('btnNew').onclick = () => confirmNew(() => { hs = null; mode = 'run'; run = newMetaRun(seed()); battle = null; sel = null; save(); show('shop'); renderShop(); flow(); });
   $('btnHot').onclick = () => confirmNew(() => modal('<h2>同手機輪流</h2>每人各自經營一局，打完一個節點換下一位，最後比進度。', [2, 3, 4].map(n => ({ t: n + ' 人', f: () => {
-    hs = { cur: 0, players: [...Array(n)].map((_, i) => ({ name: 'P' + (i + 1), run: RUN.newRun(seed() + i * 7919, asc()), seen: 0, done: false })) };
+    hs = { cur: 0, players: [...Array(n)].map((_, i) => ({ name: 'P' + (i + 1), run: newMetaRun(seed() + i * 7919), seen: 0, done: false })) };
     run = hs.players[0].run; mode = 'run'; battle = null; sel = null; save();
     modal('<h2>輪到 P1</h2>', [{ t: '開始', cls: 'go', f: () => { show('shop'); renderShop(); flow(); } }]);
   } })).concat([{ t: '取消' }])));
@@ -1059,7 +1162,7 @@
     if (s.dropped) { bst = null; if (raw.mode !== 'duel') run.node = null; setTimeout(() => flash('舊版存檔的戰鬥已放棄，回到商店'), 50); } // 舊規則戰鬥（無總動數）或角色已移除：無法續打
     try {
       save();
-      if (battle) { show('battle'); V.reset(); V.resize(); paused = false; pause(); }
+      if (battle) { show('battle'); V.reset(); V.resize(); paused = false; if (battle.phase === 'over') afterShot(); else pause(); }
       // 練習關本身不存檔。若已選定戰鬥節點，繼續時直接開打。
       else if (tutSeen.guide && !run.pending && ['battle', 'boss', 'reward', 'encounter'].includes(run.node)) startFight();
       else { show('shop'); renderShop(); flow(); }
@@ -1067,7 +1170,9 @@
       console.warn('讀檔失敗', e); hs = null; run = null; battle = null; badSave(raw); toTitle();
     }
   };
+  const metaWarning = META.init(load());
   toTitle();
+  if (metaWarning) toast('⚠ 局外進度存檔損毀，已重置解鎖、圖鑑與成就。', 5500);
   setTimeout(() => { const intro = () => tutor('intro'); if (!(FA.a2hs && FA.a2hs(intro))) intro(); }, 300);
   FA.debug = () => ({ run, battle, bst, mode }); // 測試／除錯用
   FA.ui = { modal, toTitle, clearSave, tutor, tutMenu, guide: () => guideStart(null), resetTut: () => { tutSeen = {}; saveTut(); }, setBtns };

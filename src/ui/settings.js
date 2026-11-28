@@ -30,7 +30,7 @@
     document.body.classList.toggle('fa-rm', !!S.reduceMotion);
     document.documentElement.lang = S.lang || 'zh-Hant';
   }
-  const KEYS_PROGRESS = ['flick_autochess_save_v2', 'fa_tut', 'fa_a2hs'];
+  const KEYS_PROGRESS = ['flick_autochess_save_v2', 'fa_tut', 'fa_a2hs', 'fa_meta'];
 
   // ---------- 設定頁 ----------
   const seg = (k, opts) => `<div class="seg" role="radiogroup">${opts.map(([v, t]) => `<button role="radio" aria-checked="${S[k] === v}" class="${S[k] === v ? 'on' : ''}" data-sk="${k}" data-sv="${v}">${S[k] === v ? '✓ ' : ''}${t}</button>`).join('')}</div>`;
@@ -68,7 +68,7 @@
   }
   // 清除存檔：兩次確認
   function wipe(back) {
-    modal('<h2>🗑 清除存檔？</h2><p>會刪除：進行中的單人局、教學進度。<br>設定與連線名稱會保留。</p>', [
+    modal('<h2>🗑 清除存檔？</h2><p>會刪除：進行中的單人局、局外進度、教學進度。<br>設定與連線名稱會保留。</p>', [
       { t: '繼續', f: () => modal('<h2>⚠ 確定刪除？</h2><p><b>刪除後無法復原。</b></p>', [
         { t: '永久刪除', cls: 'danger', f: () => { KEYS_PROGRESS.forEach(k => { try { localStorage.removeItem(k); } catch (e) { } }); location.reload(); } },
         { t: '取消', cls: 'go', f: back }]) },

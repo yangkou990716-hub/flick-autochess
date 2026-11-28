@@ -275,3 +275,18 @@ img.gi.tg{width:1.35em;height:1.35em}
 .screen .pausebtn:active,.screen .ux-speed:active,.screen .ultbtn:active,#modalBox.battle-pause button:active {
   transform:translateY(2px);box-shadow:0 1px 0 var(--ink)
 }
+
+/* 局外成長 */
+#title #metaTitle{grid-column:1;grid-row:7;justify-self:center;align-self:start;margin:0;padding:5px 12px;border-radius:99px;background:#fff5d9;color:#55313a;font-weight:700}
+#modal .box h2 small{font-size:.55em;white-space:nowrap}
+#modal .meta-options{margin-top:8px;font-size:.9rem}
+.meta-lock{display:block;font-size:.85em;font-weight:700}
+#modal .meta-unknown img,.meta-silhouette{filter:brightness(0);opacity:.54}
+.meta-silhouette{display:inline-grid;place-items:center;width:42px;height:42px;font-size:1.65rem}
+#modal .meta-achievements{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr))}
+.meta-reward{display:flex;align-items:center;gap:6px;margin:6px 0;font-size:.85em}
+.meta-reward i{width:16px;height:12px;border-radius:3px;border:1px solid currentColor}
+#shop .card[data-b]::before{display:block;content:"";position:absolute;inset:0;background:var(--meta-card,transparent);opacity:.32;border-radius:8px;pointer-events:none}
+#shop .card[data-b] > *{z-index:1}
+#shop .card[data-b] .cbody{position:relative}
+#modal .meta-dialog .mbtns{position:sticky;bottom:-10px;z-index:2;padding:4px 0;background:var(--cr2)}
