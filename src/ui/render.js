@@ -514,25 +514,27 @@
     return Object.prototype.hasOwnProperty.call(FA.DATA.units, o.id) ? 'units/s/' + o.id + '.png' : null;
   }
 
+  // iPhone Safari：同時大量 img.decode() 常被拒絕、行動網路也可能超過 4 秒。
+  // 逾時只讓戰鬥先開始（暫用程式繪製），圖片之後載好仍會換上；decode 失敗改看 onload；真的載入失敗就重試兩次。
   function loadArt(path) {
     let entry = images.get(path);
     if (entry) return entry;
     entry = { ready: false, image: null, flash: null };
     images.set(path, entry);
-    const img = new Image();
-    const finish = image => {
-      clearTimeout(timeout);
-      if (entry.ready) return;
-      entry.image = image;
-      entry.ready = true;
+    let tries = 0;
+    const timeout = setTimeout(() => { entry.ready = true; }, 4000);
+    const ok = img => { clearTimeout(timeout); entry.image = img; entry.ready = true; };
+    const start = () => {
+      const img = new Image();
+      img.onload = () => { if (img.decode) img.decode().then(() => ok(img), () => ok(img)); else ok(img); };
+      img.onerror = () => { if (++tries <= 2) setTimeout(start, 800 * tries); else { clearTimeout(timeout); entry.ready = true; } };
+      img.src = ART + path + (tries ? '?r=' + tries : '');
     };
-    const timeout = setTimeout(() => finish(null), 4000);
-    img.src = ART + path;
-    img.decode().then(() => finish(img), () => finish(null));
+    start();
     return entry;
   }
 
-  setTimeout(() => { try { Object.keys(FA.DATA.units).forEach(id => loadArt('units/s/' + id + '.png')); } catch (e) {} }, 1500);
+  setTimeout(() => { try { Object.keys(FA.DATA.units).forEach((id, i) => setTimeout(() => loadArt('units/s/' + id + '.png'), i * 60)); } catch (e) {} }, 1500); // 分批載入，避免 iPhone 一次解碼太多張
   function preloadBattleArt(b) {
     const boss = b.bodies.some(o => o.boss);
     const paths = [BOLT_ART, arenaArt(boss), ...b.bodies.map(bodyArt)];
