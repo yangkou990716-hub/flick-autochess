@@ -83,11 +83,23 @@ with sync_playwright() as pw:
     def handoff(before):
         # 換裝置：B 送出隊伍（雲端已備份）→ 關掉 B → 新分頁 B2（空的 localStorage）用接手連結接回 → 商店進度要和 B 一樣
         global b
-        bk = lambda: [v for v in ((a.evaluate(f'(FA.netMock._dump().lgrun || {{}})["{code}"]') or {}).get(pids['B']) or {}).values() if v.get('r') == before['round']]
-        t1 = time.time()
-        while not bk() and time.time() - t1 < 10: time.sleep(0.05)
-        assert bk(), 'B 雲端備份'
-        link = b.evaluate('FA.leagueNet.takeLink()'); print('接手連結', link)
+        keys = ('gold', 'level', 'round', 'applied', 'strats', 'front')
+        backup_ready = """async ([code, pid, before, keys]) => {
+          const backups = FA.netMock._dump().lgrun?.[code]?.[pid] || {};
+          for (const v of Object.values(backups)) {
+            if (v.r !== before.round) continue;
+            const bytes = v.d[0] === 'j' ? null : Uint8Array.from(atob(v.d.slice(1)), c => c.charCodeAt(0));
+            const json = bytes ? await new Response(new Blob([bytes]).stream().pipeThrough(
+              new DecompressionStream('deflate-raw'))).text() : v.d.slice(1);
+            const r = JSON.parse(json);
+            const summary = { gold: r.gold, level: r.level, round: r.league.round, applied: r.league.applied,
+                              strats: r.strats.length, front: r.front.filter(Boolean).length };
+            if (keys.every(k => summary[k] === before[k])) return true;
+          }
+          return false;
+        }"""
+        wait(lambda: a.evaluate(backup_ready, [code, pids['B'], before, keys]), 30, 'B 雲端備份已更新')
+        link = b.evaluate('FA.leagueNet.takeLink()')
         b.close()
         p = ctx.new_page()
         p.on('dialog', lambda d: d.accept())
@@ -103,7 +115,6 @@ with sync_playwright() as pw:
             time.sleep(0.3)
         assert after, 'B2 沒有接回房間'
         assert after['pid'] == pids['B'], ('B2 身分', after['pid'], pids['B'])
-        keys = ('gold', 'level', 'round', 'applied', 'strats', 'front')
         print('換裝置前', {k: before[k] for k in keys}, '還原', {k: after['restored'][k] for k in keys})
         assert all(before[k] == after['restored'][k] for k in keys), '換裝置後商店進度不同'
         assert 'lgtake' not in p.url

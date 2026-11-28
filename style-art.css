@@ -364,7 +364,7 @@ img.gi.tg{width:1.35em;height:1.35em}
 @media (prefers-reduced-motion:reduce){#shop .drawer.dr-in,#shop .drawer.dr-out{animation-duration:.01s}}
 #shop.dr-open .drawer{max-height:none;padding:4px 8px}
 #shop.dr-open .shoprow{min-height:0;height:100%;gap:4px}
-#shop.dr-open .card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;padding:3px;background:#FFF3DC;border:1px solid var(--cc);border-image:none;box-shadow:none;overflow:hidden}
+#shop.dr-open .card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;padding:3px;background:#FFF3DC!important;border:1px solid var(--cc)!important;border-radius:8px;border-image:none;box-shadow:none;overflow:hidden}
 #shop.dr-open .card img:not(.gi){width:26px;height:26px;flex:none}
 #shop.dr-open .card :is(.cc,.posic){top:2px}
 #shop.dr-open .card .cc{left:3px}
@@ -376,6 +376,7 @@ img.gi.tg{width:1.35em;height:1.35em}
 #shop.dr-open .card .t{display:flex;justify-content:center;flex-wrap:nowrap;gap:2px}
 #shop.dr-open .card :is(.cn,.t span,.ux-own,.ux-syn){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #shop.dr-open .card :is(.t,.ux-own,.ux-syn){font-size:11px;line-height:1.1}
+#shop.dr-open .card .t span{display:block;margin:0}
 #shop.dr-open .card .t img.gi{display:none}
 #shop .ctrls{align-items:center;gap:8px}
 #shop .ctrls .c-r{justify-self:end;gap:8px}
@@ -388,11 +389,12 @@ img.gi.tg{width:1.35em;height:1.35em}
 #shop .ctrls button{min-height:36px;height:auto}
 
 /* 數值固定在自己的格子內，裝備與武器共用棋子上緣。 */
-#shop .u .ns{position:absolute;inset:auto 0 -14px;display:flex;justify-content:center;gap:1px;font-size:clamp(8px,1.2vw,11px);font-weight:800;line-height:12px;color:#4E2A2E;background:#FFF3DC;border-radius:4px;text-shadow:none;pointer-events:none}
+#shop .u .ns{position:absolute;inset:auto -3px -14px;display:flex;justify-content:center;gap:2px;font:800 9px/12px system-ui;line-height:12px;color:#4E2A2E;background:#FFF3DC;border-radius:4px;text-shadow:none;pointer-events:none}
 #shop .u .ns span{min-width:0;display:inline-flex;align-items:center}
 #shop .u .ns img.gi{width:7px;height:7px;margin:0}
-#shop .u .it{left:0;top:-4px;bottom:auto;display:flex;max-width:100%;transform:none;z-index:2}
-#shop .u .it i{font-size:9px}
+@media (max-width:700px){#shop .u .ns{font-size:8px}}
+#shop .u .it{left:-4px;top:-3px;bottom:auto;display:grid;grid-template-columns:repeat(2,auto);gap:1px;padding:0;background:none;border:0;transform:none;z-index:2}
+#shop .u .it i{display:grid;place-items:center;width:12px;height:12px;border:1px solid #4E2A2E;border-radius:4px;background:#FFF3DC;font-size:9px;font-style:normal;line-height:1;text-shadow:none}
 #shop .u .it .weapon{border-color:#F0765A}
 .ux-ghost .u .ns{display:none}
 #shop :is(.board .zone,.zbench){padding-bottom:14px}
