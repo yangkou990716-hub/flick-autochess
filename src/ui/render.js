@@ -263,9 +263,10 @@
 
   function finishShotFX() {
     if (shot.damage > bestDamage) {
+      const first = bestDamage === 0; // 第一發必定是紀錄，不提示，避免每場開頭都跳
       bestDamage = shot.damage;
-      record = { damage: Math.round(bestDamage), life: 1.25 };
-      SND('record');
+      if (!first) record = { damage: Math.round(bestDamage), life: 1.25 };
+      if (!first) SND('record');
     }
     shot = null;
   }
