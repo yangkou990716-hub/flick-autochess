@@ -80,8 +80,8 @@
   V._vis = vis; // 測試用：視覺變形狀態
 
   // ---- 粒子 ----
-  // 粒子上限：一般 420；低階手機（lowFx，見 V.draw）降到 220
-  const MAXP = 420, MAXP_LOW = 220, MAXT = 32; // MAXT：同時顯示的飄字上限
+  // 粒子上限：一般 420；低階手機（lowFx，見 V.draw）降到 120
+  const MAXP = 420, MAXP_LOW = 120, MAXT = 32; // MAXT：同時顯示的飄字上限
   V.lowFx = false; V.drawMs = 0;
   let hitstop = 0;
   Object.defineProperty(V, 'hitstop', {
@@ -89,16 +89,23 @@
     set: value => { hitstop = fullFx() ? value : 0; }
   });
   const flash = f => { if (fullFx() && V.flashes.length < 48) V.flashes.push(f); };
-  const add = p => { if (V.parts.length < (V.lowFx ? MAXP_LOW : MAXP)) V.parts.push(p); };
-  const burst = (x, y, col, n, sp, o) => { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = sp * (0.3 + Math.random()); add(Object.assign({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.4, max: 0.9, col, k: 'dot', sz: 2 + Math.random() * 2.5, drag: 0.9 }, o)); } };
+  const particleLimit = () => V.lowFx ? MAXP_LOW : MAXP;
+  const add = p => { if (V.parts.length < particleLimit()) V.parts.push(p); };
+  const burst = (x, y, col, n, sp, o) => {
+    const count = Math.min(V.lowFx ? Math.ceil(n * 0.65) : n, particleLimit() - V.parts.length);
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * TAU, s = sp * (0.3 + Math.random());
+      V.parts.push(Object.assign({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.4, max: 0.9, col, k: 'dot', sz: 2 + Math.random() * 2.5, drag: 0.9 }, o));
+    }
+  };
   const sparks = (x, y, col, n, sp) => burst(x, y, col, n, sp, { k: 'streak', life: 0.25 + Math.random() * 0.2, max: 0.45, drag: 0.86, add: true });
   const smoke = (x, y, r, n) => { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, d = Math.random() * r * 0.5, s = 30 + Math.random() * 60; add({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, life: 0.7 + Math.random() * 0.6, max: 1.3, col: '#5a5068', k: 'smoke', sz: r * (0.18 + Math.random() * 0.15), drag: 0.95 }); } };
   const vib = ms => { try { if (!(FA.settings && FA.settings.vibrate === false)) navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
   const ring = (x, y, r, col, life, o) => {
-    if (V.rings.length < 96) V.rings.push(Object.assign({ x, y, r, life, max: life, col, w: 4 }, o));
+    if (V.rings.length < (V.lowFx ? 36 : 96)) V.rings.push(Object.assign({ x, y, r, life, max: life, col, w: 4 }, o));
   };
 
-  const ripple = (x, y, r, life, a) => { if (V.ripples.length < 48) V.ripples.push({ x, y, r, life, max: life, a: a || 0.5 }); };
+  const ripple = (x, y, r, life, a) => { if (V.ripples.length < (V.lowFx ? 12 : 48)) V.ripples.push({ x, y, r, life, max: life, a: a || 0.5 }); };
   const fx = o => { if (V.fx.length < 60) V.fx.push(o); };
   const nearPillar = (b, x, y) => { let k = -1, bd = 1e9; (b.pillars || []).forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y) - p.r; if (d < bd) { bd = d; k = i; } }); return bd < 30 ? k : -1; };
   const textPush = (x, y, txt, col, size, life, o) => V.texts.push(Object.assign({ x, y, txt, life, max: life, col, size, tier: 1, vy: 32 }, o));
@@ -166,7 +173,7 @@
     else if (type === 'eclipse') { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.45; ctx.fillStyle = '#1a1030'; ctx.beginPath(); ctx.arc(x + r * 0.35 * Math.cos(t * 3), y + r * 0.35 * Math.sin(t * 3), r * 1.35, 0, TAU); ctx.fill(); ctx.globalAlpha = 0.8; ctx.strokeStyle = '#b39ddb'; ctx.beginPath(); ctx.arc(x, y, r * 1.35, 0, TAU); ctx.stroke(); }
     else if (type === 'ricochet') { ctx.globalAlpha = 0.85; ctx.setLineDash([6, 6]); ctx.lineDashOffset = -t * 60; ctx.beginPath(); ctx.arc(x, y, r * 1.45, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; }
     ctx.restore();
-    if (!mv || !dt) return;
+    if (!mv || !dt || V.lowFx) return;
     // 噴粒子（節流）
     const k = 'u' + o.i; emitT[k] = (emitT[k] || 0) + dt; if (emitT[k] < 0.025) return; emitT[k] = 0;
     const bx = o.x - o.vx / sp * o.r * 0.8, by = o.y - o.vy / sp * o.r * 0.8, j = () => (Math.random() - 0.5) * o.r;
@@ -207,7 +214,7 @@
       ctx.save(); ctx.clip();
       const portrait = images.get(c.portrait)?.image;
       if (portrait) ctx.drawImage(portrait, px - 30, -30, 60, 60);
-      else if (c.unit && FA.sprites) FA.sprites.draw(ctx, c.unit, px, 0, 19, 0, null, true);
+      else if (FA.sprites) FA.sprites.draw(ctx, c.unit, px, 0, 19, 0, null, true);
       ctx.restore();
     } else outText(U.icon, px, 8, 21, U.c2, 3);
     outText(foe ? '敵方大招' : '我方大招', 22, -8, 12, U.c2, 3);
@@ -436,6 +443,7 @@
   V.update = dt => {
     for (const p of V.parts) { p.x += p.vx * dt; p.y += p.vy * dt; const d = Math.pow(p.drag, dt * 60); p.vx *= d; p.vy *= d; if (p.k === 'ember') p.vy -= 40 * dt; p.life -= dt; }
     keep(V.parts);
+    if (V.parts.length > particleLimit()) V.parts.length = particleLimit();
     for (const t of V.texts) { t.y -= t.vy * dt; t.life -= dt; } keep(V.texts);
     const dec = a => { for (const r of a) r.life -= dt; return keep(a); };
     for (const r of V.rings) if (r.dl > 0) { r.dl -= dt; r.life += dt; }
@@ -632,7 +640,7 @@
     for (const r of V.ripples) {
       const k = 1 - r.life / r.max, e = 1 - Math.pow(1 - k, 2), rad = Math.max(1, (0.25 + 0.75 * e) * r.r * S), px = CX + r.x * S, py = CY + r.y * S;
       ctx.globalAlpha = r.a * (1 - k); ctx.beginPath(); ctx.ellipse(px, py, rad, rad * 0.86, 0, 0, TAU); ctx.stroke();
-      if (k < 0.7) { ctx.globalAlpha *= 0.6; ctx.beginPath(); ctx.ellipse(px, py, rad * 0.62, rad * 0.53, 0, 0, TAU); ctx.stroke(); }
+      if (!V.lowFx && k < 0.7) { ctx.globalAlpha *= 0.6; ctx.beginPath(); ctx.ellipse(px, py, rad * 0.62, rad * 0.53, 0, 0, TAU); ctx.stroke(); }
     }
     ctx.restore();
   }
@@ -878,9 +886,10 @@
       const strong = tier >= 4;
       if (key === 'shade') {
         const trail = V.trails[o.i];
-        if (quiet || speed < 120 || trail.length < 3) continue;
+        if (speed < 120 || trail.length < 4) continue;
         const portrait = images.get(bodyArt(o))?.image;
-        for (let k = 3; k < trail.length && k <= (strong ? 9 : 3); k += 3) {
+        const reach = strong ? (quiet ? 6 : 9) : 3;
+        for (let k = 3; k < trail.length && k <= reach; k += 3) {
           const [px, py] = trail[trail.length - 1 - k];
           const [gx, gy] = upPt(x, y, CX + px * S, CY + py * S);
           ctx.globalAlpha = (strong ? 0.48 : 0.3) - k * 0.028;
@@ -893,13 +902,14 @@
       if (key === 'swift' && speed < 90) continue;
       const sprite = FA.sprites.traitFx(key);
       const size = r * (strong ? 4.05 : 3.5);
-      ctx.save();
-      ctx.translate(x, y);
-      if (key === 'swift') ctx.rotate(Math.atan2(o.vy, o.vx) + RA());
-      else if (!quiet && key === 'mech') ctx.rotate(t * (strong ? 1.75 : 1));
       ctx.globalAlpha = strong ? 0.93 : 0.65;
-      ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
-      ctx.restore();
+      if (key === 'swift' || (!quiet && key === 'mech')) {
+        ctx.save(); ctx.translate(x, y);
+        ctx.rotate(key === 'swift' ? Math.atan2(o.vy, o.vx) + RA() : t * (strong ? 1.75 : 1));
+        ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
+        ctx.restore();
+      } else ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size);
+      ctx.globalAlpha = 1;
     }
   }
 
@@ -925,7 +935,7 @@
     W = VW; H = VH; // 場地層用虛擬（直式）座標
     ctx.clearRect(0, 0, RW, RH);
     ctx.save();
-    const cinematic = fullFx() && V.cutin;
+    const cinematic = !quiet && V.cutin;
     if (cinematic) {
       const p = V.toScreen(cinematic.x, cinematic.y);
       const zoom = 1 + 0.055 * Math.sin(Math.PI * cinematic.life / cinematic.max);
@@ -985,11 +995,17 @@
     b.bodies.forEach(o => {
       const tr = V.trails[o.i] = V.trails[o.i] || [], sp = Math.abs(o.vx) + Math.abs(o.vy);
       if (o.alive && sp > 120) tr.push([o.x, o.y]); else if (tr.length) tr.shift();
-      if (tr.length > 14) tr.shift();
+      const trailLimit = V.lowFx ? 7 : 14;
+      while (tr.length > trailLimit) tr.shift();
       if (tr.length > 1) {
         ctx.strokeStyle = o.color;
-        for (let k = 1; k < tr.length; k++) { ctx.globalAlpha = k / tr.length * 0.45; ctx.lineWidth = o.r * S * (k / tr.length) * 1.4; ctx.beginPath(); ctx.moveTo(CX + tr[k - 1][0] * S, CY + tr[k - 1][1] * S); ctx.lineTo(CX + tr[k][0] * S, CY + tr[k][1] * S); ctx.stroke(); }
-        if (sp > 700) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#ffffff'; for (let k = Math.max(1, tr.length - 6); k < tr.length; k++) { ctx.globalAlpha = (k / tr.length) * 0.35; ctx.lineWidth = o.r * S * 0.35 * (k / tr.length); ctx.beginPath(); ctx.moveTo(CX + tr[k - 1][0] * S, CY + tr[k - 1][1] * S); ctx.lineTo(CX + tr[k][0] * S, CY + tr[k][1] * S); ctx.stroke(); } ctx.restore(); }
+        if (V.lowFx) {
+          ctx.globalAlpha = 0.29; ctx.lineWidth = o.r * S * 0.84;
+          ctx.beginPath(); ctx.moveTo(CX + tr[0][0] * S, CY + tr[0][1] * S);
+          for (let k = 1; k < tr.length; k++) ctx.lineTo(CX + tr[k][0] * S, CY + tr[k][1] * S);
+          ctx.stroke();
+        } else for (let k = 1; k < tr.length; k++) { ctx.globalAlpha = k / tr.length * 0.45; ctx.lineWidth = o.r * S * (k / tr.length) * 1.4; ctx.beginPath(); ctx.moveTo(CX + tr[k - 1][0] * S, CY + tr[k - 1][1] * S); ctx.lineTo(CX + tr[k][0] * S, CY + tr[k][1] * S); ctx.stroke(); }
+        if (!quiet && sp > 700) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#ffffff'; for (let k = Math.max(1, tr.length - 6); k < tr.length; k++) { ctx.globalAlpha = (k / tr.length) * 0.35; ctx.lineWidth = o.r * S * 0.35 * (k / tr.length); ctx.beginPath(); ctx.moveTo(CX + tr[k - 1][0] * S, CY + tr[k - 1][1] * S); ctx.lineTo(CX + tr[k][0] * S, CY + tr[k][1] * S); ctx.stroke(); } ctx.restore(); }
         ctx.globalAlpha = 1;
       }
     });
@@ -1007,10 +1023,12 @@
         }
       }
       ctx.save(); up(x, y);
-      ctx.save(); ctx.translate(x + r * 0.26 + z * 0.4, y + r * 0.92 + z * 0.55);
-      if (sp > 60) { const a = Math.atan2(o.vy * 0.36, o.vx) + RA(), st = Math.min(0.3, sp / 3500); ctx.rotate(a); ctx.scale(1 + st, 1 - st * 0.3); ctx.rotate(-a); }
-      const w = r * 1.18 * k * (1 + Math.max(0, v.q) * 0.5), h = r * 0.46 * k;
-      ctx.globalAlpha = 0.8 * k; ctx.drawImage(shC, -w, -h, w * 2, h * 2); ctx.restore();
+      if (!V.lowFx) {
+        ctx.save(); ctx.translate(x + r * 0.26 + z * 0.4, y + r * 0.92 + z * 0.55);
+        if (sp > 60) { const a = Math.atan2(o.vy * 0.36, o.vx) + RA(), st = Math.min(0.3, sp / 3500); ctx.rotate(a); ctx.scale(1 + st, 1 - st * 0.3); ctx.rotate(-a); }
+        const w = r * 1.18 * k * (1 + Math.max(0, v.q) * 0.5), h = r * 0.46 * k;
+        ctx.globalAlpha = 0.8 * k; ctx.drawImage(shC, -w, -h, w * 2, h * 2); ctx.restore();
+      }
       ctx.strokeStyle = o.team === 0 ? '#4ebcff' : '#ff685c';
       ctx.fillStyle = o.team === 0 ? '#2f86c66b' : '#ef514f6b';
       ctx.lineWidth = Math.max(2, r * 0.11);
@@ -1030,7 +1048,7 @@
         return;
       }
       const si = spawnIn[o.i]; if (si) { const k = 1 - si / 0.7, q = k - 1; r = Math.max(1, r * (1 + 2.70158 * q * q * q + 1.70158 * q * q)); }
-      const sp0 = Math.hypot(o.vx, o.vy); if (dt && sp0 > 200) { ripT[o.i] = (ripT[o.i] || 0) + dt; if (ripT[o.i] > 0.08) { ripT[o.i] = 0; ripple(o.x, o.y, o.r * 1.6, 0.6, 0.3); } }
+      const sp0 = Math.hypot(o.vx, o.vy); if (dt && !V.lowFx && sp0 > 200) { ripT[o.i] = (ripT[o.i] || 0) + dt; if (ripT[o.i] > 0.08) { ripT[o.i] = 0; ripple(o.x, o.y, o.r * 1.6, 0.6, 0.3); } }
       const sel = !!canSel && o.team === 0 && !o.temp && canSel.includes(o);
       if (sel && aimO !== o) { // 可彈提示：旋轉虛線圈
         ctx.strokeStyle = '#ffe066aa'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.lineDashOffset = -t * 20; ctx.beginPath(); ctx.arc(x, y, r + 6 + Math.sin(t * 5) * 1.5, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
@@ -1051,7 +1069,7 @@
       const UM = FA.DATA.config.ult.max, en = Math.min(1, (o.energy || 0) / UM), full = en >= 1 && !o.temp && !o.ultOn, foe = o.team !== 0, pul = 0.5 + 0.5 * Math.sin(t * 7 + o.i);
       const ecol = foe ? '255,70,90' : '255,215,80';
       if (full) { const R2 = r * (1.8 + pul * 0.3); ctx.globalAlpha = (0.3 + pul * 0.3) / 0.6; ctx.drawImage(glowSprite(ecol), x - R2, y - R2, R2 * 2, R2 * 2); ctx.globalAlpha = 1; }
-      if (o.ultOn === 'phase') { const tr = V.trails[o.i] || []; ctx.save(); for (let j = tr.length - 3, n = 0; j >= 0 && n < 3; j -= 3, n++) { ctx.globalAlpha = 0.28 - n * 0.08; const q = upPt(x, y, CX + tr[j][0] * S, CY + tr[j][1] * S); drawPiece(o, q[0], q[1], r, t); } ctx.restore(); ctx.globalAlpha = 1; }
+      if (!quiet && o.ultOn === 'phase') { const tr = V.trails[o.i] || []; ctx.save(); for (let j = tr.length - 3, n = 0; j >= 0 && n < 3; j -= 3, n++) { ctx.globalAlpha = 0.28 - n * 0.08; const q = upPt(x, y, CX + tr[j][0] * S, CY + tr[j][1] * S); drawPiece(o, q[0], q[1], r, t); } ctx.restore(); ctx.globalAlpha = 1; }
       if (!o.temp) drawTraits(b, o, x, y, r, sp0, t, quiet);
       if (o.ultOn) ultAura(o, x, y, r, t, dt);
       { // 2.5D：跳起位移＋速度拉伸＋碰撞壓扁回彈（只是畫面，碰撞判定不變）
@@ -1140,6 +1158,7 @@
       for (const p of V.parts) {
         if (!p.add !== !pass) continue;
         const px = CX + p.x * S, py = CY + p.y * S, a = Math.min(1, p.life / p.max * 2);
+        if (px < -40 || px > W + 40 || py < -40 || py > H + 40) continue;
         if (p.k === 'smoke') { ctx.globalAlpha = Math.min(0.35, p.life / p.max * 0.5); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(px, py, p.sz * S * (1.6 - p.life / p.max), 0, TAU); ctx.fill(); continue; }
         ctx.globalAlpha = a;
         if (p.k === 'streak') { ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - p.vx * S * 0.03, py - p.vy * S * 0.03); ctx.stroke(); }
@@ -1158,12 +1177,12 @@
       const age = tx.max - tx.life, pop = tx.tier >= 2 ? 1 + Math.max(0, 0.6 - age * 4) : 1 + Math.max(0, 0.3 - age * 3);
       const px = Math.max(tx.size * 1.3, Math.min(W - tx.size * 1.3, CX + tx.x * S)), py = CY + tx.y * S;
       ctx.save(); ctx.translate(px, py); if (V.rot) ctx.rotate(-Math.PI / 2); ctx.rotate(tx.rot || 0); ctx.scale(pop, pop); ctx.globalAlpha = Math.min(1, tx.life / tx.max * 3);
-      if (tx.tier === 3) { // 暴擊：背後爆星
+      if (tx.tier === 3 && (!V.lowFx || tx.txt === 'KO')) { // 暴擊：背後爆星
         ctx.fillStyle = '#ffcf3a'; ctx.strokeStyle = '#7a2a00'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k < 16; k++) { const a = k / 16 * TAU + age * 2, rr = k % 2 ? tx.size * 0.55 : tx.size * 1.1; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr - tx.size * 0.35); } ctx.closePath(); ctx.stroke(); ctx.fill();
       }
       if (tx.pill) { ctx.font = `900 ${tx.size}px ${FONT}`; const pw = ctx.measureText(tx.txt).width + tx.size; rrect(-pw / 2, -tx.size * 1.05, pw, tx.size * 1.45, tx.size * 0.7); ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fill(); ctx.strokeStyle = tx.pill; ctx.lineWidth = 2.5; ctx.stroke(); }
-      outText(tx.txt, 0, 0, tx.size, tx.col, tx.tier >= 2 ? 5 : 3);
-      if (tx.tier === 3) { ctx.globalAlpha *= 0.6; ctx.font = `900 ${tx.size}px ${FONT}`; ctx.fillStyle = '#fff'; ctx.save(); ctx.beginPath(); ctx.rect(-80, -tx.size, 160, tx.size * 0.45); ctx.clip(); ctx.fillText(tx.txt, 0, 0); ctx.restore(); }
+      outTextC(tx.txt, 0, 0, tx.size, tx.col, tx.tier >= 2 ? 5 : 3);
+      if (tx.tier === 3 && !V.lowFx) { ctx.globalAlpha *= 0.6; ctx.font = `900 ${tx.size}px ${FONT}`; ctx.fillStyle = '#fff'; ctx.save(); ctx.beginPath(); ctx.rect(-80, -tx.size, 160, tx.size * 0.45); ctx.clip(); ctx.fillText(tx.txt, 0, 0); ctx.restore(); }
       ctx.restore();
     });
     ctx.globalAlpha = 1;
