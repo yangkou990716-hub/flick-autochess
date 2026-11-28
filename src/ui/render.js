@@ -863,7 +863,8 @@
 
   // 棋子名字標籤（描邊文字）快取成小圖：每幀十幾次 strokeText＋fillText 在低階手機很貴
   const labelCache = new Map();
-  let measureCtx;
+  const textDpr = Math.min(2, devicePixelRatio || 1);
+  let measureCtx, textBuilds = 0;
   function textWidth(font, text) {
     if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d');
     measureCtx.font = font;
@@ -874,11 +875,11 @@
     return labelSprite(name, o.star >= 3 ? '#ffe066' : o.star === 2 ? '#e3f2fd' : '#fff');
   }
   function labelSprite(txt, col) {
-    const k = txt + '|' + col + '|' + dpr; let L = labelCache.get(k);
+    const k = txt + '|' + col; let L = labelCache.get(k);
     if (!L) {
       if (labelCache.size >= 200) labelCache.delete(labelCache.keys().next().value);
-      const w = Math.ceil(textWidth(`700 10px ${FONT}`, txt) + 8), h = 16, c = document.createElement('canvas'); c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr);
-      const x = c.getContext('2d'); x.scale(dpr, dpr); x.font = `700 10px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round'; x.strokeStyle = '#000c'; x.lineWidth = 3;
+      const w = Math.ceil(textWidth(`700 10px ${FONT}`, txt) + 8), h = 16, c = document.createElement('canvas'); c.width = Math.ceil(w * textDpr); c.height = Math.ceil(h * textDpr);
+      const x = c.getContext('2d'); x.scale(textDpr, textDpr); x.font = `700 10px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round'; x.strokeStyle = '#000c'; x.lineWidth = 3;
       x.strokeText(txt, w / 2, 12); x.fillStyle = col; x.fillText(txt, w / 2, 12);
       labelCache.set(k, L = { c, w, h });
     }
@@ -888,12 +889,16 @@
   // 棋子身上的小標（👆、♪3、☠2…）：內容少、每幀都畫，快取成小圖（emoji 文字描邊在低階手機特別貴）
   const otCache = new Map();
   function outTextC(txt, x, y, size, col, lw) {
-    const k = txt + '|' + size + '|' + col + '|' + lw + '|' + dpr; let L = otCache.get(k);
+    if (!txt) return;
+    const k = txt + '|' + size + '|' + col + '|' + lw; let L = otCache.get(k);
     if (!L) {
+      // 同幀多個事件可能都要新字圖，逐幀建立讓文字量測和描邊不集中。
+      if (textBuilds >= 1) return;
+      textBuilds++;
       if (otCache.size >= 120) otCache.delete(otCache.keys().next().value);
       const f = `900 ${size}px ${FONT}`;
       const pad = Math.ceil((lw || 3) + 2), w = Math.ceil(textWidth(f, txt) + pad * 2), h = Math.ceil(size * 1.5 + pad * 2), c = document.createElement('canvas');
-      c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr); const q = c.getContext('2d'); q.scale(dpr, dpr);
+      c.width = Math.ceil(w * textDpr); c.height = Math.ceil(h * textDpr); const q = c.getContext('2d'); q.scale(textDpr, textDpr);
       q.font = f; q.textAlign = 'center'; q.textBaseline = 'alphabetic'; q.lineJoin = 'round'; q.strokeStyle = '#000'; q.lineWidth = lw || Math.max(3, size / 5);
       const by = pad + size * 1.1; q.strokeText(txt, w / 2, by); q.fillStyle = col; q.fillText(txt, w / 2, by);
       otCache.set(k, L = { c, w, h, by });
@@ -998,6 +1003,7 @@
       if (performance.now() - t0 > 12) V.lowFx = true;
       return;
     }
+    textBuilds = 0;
     drawFrame(b, ui, dt, bossArena);
     const ms = performance.now() - t0;
     V.drawMs += (ms - V.drawMs) * (ms > V.drawMs ? 0.15 : 0.03);
