@@ -372,6 +372,9 @@ with sync_playwright() as pw:
             assert p.locator('#shopRow .card:visible').count() == 5
             assert p.locator('#bench').bounding_box() == bench
             assert not overflow(), (w, h, '商店展開', overflow())
+            if p.is_enabled('#bXp'):
+                p.locator('#bXp .xp-progress').click()
+                assert p.is_visible('#shopDrawer'), '購買經驗後商店應維持展開'
             p.locator('#shop').click(position={'x': 3, 'y': h - 3})
             assert not p.is_visible('#shopDrawer')
             print(f'ios {w}x{h} 商店開關、備戰欄定位與橫向邊界 OK')

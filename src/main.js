@@ -368,7 +368,9 @@
   $('shop').addEventListener('click', e => {
     const t = e.target.closest('[data-z],[data-it],[data-wp],[data-b],[data-tr],[data-fa],[data-st],[data-cs],[data-env],#bSell,#bDetail');
     if (!t) {
-      if (!FA.settings.shopFold && !e.target.closest('#shopDrawer,button,#info')) setFold('shopFold', true);
+      // 有些按鈕會重新渲染內容，原始點擊目標可能已離開 DOM。
+      const inside = e.composedPath().some(el => el instanceof Element && el.matches('#shopDrawer,button,#info'));
+      if (!FA.settings.shopFold && !inside) setFold('shopFold', true);
       return;
     }
     if (consClick(t)) return; // ---- 道具 ----
