@@ -549,3 +549,10 @@ img.gi.tg{width:1.35em;height:1.35em}
   #shop .board{gap:2px}
   #tField{font-size:19px}
 }
+
+/* v1.5 投資環境／補給選項卡：內容置中、字放大，不再一張大卡只有角落一行小字 */
+#modal .choice:has(> .ce){display:flex;align-items:center;justify-content:center;padding:14px 12px}
+#modal .ce{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+#modal .ce-ic{font-size:30px;line-height:1}#modal .ce-ic img.gi{width:40px;height:40px}
+#modal .ce-n{font-size:17px;font-weight:900}
+#modal .ce-d{font-size:13.5px;line-height:1.45;max-width:24ch}

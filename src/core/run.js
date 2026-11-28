@@ -18,7 +18,7 @@
     r.bossVar = R().int(r.rng, D().enemies.bosses[0].length);
     initCons(r, A); // ---- 道具 ----
     r.ecoRng = { s: ((seed | 0) ^ 0x2c1b3c6d) | 0 }; ecoNode(r); // ---- 經濟擴充 ----
-    r.pending = { type: 'opener', options: pickN(r, Object.keys(RD().openers).filter(id => allow('opener', id)), 3) };
+    r.pending = { type: 'env', options: envOptions(r, allow) }; // v1.5：取消開局詞綴（與投資環境重疊），直接選投資環境；舊存檔的 opener 照常處理
     rollAffixes(r, seed); // ---- 敵人詞綴 ----
     rollShop(r, true);
     return r;

@@ -176,7 +176,6 @@
       ...Object.keys(D.items).map(id => state.items.includes(id)),
       ...Object.keys(D.weapons).map(id => state.weapons.includes(id)),
       ...Object.keys(D.run.envs).map(id => state.envs.includes(id)),
-      ...Object.keys(D.run.openers).map(id => state.openers.includes(id)),
       ...Object.keys(D.run.strategies).map(id => state.strategies.includes(id)),
       ...Object.keys(D.enemies.affixes).map(id => state.affixes.includes(id))
     ];

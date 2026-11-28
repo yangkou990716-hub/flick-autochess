@@ -127,8 +127,8 @@
   function choiceCard(type, id) {
     if (type === 'carrier' || type === 'armory') return extraCard(type, id); // ---- 道具 ---- / ---- 補給 ----
     if (type === 'opener') { const o = RD.openers[id]; return `<b>${o.name}</b><br>${o.desc}`; }
-    if (type === 'env') { const o = RD.envs[id]; return `<b>🌐 ${o.name}</b><br>${o.desc}`; }
-    if (type === 'supply') { const o = RD.supplies[id]; return `<b>📦 ${o.name}</b><br>${o.desc}`; }
+    if (type === 'env') { const o = RD.envs[id]; return `<div class="ce"><span class="ce-ic">🌐</span><b class="ce-n">${o.name}</b><span class="ce-d">${o.desc}</span></div>`; }
+    if (type === 'supply') { const o = RD.supplies[id]; return `<div class="ce"><span class="ce-ic">📦</span><b class="ce-n">${o.name}</b><span class="ce-d">${o.desc}</span></div>`; }
     if (type === 'encounter') {
       const e = RD.encounter[id], w = e.reward;
       return `<b>❗ ${e.name}</b>${e.add ? `<span class="tier threat">敵人 +${e.add} 關${e.extra ? `、多 ${e.extra} 隻` : ''}</span>` : ''}<br>勝利獎勵：${[w.gold ? w.gold + ' 金' : '', w.item ? '裝備' : '', w.weapon ? '武器' : '', w.emblem ? '徽章' : '', w.cons ? consNames(w.cons) : '', w.consOne ? w.consOne.map(k => consNames({ [k]: 1 })).join('或') : '', w.strategy ? RD.tiers[w.strategy].name + '投資策略' : ''].filter(Boolean).join('＋')}`;
@@ -959,7 +959,6 @@
     }).join('') + Object.keys(D.weapons).map(id => known('weapons', id) ? cxCard({ st: 'got', av: `<span class="cx-em">${D.weapons[id].icon}</span>`, name: D.weapons[id].name, sub: '武器', attr: ` data-cw="${id}"` }) : cxCard({ st: 'locked', av: qIc(), name: '？？？', sub: '武器', attr: ' data-cs="lock" data-cname="武器"' })).join(''),
     首領: () => D.enemies.bosses.map((L, i) => L.map((B, v) => known('bosses', (i + 1) + ':' + v) ? cxCard({ st: 'got', av: FA.gi('skull'), name: B.name, sub: '位面' + (i + 1), col: 'var(--co2)', attr: ` data-cb="${i}:${v}"` }) : cxCard({ st: 'locked', av: lockIc(), name: '？？？', sub: '位面' + (i + 1), attr: ' data-cs="lock" data-cname="首領"' })).join('')).join(''),
     環境: () => runCards('env'),
-    開局: () => runCards('opener'),
     策略: () => runCards('strategy'), 詞綴: () => runCards('affix'),
     成就: () => achHTML(),
     陣營: () => CODEX.陣營(), 節點: () => CODEX.節點(), 大招: () => CODEX.大招(), 道具: () => CODEX.道具()
@@ -1034,16 +1033,18 @@
     net: { n: '連線對戰', s: [{ el: '#netBox', t: '<b>連線對戰</b>：一人按「建立房間」拿到 4 碼房號，另一人輸入房號加入，兩人都按「準備」就開打。<br>出戰的是你單人局目前的隊伍；每發限時 30 秒，沒出手由 AI 代打。' }] },
     lg: { n: '連線自走棋', s: [{ el: '#lgBox', t: `<b>連線自走棋</b>：${LG.minPlayers || 2}～${LG.maxPlayers || 4} 人各自經營商店，${LG.shopSec || 45} 秒後兩兩對戰（人數單數時有人打幽靈）。<br>輸了扣血，歸零淘汰；${LG.maxRounds || 15} 回合後依血量排名。` }] }
   };
+  const tutScr = () => battle ? 'battle' : $('modal').classList.contains('hidden') ? 'shop' : 'modal', tutQScr = {};
+  const TUT_CTX = new Proxy({}, { get: (o, k) => () => !tutQScr[k] || tutQScr[k] === tutScr() }); // 排隊的教學只在原本的畫面（商店／彈窗／戰鬥）還在時才顯示
   function tutor(key, force, after) {
     const T = TUT[key]; if (!T) return false;
     if (!force && (tutSeen.skip || tutSeen[key])) return false;
-    if (tutOn) { if (!force && !tutQ.includes(key)) tutQ.push(key); return true; }
+    if (tutOn) { if (!force && !tutQ.includes(key)) { tutQ.push(key); tutQScr[key] = tutScr(); } return true; }
     if (!force) { tutSeen[key] = 1; saveTut(); }
     const steps = typeof T.s === 'function' ? T.s() : T.s;
     tutOn = true; ui.aim = null; drag = null; coach(null);
     let k = 0;
     const box = $('uxBubble'), ring = $('uxRing'), wrap = $('uxTut');
-    const end = () => { tutOn = false; wrap.classList.add('hidden'); last = performance.now(); const nx = tutQ.shift(); if (nx) setTimeout(() => tutor(nx), 80); else if (after) after(); };
+    const end = () => { tutOn = false; wrap.classList.add('hidden'); last = performance.now(); let nx; while ((nx = tutQ.shift()) && TUT_CTX[nx] && !TUT_CTX[nx]()) tutSeen[nx] = 0; if (nx) setTimeout(() => tutor(nx), 80); else if (after) after(); };
     const stepK = () => {
       const st = steps[k], el = typeof st.el === 'function' ? st.el() : st.el ? document.querySelector(st.el) : null;
       const r0 = el ? (el.getBoundingClientRect ? el.getBoundingClientRect() : el) : null, r = r0 && r0.width && st.pos !== 'top' ? r0 : null, H = innerHeight;
@@ -1172,7 +1173,7 @@
   function guideOffer(next) {
     tutSeen.guide = 1; saveTut();
     modal('<h2>🎯 練習關</h2>正式開打前，先花 30 秒練習彈射：<br>2 個不會動的木樁，撞倒就過關。<div class="lbl">不影響這局進度</div>',
-      [{ t: '開始練習', cls: 'go', f: () => guideStart(next) }, { t: '跳過練習', f: () => next && next() }, { t: '跳過教學（不再提示）', f: () => { tutSeen.skip = 1; saveTut(); next && next(); } }]);
+      [{ t: '開始練習', cls: 'go', f: () => guideStart(next) }, { t: '跳過練習', f: () => next && next() }, { t: '不再提示', f: () => { tutSeen.skip = 1; saveTut(); next && next(); } }]);
   }
   function guideStart(next) {
     guideNext = next || null; guideShots = 0;
