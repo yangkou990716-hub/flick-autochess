@@ -105,13 +105,6 @@ img.gi.tg{width:1.35em;height:1.35em}
   #shop.dr-open .board{gap:4px}
 }
 #shop.dr-open .trpanel .traits{padding-bottom:4px}
-#shop.dr-open .card{min-height:0;border-image-width:10px 10px!important;border-width:10px 10px 7px!important;padding:2px}
-#shop.dr-open .card img:not(.gi){width:clamp(34px,10dvh,54px);height:clamp(34px,10dvh,54px)}
-#shop.dr-open .card .cc{top:-8px;left:-8px}
-#shop.dr-open .card .posic{top:-8px;right:-6px}
-#shop.dr-open .card .cbody{line-height:1.1}
-#shop.dr-open .card .t{gap:0 3px;font-size:10px;line-height:1.2}
-#shop.dr-open .card .t span{margin-right:0}
 #shop .dr-h{background:none;color:var(--ink)}
 #shop .dr-h b{color:var(--ink)}
 #shop .dr-h .odds i{background:#4E2A2E14;border-radius:8px;padding:0 6px;color:var(--ink)}
@@ -119,16 +112,10 @@ img.gi.tg{width:1.35em;height:1.35em}
 #shop .dr-h::after{color:var(--ink)}
 
 /* 商店卡：1～5 費卡框（9 宮格）、左上金幣價錢、右上站位 */
-#shop .card{background:none!important;border:0 solid transparent!important;border-style:solid!important;border-width:16px 14px 12px;border-radius:0;box-shadow:none;color:var(--ink);overflow:visible;
-  border-width:16px 14px 12px!important;border-image:url(assets/art/ui/shop-frame-1.png) 96 fill / 16px 14px 12px stretch!important;padding:4px 4px 2px 6px}
-#shop .card.cost-2{border-image-source:url(assets/art/ui/shop-frame-2.png)!important}
-#shop .card.cost-3{border-image-source:url(assets/art/ui/shop-frame-3.png)!important}
-#shop .card.cost-4{border-image-source:url(assets/art/ui/shop-frame-4.png)!important}
-#shop .card.cost-5{border-image-source:url(assets/art/ui/shop-frame-5.png)!important}
 #shop .card img:not(.gi){width:54px;height:54px;object-fit:contain;flex:none;margin-left:-4px}
 #shop .card .cn{color:var(--ink)}
 #shop .card .t{color:var(--ink)}
-#shop .card .cc{left:-12px;top:-14px;padding:1px 7px 1px 3px;border-radius:12px;background:var(--cr);border:2.5px solid var(--ink);color:var(--ink);font-size:15px;box-shadow:0 2px 0 var(--ink);flex-direction:row-reverse;gap:2px}
+#shop .card .cc{padding:0 4px;border-radius:4px;background:#FFF3DC;border:1px solid var(--cc);color:#4E2A2E;font-size:11px}
 #shop .card .cc i{font-size:15px}
 #shop .card .posic{top:-12px;right:-8px;width:22px;height:22px}
 #shop .card.poor{filter:grayscale(.7);opacity:.75}
@@ -144,7 +131,7 @@ img.gi.tg{width:1.35em;height:1.35em}
 #shop .trpanel .traits>.lbl,#shop .trpanel .traits>small{color:var(--ink);opacity:.8;background:#FFF3DCD0;border-radius:10px;padding:2px 6px}
 /* 商店道具格（冶金爐等）：商店列最後一張 */
 #shop .shoprow.has-cons{grid-template-columns:repeat(6,minmax(0,1fr))!important}
-#shop .card.consc{border-image-source:url(assets/art/ui/strategy-frame-gold.png)!important;cursor:pointer}
+#shop .card.consc{--cc:#F0765A;cursor:pointer}
 #shop .card.consc .cico{font-size:30px;flex:none;width:40px;text-align:center}
 #shop .card.consc .t{font-size:10px;line-height:1.2;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 #shop .shoprow.has-cons{grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,.62fr)!important}
@@ -303,7 +290,8 @@ img.gi.tg{width:1.35em;height:1.35em}
 
 /* ---------- 投資節點：返回備戰／選擇投資策略／出發鎖住 ---------- */
 #modal .box.pick{position:relative}
-#modal .pk-back{position:absolute;top:8px;right:10px;z-index:2;font:inherit;font-size:14px;padding:6px 12px;color:var(--ink);background:var(--cr);border:3px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink)}
+#modal .pick:has(.pk-back) .pk-h{padding-inline:108px}
+#modal .pk-back{position:absolute;top:8px;right:10px;z-index:2;width:auto;min-height:32px;margin:0;font:inherit;font-size:14px;padding:6px 12px;color:var(--ink);background:var(--cr);border:3px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink)}
 #modal .pk-back:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
 #shop .invest-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:0 0 6px;padding:8px 6px;font-size:15px;font-weight:700;color:var(--ink);
   background:linear-gradient(180deg,#FFE08A 0 18%,var(--go) 19% 78%,var(--go2) 79%);animation:invBreath 1.6s ease-in-out infinite}
@@ -364,80 +352,55 @@ img.gi.tg{width:1.35em;height:1.35em}
 #modal .brief-r.foe{background:#FFE3DA}
 #modal .brief-k{flex:none;min-width:2.8em;text-align:center;font-size:12px;padding:2px 4px;border-radius:8px;background:var(--cr2);border:2px solid var(--ink)}
 
-/* ---------- 商店開法照《貨幣戰爭》：收起只剩「商店／出發」；展開後刷新、鎖定、升級在商店面板左右兩側 ---------- */
-#shop .ctrls{grid-template-columns:1fr;justify-items:end}
-#shop .c-r{gap:10px}
-#shop .dr-body{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:stretch}
-#shop .dr-side{display:flex;flex-direction:column;gap:6px;justify-content:center;width:clamp(64px,10vw,86px)}
-#shop .dr-side button{width:100%;min-width:0!important;min-height:0;flex:1;padding:3px 2px;font-size:13px;line-height:1.15;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;text-align:center}
-#shop .dr-side .c-xp{flex:1;display:flex;grid-template-columns:none}
-#shop .dr-side .c-xp b{font-size:15px}#shop .dr-side .c-xp .xpb{width:44px;display:block}#shop .dr-side .c-xp small{display:block;font-size:11px}
-#shop .dr-side .c-re small{font-size:11px}
-#shop .dr-side .c-lock{width:100%;font-size:15px;flex:.8}
-#shop .dr-side .c-lock small{font-size:10.5px}
-#shop .drawer.dr-in{animation:drIn .24s cubic-bezier(.2,.9,.3,1)}
+/* 商店抽屜：卡片保留費用、名稱、羈絆與購買提示。 */
+#shop .dr-body{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;gap:8px;height:84px}
+#shop .dr-side{display:flex;flex-direction:column;gap:4px;min-width:0}
+#shop .dr-side button{flex:1;min-width:0;min-height:0;padding:2px 4px;font-size:13px;line-height:1.15}
+#shop .dr-side .c-xp{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#shop .drawer.dr-in{animation:drIn .24s ease-out}
 #shop .drawer.dr-out{animation:drOut .17s ease-in forwards}
 @keyframes drIn{from{transform:translateY(60%);opacity:0}to{transform:none;opacity:1}}
 @keyframes drOut{to{transform:translateY(60%);opacity:0}}
-.fa-left #shop .ctrls{direction:ltr;justify-items:start}
 @media (prefers-reduced-motion:reduce){#shop .drawer.dr-in,#shop .drawer.dr-out{animation-duration:.01s}}
-#shop.dr-open .drawer{max-height:none;overflow:visible;padding:2px 6px 5px}
-#shop.dr-open .dr-h{min-height:20px;padding:0 4px;margin:0 -2px 2px;font-size:11.5px}
-#shop .dr-body{height:74px}
-#shop .dr-side{gap:5px;width:clamp(62px,9.5vw,80px)}
-#shop .dr-side button{padding:1px 2px;font-size:12px;box-shadow:0 3px 0 var(--ink)}
-#shop .dr-side .c-xp .xpb{width:40px;height:7px}
-#shop .dr-side .c-xp b{font-size:14px}
-#shop .dr-side .c-xp small{font-size:10.5px}
-#shop .dr-side .c-re{flex:1.25}
-#shop .dr-side .c-lock{flex:.8;flex-direction:row;gap:3px;font-size:13px}
-#shop .dr-side .c-lock small{font-size:11px}
-#shop.dr-open .shoprow{min-height:0;height:100%}
-#shop.dr-open .card{overflow:hidden}
-#shop.dr-open .card .cbody{gap:0}
-#shop.dr-open .card .t{flex-direction:column;gap:0}
-#shop.dr-open .card .cn{font-size:13.5px}
-#shop.dr-open .card .ux-own,#shop.dr-open .card .ux-syn{font-size:9.5px;line-height:1.15}
-
-/* 棋子下方小字：星級倍率後的生命／攻擊（前台、後台、備戰區） */
-#shop .u .ns{position:absolute;left:50%;top:calc(100% + 1px);transform:translateX(-50%);display:flex;align-items:center;gap:1px;white-space:nowrap;font-size:10px;font-weight:900;line-height:1;color:var(--ink);background:#FFF3DCf0;border:1.5px solid var(--ink);border-radius:8px;padding:1px 3px;text-shadow:none;letter-spacing:-.3px;z-index:2;pointer-events:none}
-#shop .u .ns img.gi{width:10px;height:10px;margin:0 0 0 1px;vertical-align:baseline}
-#shop .u .ns img.gi:first-child{margin-left:0}
-#shop .u .it{left:-4px;top:-4px;bottom:auto;transform:none}
-.ux-ghost .u .ns{display:none}
-#shop #front.grid,#shop #back.grid{row-gap:14px}
-#shop .zone{padding-bottom:12px}
-#shop .u .ns{font-size:9px;padding:0 2px;border-width:1px;border-radius:6px;gap:0;letter-spacing:-.5px;max-width:calc(var(--cell) + 6px)}
-#shop .u .ns img.gi{width:9px;height:9px;margin:0 1px 0 0}
-#shop .u .ns img.gi:nth-child(2){margin-left:2px}
-#shop .dr-body{height:84px}
-#shop.dr-open .card .cbody{overflow:hidden;max-height:100%}
-#shop.dr-open .card .t{font-size:9.5px}
-#shop.dr-open .card img:not(.gi){width:clamp(30px,8dvh,44px);height:clamp(30px,8dvh,44px)}
-#shop .u .ns{max-width:none;font-size:8.5px;padding:0 2px;letter-spacing:-.6px}
-#shop .u .ns img.gi{width:8.5px;height:8.5px}
-#shop .dr-body{height:76px}
-#shop.dr-open .card .ux-syn{display:none}
-#shop.dr-open .ctrls{min-height:38px}
-#shop.dr-open .ctrls button{min-height:38px;font-size:15px}
-#shop.dr-open #front.grid,#shop.dr-open #back.grid{row-gap:12px}
-#shop.dr-open .zone{padding-bottom:10px}
-/* 商店標題列（機率／空位）搬到按鈕列左側，省垂直空間 */
-#shop .ctrls{grid-template-columns:minmax(0,1fr) auto;justify-items:stretch;align-items:center}
-#shop .ctrls .c-r{justify-self:end}
-#shop .ctrls .dr-h{display:none;background:var(--cr);border:3px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink);margin:0;min-height:36px;padding:0 8px;min-width:0;overflow:hidden;white-space:nowrap}
-#shop.dr-open .ctrls .dr-h{display:flex}
-#shop .ctrls .dr-h::after{content:none}
-#shop .ctrls .dr-h .odds{flex-wrap:nowrap;overflow:hidden}
-#shop .dr-body{height:80px}
-#shop.dr-open .drawer{padding-top:5px}
-#shop.dr-open .card .t{flex-direction:row;flex-wrap:wrap;gap:0 4px}
+#shop.dr-open .drawer{max-height:none;padding:4px 8px}
+#shop.dr-open .shoprow{min-height:0;height:100%;gap:4px}
+#shop.dr-open .card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;padding:3px;background:#FFF3DC;border:1px solid var(--cc);border-image:none;box-shadow:none;overflow:hidden}
+#shop.dr-open .card img:not(.gi){width:26px;height:26px;flex:none}
+#shop.dr-open .card :is(.cc,.posic){top:2px}
+#shop.dr-open .card .cc{left:3px}
+#shop.dr-open .card .posic{right:3px;width:14px;height:14px}
+#shop.dr-open .card .cbody{flex:none;width:100%;min-width:0;gap:1px;text-align:center}
+#shop.dr-open .card.full::after{display:none}
+#shop.dr-open .card .cx{position:static;font-size:11px;line-height:1.1}
+#shop.dr-open .card .ux-hints{display:flex;min-width:0;justify-content:center;gap:2px;overflow:hidden}
+#shop.dr-open .card .t{display:flex;justify-content:center;flex-wrap:nowrap;gap:2px}
+#shop.dr-open .card :is(.cn,.t span,.ux-own,.ux-syn){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#shop.dr-open .card :is(.t,.ux-own,.ux-syn){font-size:11px;line-height:1.1}
 #shop.dr-open .card .t img.gi{display:none}
-#shop.dr-open .card .cbody{justify-content:center;padding-top:4px}
-#shop.dr-open .card .cn{font-size:13px}
-#shop .u .ns{border:0;background:#FFF3DCf2;padding:0 1.5px;letter-spacing:-.7px;box-shadow:0 0 0 1px var(--ink)}
-#shop .u .ns img.gi{width:8px;height:8px;margin:0}
-#shop .u .ns img.gi:nth-child(2){margin-left:1px}
+#shop .ctrls{align-items:center;gap:8px}
+#shop .ctrls .c-r{justify-self:end;gap:8px}
+#shop .ctrls .dr-h{display:none;min-width:0;min-height:0;margin:0;padding:0;white-space:nowrap}
+#shop.dr-open .ctrls .dr-h{display:flex;flex-wrap:wrap;gap:2px 8px}
+#shop .ctrls .dr-h::after{content:none}
+#shop .ctrls .dr-h .odds{gap:2px}
+#shop .ctrls .dr-h .bf{color:#FFF3DC}
+#shop .ctrls .dr-h .odds i{background:#FFF3DC;color:#4E2A2E}
+#shop .ctrls button{min-height:36px;height:auto}
+
+/* 數值固定在自己的格子內，裝備與武器共用棋子上緣。 */
+#shop .u .ns{position:absolute;inset:auto 0 -14px;display:flex;justify-content:center;gap:1px;font-size:clamp(8px,1.2vw,11px);font-weight:800;line-height:12px;color:#4E2A2E;background:#FFF3DC;border-radius:4px;text-shadow:none;pointer-events:none}
+#shop .u .ns span{min-width:0;display:inline-flex;align-items:center}
+#shop .u .ns img.gi{width:7px;height:7px;margin:0}
+#shop .u .it{left:0;top:-4px;bottom:auto;display:flex;max-width:100%;transform:none;z-index:2}
+#shop .u .it i{font-size:9px}
+#shop .u .it .weapon{border-color:#F0765A}
+.ux-ghost .u .ns{display:none}
+#shop :is(.board .zone,.zbench){padding-bottom:14px}
+#shop.dr-open .board .zone{padding-bottom:10px}
+#shop.dr-open .board .zone .zl{padding-block:2px}
+#shop.dr-open .board .zone .zl b{font-size:13px}
+#shop.dr-open .zbench{padding-bottom:14px;--cell:clamp(42px,11dvh,58px)}
+#shop #bench.grid{column-gap:4px}
 
 /* 頂部右側徽章（投資環境／策略／詞綴）、背包 */
 #shop .badges{display:flex;gap:4px;align-items:center;justify-content:flex-end;flex-wrap:nowrap;min-width:0;overflow:hidden}
@@ -460,7 +423,7 @@ img.gi.tg{width:1.35em;height:1.35em}
 #shop .packpanel .item{display:inline-flex;align-items:center;gap:3px;min-width:44px;height:40px;padding:0 6px;border-radius:12px;background:#FFE7A6;border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink);font-size:18px}
 #shop .packpanel .item small{display:inline;font-size:11px;font-weight:800}
 #shop .packpanel .item.sel{background:var(--go)}
-#shop.ux-dragging .packpanel{opacity:.2}
+#shop.ux-dragging .packpanel{opacity:.2;pointer-events:none}
 .hb-list h3{margin:8px 0 3px;font-size:13px;color:#76504D;text-align:left}
 .hb-row{display:flex;gap:8px;align-items:flex-start;text-align:left;padding:6px 8px;margin-bottom:5px;background:var(--cr);border:2.5px solid var(--tc,var(--ink));border-radius:12px}
 .hb-row b{font-size:14px;overflow-wrap:anywhere}.hb-row small{margin-left:6px;opacity:.75;font-size:11px}
@@ -521,3 +484,36 @@ img.gi.tg{width:1.35em;height:1.35em}
 #modal .cx-info{text-align:left;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
 #modal .cx-info img.gi{width:22px;height:22px;vertical-align:-5px}
 @media (max-width:700px){.cx-grid{grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px}.cx-av{width:44px;height:44px}}
+
+
+/* 備戰層級：整列 HUD、獨立棋盤、可捲動羈絆與底部商店。 */
+#shop{background:linear-gradient(#4E2A2E55,#4E2A2E88),url(assets/art/web/board-bg.jpg) center/cover no-repeat}
+#shop .hud-top{background:#FFF3DC;border-radius:8px;padding:2px 8px;gap:8px}
+#shop .ht-l,#shop .ht-r{gap:4px}
+#shop .pill{border:0;box-shadow:none;padding:0 4px;font-size:13px}
+#shop .pill b{font-size:13px}
+#shop :is(button,.hb,.trpanel .tr,.zbench,.drawer,.zone .zl,.side .info,.side .enemy > *){box-shadow:none;border-width:1px;border-radius:8px;text-shadow:none}
+#shop :is(.zone .zl,.trpanel .tr,.side .enemy > *){min-width:0;background:#FFF3DC}
+#shop .trpanel .tr{flex:none;min-height:32px;border-color:var(--tc,#4E2A2E);font-size:13px}
+#shop .trpanel .tr.act{background:#FFF3DC;border-left-width:4px}
+#shop .trpanel .traits{overscroll-behavior:contain;padding-bottom:4px}
+#shop .trfold{flex:none;min-height:24px}
+#shop .side{overflow:auto;overflow-wrap:anywhere}
+#shop .side .info{flex:1 0 auto;max-height:110px}
+#shop .side .enemy > *{max-width:100%;white-space:normal}
+#shop .zone .zl .zh,#shop .board .zone .ob-tag{display:none}
+#shop .slot,#shop #bench .slot{border-width:1px}
+#shop .c-shop,#shop button.on,#shop button.go{background:#F0765A;color:#4E2A2E}
+#shop .hb{height:30px;width:30px;min-width:30px;margin:0}
+#shop .ic-btn{width:32px;min-width:32px;min-height:32px;font-size:16px}
+#shop .c-pack{min-width:70px}
+#shop .c-pack .pkn{top:0;right:2px;min-width:16px;height:16px;line-height:14px}
+#shop .packpanel{bottom:52px}
+#shop.dr-open .packpanel{bottom:142px}
+#modal :is(.choice,.brief-r,.hb-row,.ud-sec,.ud-s,.res-detail){min-width:0;overflow-wrap:anywhere}
+#modal .box button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#modal .choice .tier{max-width:100%;white-space:normal}
+@media (max-width:700px){
+  #shop .pm-s{display:none}
+  #shop .ctrls .dr-h .odds i{padding:0 2px}
+}

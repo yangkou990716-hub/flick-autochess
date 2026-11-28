@@ -48,12 +48,17 @@ SCR = '''() => { const v = id => !document.getElementById(id).classList.contains
     head: m ? (document.querySelector('#modalBox h2') || {}).textContent || '' : '' }; }'''
 def scr(p): return p.evaluate(SCR)
 
+def open_shop(p):
+    if p.evaluate('FA.settings.shopFold'):
+        p.click('#bShop')
+    p.wait_for_selector('#bReroll:visible')
+
+
 # 商店：用真的點擊買卡片（買得起就買），再用 AI 商店擺位
 SHOP = '''() => { const r = FA.debug().run, R = FA.run, U = FA.DATA.units, lv = R.lv(r), out = [];
   r.shop.forEach((id, k) => { if (id && r.gold >= R.unitCost(r, id) + 1 && r.bench.some(x => !x)) out.push(k); });
   return out.slice(0, 3); }'''
 PLACE = '''() => { const r = FA.debug().run, R = FA.run, U = FA.DATA.units, lv = R.lv(r);
-  if (r.gold >= 14 && r.level < FA.DATA.config.levels.length) R.buyXp(r);
   r.bench.forEach((u, i) => { if (!u) return; const role = U[u.id].role, zs = role === 'back' ? ['back'] : role === 'front' ? ['front'] : ['front', 'back'];
     for (const z of zs) { const k = r[z].findIndex((x, j) => !x && j < R.lv(r)[z]); if (k >= 0) { r[z][k] = u; r.bench[i] = null; return; } } });
   // 備戰區滿了賣最便宜的
@@ -105,6 +110,11 @@ def play_until(p, done, max_steps=4000, label='', shots=None):
             time.sleep(0.03); continue
         last_battle = False
         if s['shop']:
+            if p.is_visible('#bInvest'):
+                p.click('#bInvest'); continue
+            open_shop(p)
+            if p.evaluate('FA.debug().run.gold >= 14') and p.is_enabled('#bXp'):
+                p.click('#bXp')
             for k in p.evaluate(SHOP): p.click(f'#shopRow [data-b="{k}"]')
             p.evaluate(PLACE)
             p.click('#bFight'); continue
@@ -309,6 +319,7 @@ with sync_playwright() as pw:
         # localStorage 寫滿：存檔失敗要提示、不能丟例外
         p.goto(ROOT.replace('index.html', 'manifest.json')); p.evaluate("localStorage.clear(); localStorage.setItem('fa_tut', JSON.stringify({skip: 1}))")
         start_single(p, 0); play_until(p, lambda s: s['shop'] and not s['modal'], 200, 'full 開局')
+        open_shop(p)
         p.evaluate("""() => { localStorage.removeItem('flick_autochess_save_v2'); const big = 'x'.repeat(1 << 20); let i = 0; try { for (; i < 200; i++) localStorage.setItem('__fill' + i, big); } catch (e) { }
           let k = 1 << 19, n = 0; while (k > 8 && n < 5000) { try { localStorage.setItem('__fill_s' + (n++), 'x'.repeat(k)); } catch (e) { k >>= 1; } } }""")
         p.click('#bLock'); time.sleep(0.3)

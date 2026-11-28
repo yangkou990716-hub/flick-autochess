@@ -3,7 +3,7 @@
 # 3 個同源分頁（A 房主、B、C）：建房、加入、開始；第 1 回合用真的按鈕（選策略、準備）；奇數 → 1 對＋1 場幽靈戰；
 # 第 2 回合商店時關掉 C → C 保留上回合隊伍、由 AI 代打；B 在對戰中重新整理 → 自動接回；一路打到有人淘汰、遊戲結束、名次完整。
 # 網址帶 fast=1（畫面上的對戰也直接算完）、lghp=20（起始血量，加快淘汰）——只在 netmock 下有效
-import sys, os, time
+import sys, os, time, shutil
 from playwright.sync_api import sync_playwright
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/r7net'
@@ -20,7 +20,7 @@ def wait(cond, timeout=60, msg=''):
         v = cond()
         if v: return v
         time.sleep(0.15)
-    raise AssertionError('逾時：' + msg + ' ' + str({k: {x: st(p).get(x) for x in ('round', 'phase', 'scr', 'np')} for k, p in PAGES.items()}) + str(errors[:3]))
+    raise AssertionError('逾時：' + msg + ' ' + str({k: {x: st(p).get(x) for x in ('round', 'phase', 'scr', 'np')} for k, p in PAGES.items() if not p.is_closed()}) + str(errors[:3]))
 
 def open_page(ctx, who):
     p = ctx.new_page()
@@ -39,7 +39,7 @@ def moves(p, code):
     return out
 
 with sync_playwright() as pw:
-    br = pw.chromium.launch(executable_path='/usr/bin/google-chrome', headless=os.environ.get('HEADED') != '1', args=['--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'])
+    br = pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'), headless=os.environ.get('HEADED') != '1', args=['--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'])
     ctx = br.new_context(viewport={'width': 844, 'height': 390})
     ctx.add_init_script("localStorage.setItem('fa_tut', JSON.stringify({skip: 1}))")
     a = open_page(ctx, 'A')

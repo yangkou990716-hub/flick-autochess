@@ -28,14 +28,20 @@
   function ensureFront(r) {
     const lv = RUN().lv(r), has = () => r.front.slice(0, lv.front).some(Boolean);
     if (has()) return false;
-    for (const z of ['bench', 'back']) r[z].forEach((u, i) => {
-      if (!u || has() || FA.DATA.units[u.id].role === 'back') return;
-      const k = r.front.findIndex((x, j) => !x && j < lv.front); if (k >= 0) { r.front[k] = u; r[z][i] = null; }
-    });
-    if (!has()) {
-      const ids = RUN().shopIds().filter(id => FA.DATA.units[id].cost === 1 && FA.DATA.units[id].role !== 'back');
-      r.front[0] = { uid: r.uid++, id: RNG().pick(r.rng, ids), star: 1, items: [], weapon: null };
+    const R = RUN(), field = zone => r[zone].findIndex(u => u && FA.DATA.units[u.id].role !== 'back');
+    const front = { zone: 'front', i: r.front.findIndex((u, i) => !u && i < lv.front) };
+    const rear = field('back'), reserve = field('bench');
+    if (rear >= 0 && R.move(r, { zone: 'back', i: rear }, front)) return true;
+    if (reserve >= 0 && R.move(r, { zone: 'bench', i: reserve }, front)) return true;
+    if (R.onField(r) >= lv.total) {
+      const back = { zone: 'back', i: r.back.findIndex(Boolean) };
+      const bench = { zone: 'bench', i: reserve >= 0 ? reserve : r.bench.indexOf(null) };
+      if (bench.i >= 0) R.move(r, back, bench);
+      else R.sell(r, back);
+      if (reserve >= 0 && R.move(r, back, front)) return true;
     }
+    const ids = RUN().shopIds().filter(id => FA.DATA.units[id].cost === 1 && FA.DATA.units[id].role !== 'back');
+    r.front[front.i] = { uid: r.uid++, id: RNG().pick(r.rng, ids), star: 1, items: [], weapon: null };
     return true;
   }
   function teamCode(r, name) { ensureFront(r); return RUN().exportTeam(r, name); }

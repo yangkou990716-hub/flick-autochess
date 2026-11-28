@@ -5,7 +5,7 @@
 #  1. 戰鬥：6v6 全 3 星（爆炸、分裂、連鎖閃電、遙控炸彈、幻影…）、開場能量全滿、雙方都放大招；每幀 JS 工作時間＋幀間隔
 #  2. 商店：連續刷新／購買／拖曳時的處理時間（含重排）與幀間隔
 #  3. 長時間：連打 10 場代碼對戰，看 JS heap、DOM 節點、事件監聽數、計時器有沒有一直漲
-import sys, os, time, json
+import sys, os, time, json, shutil
 from playwright.sync_api import sync_playwright
 
 RATE = float(sys.argv[1]) if len(sys.argv) > 1 else 4
@@ -63,6 +63,11 @@ AIM = '''() => { const b = FA.debug().battle; if (!b || b.phase !== 'aim' || b.t
 
 def st(p): return p.evaluate('''() => { const v = id => !document.getElementById(id).classList.contains('hidden'), b = FA.debug().battle;
   return { modal: v('modal'), shop: v('shop'), battle: v('battle'), phase: b ? b.phase : null, turn: b ? b.turn : null, head: (document.querySelector('#modalBox h2') || {}).textContent || '' }; }''')
+
+def open_shop(p):
+    if p.evaluate('FA.settings.shopFold'):
+        p.click('#bShop')
+    p.wait_for_selector('#bReroll:visible')
 
 def heap(p, cdp):
     cdp.send('HeapProfiler.collectGarbage'); time.sleep(0.2)
@@ -142,7 +147,7 @@ def bench_enemy_turn(p, cdp):
         json.dump(result, f, ensure_ascii=False, indent=1)
 
 with sync_playwright() as pw:
-    br = pw.chromium.launch(executable_path='/usr/bin/google-chrome', headless=os.environ.get('HEADED') != '1',
+    br = pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'), headless=os.environ.get('HEADED') != '1',
                             args=['--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--js-flags=--expose-gc'])
     ctx = br.new_context(viewport={'width': 844, 'height': 390}, device_scale_factor=2, is_mobile=True, has_touch=True)
     ctx.add_init_script(INIT)
@@ -164,6 +169,7 @@ with sync_playwright() as pw:
     while p.is_visible('#modalBox [data-c]'): p.click('#modalBox [data-c="0"]'); time.sleep(0.1)
     if p.is_visible('#modal'): p.click('#modalBox button.go')
     code = p.evaluate(TEAM); p.evaluate('() => { document.getElementById("modal").classList.add("hidden"); }')
+    open_shop(p)
     p.click('#bReroll')  # 重畫商店
     cdp.send('Emulation.setCPUThrottlingRate', {'rate': RATE})
 
@@ -212,6 +218,7 @@ with sync_playwright() as pw:
     cdp.send('Emulation.setCPUThrottlingRate', {'rate': RATE})
 
     # ---- 2. 商店 ----
+    open_shop(p)
     p.evaluate('() => { const r = FA.debug().run; r.gold = 999; }'); p.click('#bReroll')
     HT = '''sel => { const t0 = performance.now(); const el = document.querySelector(sel); if (!el) return -1; el.click(); document.body.offsetHeight; return performance.now() - t0; }'''
     hs = []
