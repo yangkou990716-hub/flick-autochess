@@ -8,7 +8,7 @@
 
   // ---------- 設定（震動、播放速度）：FA.settings 給 render.js 共用 ----------
   const SET_KEY = 'fa_settings';
-  FA.settings = Object.assign({ vibrate: true, speed: 1, aim: 'long', hand: 'right', reduceMotion: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), lang: 'zh-Hant' }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } })());
+  FA.settings = Object.assign({ vibrate: true, speed: 1, aim: 'long', hand: 'right', reduceMotion: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), lang: 'zh-Hant', onboard: true }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } })());
   const saveSet = FA.saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(FA.settings)); } catch (e) { } };
   const vib = ms => { if (FA.settings.vibrate) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
@@ -595,7 +595,7 @@
     if (mode === 'guide') { $('bUlt').classList.add('hidden'); ui.msg = ''; return; } // 練習關的說明在下方提示列（coach）
     if (mode === 'duel') run.enemy = { name: '對戰：' + duelName };
     const ready = b.phase === 'aim' && b.turn === 0 && FA.battle.avail(b, 0).some(o => o.energy >= UC.max);
-    if (!ready) ui.ultArmed = false;
+    if (!ready) ui.ultArmed = false; else if (bst && mode === 'run') bst.ultReady = 1;
     ui.msg = run.enemy && run.enemy.reward && b.phase !== 'over' ? `打破撲滿！剩 ${Math.max(0, b.moves[0])} 動` : b.phase === 'over' ? (b.winner === 0 ? '勝利！' : '落敗…')
       : b.phase === 'moving' && b.turn === 0 && FA.battle.canTap(b) ? FA.view.tapHint(b)
       : b.phase === 'aim' ? (b.turn === 0 ? (ui.ultArmed ? '⚡ 拉射發光的棋子放大招（再按大招取消）' : '你的回合：按住棋子往後拉') : ai && (ai.job || ai.preview) ? '敵方思考中…' : '敵方瞄準中…（點空白快轉）') : '';
@@ -647,18 +647,19 @@
     if (mode === 'guide') guideShots++;
     save();
     if (battle.phase !== 'over') return;
+    if (obKOEl) obKOEl.classList.remove('show');
     const b = battle;
     if (mode === 'guide') return guideOver(b);
     setTimeout(() => {
       FA.sound.music(b.winner === 0 ? 'win' : 'lose'); hideBInfo(); // 勝負短音效由 render.js 的 over 事件播
-      const stats = movesRes(b) + statsHTML(); bst = null;
+      const stats = movesRes(b) + statsHTML(), S0 = bst; bst = null;
       if (mode === 'duel') { battle = null; mode = 'run'; save(); modal(`<div class="res-grid"><div class="res-l"><h2 class="res-h ${b.winner === 0 ? 'win' : 'lose'}">${b.winner === 0 ? '🎉 你贏了' : '💥 你輸了'}</h2><div class="ux-res">對手：${duelName}</div><div class="lbl">${endReason(b)}</div></div><div class="res-r">${stats}</div></div>`, [{ t: '回商店', cls: 'go', f: () => { show('shop'); renderShop(); } }], 'res'); return tutResult(); }
       const res = RUN.endBattle(run, b); battle = null; save();
       const loot = res.drops.map(itemText).concat(res.weapons.map(weaponText)).concat((res.cons || []).map(k => CS[k] ? CS[k].icon + CS[k].name : '')); // ---- 道具 ----
       const gold = `<div class="ux-res">💰 收入 ${res.income}＋利息 ${res.interest}${res.streakBonus ? `＋連${run.streak > 0 ? '勝' : '敗'} ${res.streakBonus}` : ''}${res.gold ? `＋戰利 ${res.gold}` : ''}　→ 共 ${run.gold} 金</div>`;
       // 結算（橫向兩欄）：左＝勝負、小隊血量、金幣；右＝戰鬥數據、戰利品
       if (res.node === 'reward') modal(`<div class="res-grid"><div class="res-l"><h2 class="res-h win">🐷 撲滿 ${res.pigs} 隻</h2><div class="ux-res big">+${res.gold} 金${res.drops.length ? '<br>全破獎勵：' + res.drops.map(itemText).concat((res.cons || []).map(k => CS[k] ? CS[k].icon + CS[k].name : '')).join('<br>') : (res.cons || []).length ? '<br>全破獎勵：' + res.cons.map(k => CS[k].icon + CS[k].name).join('、') : ''}</div>${gold}</div><div class="res-r">${stats}</div></div>`, [{ t: '繼續 ▶', cls: 'go', f: flow }], 'res');
-      else modal(`<div class="res-grid"><div class="res-l"><h2 class="res-h ${res.win ? 'win' : 'lose'}">${res.win ? '🎉 勝利' : '💥 落敗'}</h2><div class="lbl">${endReason(b)}</div><div class="ux-res big">` +
+      else modal(`<div class="res-grid"><div class="res-l"><h2 class="res-h ${res.win ? 'win' : 'lose'}">${res.win ? '🎉 勝利' : '💥 落敗'}</h2><div class="lbl">${endReason(b)}</div>${obWhy(b, S0, res)}<div class="ux-res big">` +
         (res.win ? `❤ 小隊 ${res.heal ? '+' + res.heal : '±0'}（${run.hp}）` : `<b style="color:#ff8a7a">❤ 小隊 -${res.dmg}（剩 ${run.hp}）</b><br><span class="lbl">${lossText(b, res)}</span>`) + '</div>' +
         (res.saved ? '<b style="color:#ffe066">🛡 鎖血免死觸發！剩 1 血</b><br>' : '') + (res.retry ? '<b style="color:#ffb74d">👑 終局首領還在！整頓後再挑戰</b><br>' : '') + (res.flawless ? '<b style="color:#f8a5c2">🐷 完勝！招財豬加碼</b><br>' : '') + gold + '</div><div class="res-r">' + stats +
         (loot.length ? '<div class="ux-res">🎁 獲得：<br>' + loot.join('<br>') + '</div>' : '') + '</div></div>',
@@ -684,15 +685,17 @@
     return `落敗扣血＝基礎 ${L.base}＋敵方剩 ${Math.max(0, b.moves[1])} 動（每 ${C.deathCost} 動 +${L.perEnemy}，共 +${left * L.perEnemy}）＋關卡加成${res.node === 'boss' ? '＋首領 4' : ''}${RD.ascensions[run.asc || 0].lossAdd ? '＋難度' : ''}`;
   }
   // 戰鬥統計：V.consume 會清空 battle.events，所以每次呼叫前先掃
-  const newStats = () => ({ dealt: 0, taken: 0, maxHit: 0, maxShot: 0, shot: 0, shotTeam: 0, kills: 0, lost: 0 });
+  const newStats = () => ({ dealt: 0, taken: 0, maxHit: 0, maxShot: 0, shot: 0, shotTeam: 0, kills: 0, lost: 0, ults: 0, ultReady: 0, by: {}, cur: '' });
   function track(b) {
     if (!bst) bst = newStats();
     for (const e of b.events) {
-      if (e.t === 'launch') { bst.shot = 0; bst.shotTeam = b.bodies[e.i] ? b.bodies[e.i].team : b.turn; }
+      if (e.t === 'launch') { bst.shot = 0; bst.shotTeam = b.bodies[e.i] ? b.bodies[e.i].team : b.turn; bst.cur = b.bodies[e.i] && b.bodies[e.i].team === 0 ? b.bodies[e.i].id : ''; }
       else if (e.t === 'dmg') {
-        if (e.team === 1) { bst.dealt += e.amt; bst.maxHit = Math.max(bst.maxHit, e.amt); if (bst.shotTeam === 0) { bst.shot += e.amt; bst.maxShot = Math.max(bst.maxShot, bst.shot); } }
+        if (e.team === 1) { bst.dealt += e.amt; bst.maxHit = Math.max(bst.maxHit, e.amt); if (bst.shotTeam === 0) { bst.shot += e.amt; bst.maxShot = Math.max(bst.maxShot, bst.shot); if (bst.cur && bst.by) bst.by[bst.cur] = (bst.by[bst.cur] || 0) + e.amt; } }
         else bst.taken += e.amt;
       } else if (e.t === 'death') { if (e.team === 1) bst.kills++; else bst.lost++; }
+      else if (e.t === 'ult' && e.team === 0) bst.ults = (bst.ults || 0) + 1;
+      else if (e.t === 'movecost' && e.team === 0) obKO(e.n);
     }
   }
   const consume = b => { track(b); V.consume(b); };
@@ -726,7 +729,7 @@
         if (battle) { consume(battle); V.update(dt); }
         if (binfoT > 0 && (binfoT -= dt0) <= 0) hideBInfo();
       }
-      if (battle) { hud(); V.draw(battle, ui, paused || tutOn ? 0 : dt); tutTick(); }
+      if (battle) { hud(); V.draw(battle, ui, paused || tutOn ? 0 : dt); tutTick(); obTick(dt0); } else obHide();
     }
     if (screen !== 'battle' || !battle) { ai = null; coach(null); }
     requestAnimationFrame(frame);
@@ -906,6 +909,79 @@
     else if (!tutSeen.tap && abUnit(a => !!a.tap)) key = 'tap';
     if (key && tutor(key)) { tutAimBattle = battle; tutAimShot = shot; }
   }
+
+  // ---- 新手前 3 分鐘 ----：結算原因＋建議、前 2 個節點的前台／後台標籤、第一次被擊倒泡泡、第一場 15 秒沒出手的手指示範
+  // 只出現在單人模式（連線 1v1、連線自走棋、同機多人都不顯示）；已看過的記在 localStorage 'fa_onboard'；設定裡「新手提示」可整個關掉
+  const OB_KEY = 'fa_onboard', OB_WHY_MAX = 3, OB_IDLE = 15; // 結算原因：前 3 場戰鬥顯示
+  let ob = (() => { try { return JSON.parse(localStorage.getItem(OB_KEY)) || {}; } catch (e) { return {}; } })();
+  const saveOb = () => { try { localStorage.setItem(OB_KEY, JSON.stringify(ob)); } catch (e) { } };
+  const obReset = () => { ob = {}; saveOb(); };
+  const obOn = () => FA.settings.onboard !== false && !lgHost && !hs && mode === 'run' && !!run;
+  function obWhy(b, s, res) {
+    if (!obOn() || !b.moves || (ob.why | 0) >= OB_WHY_MAX) return '';
+    ob.why = (ob.why | 0) + 1; saveOb();
+    s = s || newStats();
+    const win = b.winner === 0, d0 = (b.deaths || [0, 0])[0], d1 = (b.deaths || [0, 0])[1], dc = C.deathCost;
+    const diff = Math.max(0, b.moves[0]) - Math.max(0, b.moves[1]);
+    const lv = RUN.lv(run), front = run.front.slice(0, lv.front).filter(Boolean).length;
+    const onTeam = run.front.slice(0, lv.front).concat(run.back.slice(0, lv.back)).filter(Boolean).map(u => u.id);
+    const tt = FA.battle.traitTiers(onTeam, teamEmb());
+    const noTrait = !Object.keys(tt.active).some(k => tt.active[k]);
+    const near = noTrait && Object.keys(tt.counts).map(k => ({ k, n: tt.counts[k], need: D.traits[k].tiers[0].n })).filter(x => x.need - x.n === 1)[0];
+    const by = Object.entries(s.by || {}).sort((x, y) => y[1] - x[1]), tot = by.reduce((a, x) => a + x[1], 0), top = by[0];
+    const topName = top && D.units[top[0]] ? D.units[top[0]].name : '', share = tot ? Math.round(top[1] / tot * 100) : 0;
+    const ultMissed = s.ultReady && !s.ults;
+    let why, tip;
+    if (win) {
+      if (d0 === 0) { why = `沒有任何棋子被擊倒，動數領先 ${diff}`; tip = topName ? `${topName}輸出最高（約佔 ${share}%），可以多配裝備給牠` : '保持血量，繼續穩穩贏'; }
+      else if (topName && share >= 50) { why = `${topName}輸出最高（約佔 ${share}%）`; tip = d0 ? `你有 ${d0} 隻被擊倒，白扣 ${d0 * dc} 動；把血少的放後台會贏得更輕鬆` : '多配裝備給牠'; }
+      else { why = `動數領先 ${diff}，擊倒敵人 ${s.kills || 0} 次`; tip = d0 ? `你有 ${d0} 隻被擊倒，白扣 ${d0 * dc} 動；保護血少的棋子` : '繼續保持'; }
+    } else if (d0 >= 2 || (d0 >= 1 && d0 > d1)) { why = `你有 ${d0} 隻被擊倒，每隻扣 ${dc} 動（共 -${d0 * dc}）`; tip = `把血少的放後台，或拉射時先撞倒敵人再讓自己人吃傷害`; }
+    else if (front < lv.front && front < run.front.filter(Boolean).length + run.bench.filter(Boolean).length) { why = `前台只放了 ${front}／${lv.front} 隻，出手的棋子太少`; tip = '把備戰區的角色拖上前台'; }
+    else if (noTrait) { why = '沒有啟動任何羈絆，少了戰力加成'; tip = near ? `再補 1 隻「${D.traits[near.k].name}」角色就能啟動羈絆` : '前台＋後台湊 2 隻同羈絆的角色就會啟動（標 ✓）'; }
+    else if (ultMissed) { why = '有棋子能量滿了，但整場沒用大招'; tip = '發光的棋子可以按「⚡大招」再拉射，單發傷害大很多'; }
+    else if (topName && share >= 65 && by.length > 1) { why = `輸出幾乎都靠${topName}（約佔 ${share}%），其他棋子沒打到什麼`; tip = '拉射時讓其他棋子也去撞敵人，別只靠一隻'; }
+    else { why = `動數差 ${diff}：敵方還剩 ${Math.max(0, b.moves[1])} 動`; tip = `一發撞到多隻敵人最划算（你的單發最高總傷 ${Math.round(s.maxShot || 0)}）；瞄準時留意白線預演`; }
+    return `<div class="ob-why"><b>${win ? '🔑 為什麼贏' : '🔎 為什麼輸'}：</b>${why}<br><b>💡 建議：</b>${tip}</div>`;
+  }
+  function obShopTags() {
+    const want = !!run && obOn() && !ob.shop && run.stage < 2;
+    if (run && !lgHost && !hs && mode === 'run' && run.stage >= 2 && !ob.shop) { ob.shop = 1; saveOb(); }
+    [['zfront', '上場彈射'], ['zback', '只給被動']].forEach(([c, t]) => {
+      const zl = document.querySelector('#shop .' + c + ' .zl'); if (!zl) return;
+      let el = zl.querySelector('.ob-tag');
+      zl.classList.toggle('ob-on', want);
+      if (!want) { if (el) el.remove(); return; }
+      if (!el) { el = document.createElement('span'); el.className = 'ob-tag'; zl.appendChild(el); }
+      el.textContent = t;
+    });
+  }
+  (function () { const base = renderShop; renderShop = function () { base(); obShopTags(); }; })();
+  let obKOEl = null, obKOT = 0;
+  function obKO(n) { // 戰鬥中第一次有我方被擊倒
+    if (!obOn() || ob.ko) return;
+    ob.ko = 1; saveOb();
+    if (!obKOEl) { obKOEl = document.createElement('div'); obKOEl.id = 'obKO'; obKOEl.setAttribute('role', 'status'); document.body.appendChild(obKOEl); }
+    obKOEl.textContent = `被擊倒，動數 -${n || C.deathCost}`; obKOEl.classList.add('show');
+    clearTimeout(obKOT); obKOT = setTimeout(() => obKOEl.classList.remove('show'), 3200);
+  }
+  let obFgEl = null, obIdle = 0, obBat = null;
+  function obHide() { if (obFgEl && !obFgEl.classList.contains('hidden')) obFgEl.classList.add('hidden'); }
+  function obTick(dt) { // 第一場戰鬥：輪到我方 15 秒沒出手 → 手指拖曳示範；只要出過手就不再顯示
+    if (!obOn() || ob.finger || run.stage > 0 || mode !== 'run') return obHide();
+    if (battle.phase === 'moving' && battle.turn === 0) { ob.finger = 1; saveOb(); obIdle = 0; return obHide(); }
+    if (obBat !== battle) { obBat = battle; obIdle = 0; }
+    const idle = battle.phase === 'aim' && battle.turn === 0 && !paused && !tutOn && drag == null && $('modal').classList.contains('hidden');
+    if (!idle) { obIdle = 0; return obHide(); }
+    obIdle += dt;
+    if (obIdle < OB_IDLE) return;
+    const o = myBody(x => FA.battle.avail(battle, 0).includes(x)); if (!o) return obHide();
+    if (!obFgEl) { obFgEl = document.createElement('div'); obFgEl.id = 'obFinger'; obFgEl.setAttribute('aria-hidden', 'true'); obFgEl.textContent = '👆'; document.body.appendChild(obFgEl); }
+    const p = scrOf(o), foe = battle.bodies.filter(x => x.alive && x.team === 1).sort((a, c) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(c.x - o.x, c.y - o.y))[0];
+    let dx = 0, dy = 1; if (foe) { const q = scrOf(foe), d = Math.hypot(p.x - q.x, p.y - q.y) || 1; dx = (p.x - q.x) / d; dy = (p.y - q.y) / d; }
+    obFgEl.classList.remove('hidden'); obFgEl.style.left = p.x + 'px'; obFgEl.style.top = p.y + 'px';
+    obFgEl.style.setProperty('--dx', Math.round(dx * 90) + 'px'); obFgEl.style.setProperty('--dy', Math.round(dy * 90) + 'px');
+  }
   // 連線大廳：第一次進去時說明
   addEventListener('load', () => ['net', 'lg'].forEach(id => { const el = $(id); if (el) new MutationObserver(() => { if (!el.classList.contains('hidden')) setTimeout(() => { if (!el.classList.contains('hidden')) tutor(id); }, 250); }).observe(el, { attributes: true, attributeFilter: ['class'] }); }));
 
@@ -968,7 +1044,7 @@
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.tk) { $('modal').classList.add('hidden'); tutor(t.dataset.tk, true, tutMenu); }
       else if (t.dataset.tg) { $('modal').classList.add('hidden'); guideStart(null); }
-      else if (t.dataset.treset) { tutSeen = {}; saveTut(); tutMenu(); $('modalBox').querySelector('.lbl').textContent = '已重置：之後進商店、戰鬥、大廳時會再提示一次。'; }
+      else if (t.dataset.treset) { tutSeen = {}; saveTut(); obReset(); tutMenu(); $('modalBox').querySelector('.lbl').textContent = '已重置：之後進商店、戰鬥、大廳時會再提示一次。'; }
       else $('modal').classList.add('hidden');
     };
   }
@@ -1070,7 +1146,7 @@
   toTitle();
   setTimeout(() => { const intro = () => tutor('intro'); if (!(FA.a2hs && FA.a2hs(intro))) intro(); }, 300);
   FA.debug = () => ({ run, battle, bst, mode }); // 測試／除錯用
-  FA.ui = { modal, toTitle, clearSave, tutor, tutMenu, guide: () => guideStart(null), resetTut: () => { tutSeen = {}; saveTut(); }, setBtns };
+  FA.ui = { modal, toTitle, clearSave, tutor, tutMenu, guide: () => guideStart(null), resetTut: () => { tutSeen = {}; saveTut(); obReset(); }, setBtns };
   // ---- 連線自走棋 ----：src/league.js 借用商店畫面。host = { save(run), ready(), quit(), title(), fightText(), locked(), decorate() }
   FA.shopHost = {
     open(r, host) { lgHost = host; hs = null; mode = 'league'; run = r; battle = null; sel = null; $('modal').classList.add('hidden'); show('shop'); renderShop(); flow(); },

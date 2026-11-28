@@ -30,7 +30,7 @@
     document.body.classList.toggle('fa-rm', !!S.reduceMotion);
     document.documentElement.lang = S.lang || 'zh-Hant';
   }
-  const KEYS_PROGRESS = ['flick_autochess_save_v2', 'fa_tut', 'fa_a2hs'];
+  const KEYS_PROGRESS = ['flick_autochess_save_v2', 'fa_tut', 'fa_a2hs', 'fa_onboard'];
 
   // ---------- 設定頁 ----------
   const seg = (k, opts) => `<div class="seg" role="radiogroup">${opts.map(([v, t]) => `<button role="radio" aria-checked="${S[k] === v}" class="${S[k] === v ? 'on' : ''}" data-sk="${k}" data-sv="${v}">${S[k] === v ? '✓ ' : ''}${t}</button>`).join('')}</div>`;
@@ -44,6 +44,7 @@
       row('⏩ 播放速度預設', seg('speed', [[1, '1x'], [2, '2x']])) +
       row('🎯 瞄準線', seg('aim', [['short', '短'], ['long', '長']]), '短：只畫到第一次碰撞前') +
       row('✋ 慣用手', seg('hand', [['left', '左手'], ['right', '右手']]), '出發鈕、大招鈕移到慣用手那側') +
+      row('💡 新手提示', tog('onboard', S.onboard !== false), '結算原因、前後台標籤、被擊倒泡泡、手指示範（連線模式不顯示）') +
       row('🌀 減少動態效果', tog('reduceMotion', !!S.reduceMotion), '關掉震動畫面、閃光與裝飾動畫') +
       row('🌐 語言', `<select id="setLang" aria-label="語言">${Object.entries(LANGS).map(([k, n]) => `<option value="${k}" ${S.lang === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`) +
       `<button data-act="log">📝 更新紀錄</button><button data-act="wipe" class="danger">🗑 清除存檔</button>` +
