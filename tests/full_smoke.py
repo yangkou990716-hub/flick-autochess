@@ -226,6 +226,7 @@ with sync_playwright() as pw:
                 elif s['battle'] and s['phase'] == 'aim' and s['turn'] == 0: my_shot(p, False)
                 elif s['shop']:
                     if 'battle' in seen: break
+                    open_shop(p)
                     for kk in p.evaluate(SHOP): p.evaluate("k => document.querySelector('#shopRow [data-b=\"' + k + '\"]').click()", str(kk))
                     p.evaluate(PLACE); p.evaluate("document.getElementById('bFight').click()")
                 time.sleep(0.03)
@@ -351,14 +352,29 @@ with sync_playwright() as pw:
         assert ev, '長按選單沒擋'
         assert p.evaluate("getComputedStyle(document.body).webkitTouchCallout || 'none'") == 'none'
         assert p.evaluate("getComputedStyle(document.querySelector('#btnNew')).touchAction") == 'manipulation', '按鈕要 touch-action: manipulation（雙擊不放大）'
-        # 各尺寸（SE／標準／Pro Max／最小）橫向：標題、商店不橫向溢出
+        # 橫向商店：檢查開關、備戰欄位置，以及兩種狀態的溢出。
         start_single(p, 0); play_until(p, lambda s: s['shop'] and not s['modal'], 200, 'ios 商店')
+        def overflow():
+            return p.evaluate("""() => [...document.querySelectorAll('#shop *')].filter(e => {
+              if (!e.offsetParent || getComputedStyle(e).visibility === 'hidden') return false;
+              const r = e.getBoundingClientRect();
+              return r.width && (r.left < -1 || r.right > innerWidth + 1);
+            }).map(e => e.id || e.className || e.tagName).slice(0, 5)""")
+
+        assert not p.is_visible('#shopDrawer')
+        assert p.locator('#bShop').get_attribute('aria-expanded') == 'false'
         for w, h in ((667, 375), (844, 390), (932, 430), (568, 320)):
-            p.set_viewport_size({'width': w, 'height': h}); time.sleep(0.2)
-            ow = p.evaluate("() => [...document.querySelectorAll('#shop *')].filter(e => e.offsetParent && e.getBoundingClientRect().right > innerWidth + 1).map(e => (e.id || e.className || e.tagName) + ':' + Math.round(e.getBoundingClientRect().right)).slice(0, 5)")
-            print(f'ios {w}x{h} 商店橫向溢出：', ow or '無')
-            assert not ow, ow
+            p.set_viewport_size({'width': w, 'height': h})
+            bench = p.locator('#bench').bounding_box()
+            assert not overflow(), (w, h, '商店收起', overflow())
             p.screenshot(path=f'{OUT}/ios_shop_{w}x{h}.png')
+            open_shop(p)
+            assert p.locator('#shopRow .card:visible').count() == 5
+            assert p.locator('#bench').bounding_box() == bench
+            assert not overflow(), (w, h, '商店展開', overflow())
+            p.locator('#shop').click(position={'x': 3, 'y': h - 3})
+            assert not p.is_visible('#shopDrawer')
+            print(f'ios {w}x{h} 商店開關、備戰欄定位與橫向邊界 OK')
         p.set_viewport_size({'width': 844, 'height': 390})
         # 直向：戰鬥中轉直 → 「請轉成橫向」提示＋自動暫停
         play_until(p, lambda s: s['battle'] and s['phase'] == 'aim' and s['turn'] == 0, 400, 'ios 戰鬥')

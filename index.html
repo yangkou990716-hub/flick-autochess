@@ -101,37 +101,49 @@
   </section>
 
   <section id="shop" class="screen hidden">
-    <!-- 橫向佈陣畫面（照《貨幣戰爭》配置）：上＝資訊列（左：位面／小隊血量／金幣／等級，右：裝備道具／圖鑑／選單）；
-         左＝羈絆面板；中＝前台、後台；右＝情報與詳情；下＝備戰區＋按鈕列（左下等級、中刷新鎖定、右下商店／出發）；商店是底部抽屜 -->
-    <header class="hud-top ui-panel">
-      <div class="ht-l"><span id="tStage" class="pill stage"></span><span id="tHp" class="pill hp"></span><span id="tGold" class="pill gold"></span><span id="tLv" class="pill lv"></span><span id="tField" class="pill field"></span><button id="bBrief" class="ic-btn" aria-label="本局詞條">詞條</button></div>
-      <div class="ht-r"><div id="badges" class="badges" aria-label="本局投資環境與策略"></div><button id="bCodexIn" class="ic-btn" aria-label="策略圖鑑">📖</button><button id="bMenu" class="ic-btn" aria-label="選單">☰</button><button id="bQuit" class="ic-btn" aria-label="存檔並回標題">🏠</button></div>
+    <header class="hud-top">
+      <button id="bQuit" class="ic-btn" aria-label="存檔並回標題">←</button>
+      <div class="stage-track"><span id="tStage" class="pill stage"></span><span id="tHp" class="pill hp" aria-label="小隊血量"></span></div>
+      <div class="ht-r">
+        <button id="bCodexIn" class="ic-btn" aria-label="策略圖鑑"><img class="gi" src="assets/art/icons/book.png" alt=""></button>
+        <button id="bSetIn" class="ic-btn" aria-label="設定"><img class="gi" src="assets/art/icons/wrench.png" alt=""></button>
+        <button id="bBrief" class="ic-btn" aria-label="本局詞條"><img class="gi" src="assets/art/icons/globe.png" alt=""></button>
+        <div id="badges" class="badges" aria-label="本局投資環境與策略"></div>
+        <button id="bMenu" class="ic-btn" aria-label="選單"><img class="gi" src="assets/art/icons/menu.png" alt=""></button>
+      </div>
     </header>
     <div class="mid">
-      <aside id="trPanel" class="trpanel ui-panel"><button id="trFold" class="trfold" aria-label="收合羈絆面板">羈絆</button><div id="traits" class="traits"></div></aside>
+      <aside id="trPanel" class="trpanel"><button id="trFold" class="trfold" aria-label="羈絆面板" aria-controls="traits" aria-expanded="true">羈絆</button><div id="traits" class="traits"></div></aside>
       <div class="board">
-        <div class="zone zfront"><div class="zl"><span class="zt"><img class="posic gi" src="assets/art/icons/pos-front.png" alt="">前台</span><b id="zfN"></b><span class="zh">上場彈射</span></div><div id="front" class="row grid"></div></div>
-        <div class="zone zback"><div class="zl"><span class="zt"><img class="posic gi" src="assets/art/icons/pos-back.png" alt="">後台</span><b id="zbN"></b><span class="zh">每回合被動</span></div><div id="back" class="row grid"></div></div>
+        <span id="tField" class="field"></span>
+        <div class="zone zfront"><div class="zl"><span class="zt">前台區域</span></div><div id="front" class="row grid"></div></div>
+        <div class="zone zback"><div class="zl"><span class="zt">後台區域</span></div><div id="back" class="row grid"></div></div>
       </div>
-      <aside class="side ui-panel"><button id="bInvest" class="invest-btn hidden" aria-label="選擇投資策略"><b>💹</b><span>選擇投資策略</span></button><div id="enemyInfo" class="enemy"></div><div id="strats" class="traits"></div><div id="info" class="info"></div></aside>
+      <aside class="side">
+        <div id="packPanel" class="packpanel"><b class="pk-h">裝備</b><div id="items" class="items" aria-label="未裝備的裝備與道具"></div></div>
+        <div class="shop-status">
+          <button id="bInvest" class="invest-btn hidden" aria-label="選擇投資策略"><b>💹</b><span>選擇投資策略</span></button>
+          <div id="enemyInfo" class="enemy"></div>
+          <div id="info" class="info"></div>
+        </div>
+      </aside>
     </div>
     <div class="dock">
-      <div class="zone zbench"><div class="zl"><span class="zt">備戰區</span><b id="zcN"></b></div><div id="bench" class="row grid"></div></div>
-      <div id="shopDrawer" class="drawer ui-panel">
+      <button id="bXp" class="c-xp"></button>
+      <div class="zone zbench"><div class="zl"><span class="zt">備戰角色欄</span><b id="zcN"></b></div><div id="bench" class="row grid"></div></div>
+      <div class="c-r">
+        <button id="bFight" class="go c-go">出戰</button>
+        <button id="bShop" class="c-shop" aria-label="商店" aria-controls="shopDrawer" aria-expanded="false"><span>商店</span><span id="tGold"></span></button>
+      </div>
+      <div id="shopDrawer" class="drawer hidden">
+        <div id="shopHead" class="dr-h"></div>
         <div class="dr-body">
-          <div class="dr-side dr-l"><button id="bXp" class="c-xp">經驗 4</button></div>
           <div id="shopRow" class="shoprow"></div>
-          <div class="dr-side dr-r"><button id="bReroll" class="c-re">刷新 2</button><button id="bLock" class="c-lock">鎖定</button></div>
+          <div class="dr-side dr-r"><button id="bReroll" class="c-re">刷新</button><button id="bLock" class="c-lock">鎖定</button><div id="shopCons"></div></div>
         </div>
       </div>
-      <div id="packPanel" class="packpanel ui-panel hidden"><div class="pk-h"><b>背包</b><span class="lbl">點一件再點角色，或直接拖到角色身上（最多 3 件）</span></div><div id="items" class="items" aria-label="未裝備的裝備與道具"></div></div>
-      <div class="ctrls">
-        <button id="bPack" class="c-pack" aria-label="背包">🎒 背包<i id="bPackN" class="pkn">0</i></button>
-        <div id="shopHead" class="dr-h"></div>
-        <div class="c-r"><button id="bShop" class="c-shop" aria-label="商店">商店</button><button id="bFight" class="go c-go">出發 ▶</button></div>
-      </div>
     </div>
-    <div id="shopMenu" class="shopmenu ui-panel hidden"><button id="bExport">📤 匯出隊伍代碼</button><button id="bDuel">⚔ 代碼對戰</button><button id="bSetIn">⚙ 設定</button><button id="bMenuX">關閉</button></div>
+    <div id="shopMenu" class="shopmenu ui-panel hidden"><button id="bExport">📤 匯出隊伍代碼</button><button id="bDuel">⚔ 代碼對戰</button><button id="bMenuX">關閉</button></div>
   </section>
 
   <section id="battle" class="screen hidden">
