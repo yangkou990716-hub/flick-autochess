@@ -60,7 +60,7 @@
     <div id="lgOver" class="netover hidden"></div>
     <div id="lgSpec" class="lgspec hidden"></div>
   </section>`);
-  $('shop').insertAdjacentHTML('afterbegin', '<div id="lgBar" class="lgbar hidden"></div>');
+  $('trPanel').insertAdjacentHTML('afterbegin', '<div id="lgBar" class="lgbar hidden"></div>');
   const tb = document.createElement('button');
   tb.id = 'btnLeague'; tb.className = 'big'; tb.textContent = '🏆 連線自走棋（2～4 人）';
   ($('btnNet') || $('btnHot')).after(tb);

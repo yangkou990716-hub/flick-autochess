@@ -339,6 +339,12 @@ img.gi.tg{width:1.35em;height:1.35em}
 #shop .mid{grid-template-columns:var(--rail) minmax(0,1fr) var(--rail);min-height:0}
 #shop .trpanel,#shop .side{background:none;border:0;border-radius:0;box-shadow:none;padding:0;min-width:0}
 #shop .trpanel{order:0;align-items:stretch}
+#shop #lgBar{
+  position:static;transform:none;flex:none;max-width:none;max-height:45%;overflow:auto;
+  margin:0;padding:4px 5px;background:#40282ce8;border-color:#fff3dc55;
+  font-size:10px;overflow-wrap:anywhere;
+}
+#shop #shopMenu{left:auto;right:calc(env(safe-area-inset-right) + 8px)}
 #shop .trfold{align-self:flex-start;padding:3px 7px;font-size:12px;min-height:25px}
 #shop .trpanel .traits{gap:2px;padding-right:3px}
 #shop .trpanel .tr{
@@ -384,6 +390,7 @@ img.gi.tg{width:1.35em;height:1.35em}
 #shop .board .slot.lock{background:#281a1c19;border-color:#fff3dc38;opacity:1;filter:none}
 #shop .slot.lock .lk{font-size:0}
 #shop .slot.lock .lk small{color:#fff3dcc4}
+#shop :is(.slot,.card[data-b]){touch-action:none}
 #shop .slot.sel{outline:2px solid var(--go)}
 #shop .slot.ux-over{outline:2px solid var(--mi)}
 #shop .slot .u{
