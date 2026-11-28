@@ -41,15 +41,21 @@
   const ULT0 = ULT.nova;
 
   V.init = c => { cv = c; ctx = c.getContext('2d'); V.resize(); addEventListener('resize', V.resize); };
+  const canvasDpr = () => Math.min(V.lowFx ? 1 : 2, devicePixelRatio || 1);
+  function resizeCanvas(ratio) {
+    dpr = ratio;
+    cv.width = RW * dpr; cv.height = RH * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    bgCache = null; pillarCache = {};
+  }
   V.resize = () => {
-    dpr = Math.min(2, devicePixelRatio || 1); W = RW = innerWidth; H = RH = innerHeight;
-    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); pillarCache = {};
+    W = RW = innerWidth; H = RH = innerHeight;
+    resizeCanvas(canvasDpr());
     const A = FA.DATA.config.arena;
     // 橫向：世界座標不變，畫面層把場地轉 90°（我方在左、敵方在右）；VW×VH 是轉回直式後的虛擬畫布
     V.rot = RW > RH;
     if (V.rot) { VW = RH; VH = RW; S = Math.min((VW - 16) / (A.w + 10), (VH - Math.max(230, VH * 0.27)) / (A.h + 10)); CX = VW / 2; CY = VH / 2; }
     else { VW = RW; VH = RH; S = Math.min((W - 28) / (A.w + 10), (H - 190) / (A.h + 10)); CX = W / 2; CY = H / 2 + 18; }
-    bgCache = null;
     // 給 HUD 排版用：場地在螢幕上的左右邊界（CSS 變數）
     const half = (V.rot ? (A.h / 2 + 5) : (A.w / 2 + 5)) * S, de = document.documentElement.style;
     de.setProperty('--arena-l', Math.max(0, Math.round(RW / 2 - half)) + 'px'); de.setProperty('--arena-r', Math.max(0, Math.round(RW / 2 - half)) + 'px');
@@ -921,10 +927,12 @@
       if (!preloadBattleArt(b)) return;
       artFor = b;
     }
-    const t0 = performance.now(); drawFrame(b, ui, dt);
-    // 低階手機自動降特效：繪製時間移動平均 > 12ms 就開 lowFx（粒子上限降低），< 5ms 再關（遲滯避免來回切）
+    const t0 = performance.now(), ratio = canvasDpr();
+    if (dpr !== ratio) resizeCanvas(ratio);
+    drawFrame(b, ui, dt);
+    // 低階手機自動降特效：繪製時間移動平均 > 12ms 就開 lowFx（粒子上限降低），< 3ms 再關（遲滯避免來回切）
     const ms = performance.now() - t0; V.drawMs = V.drawMs * (ms > V.drawMs ? 0.85 : 0.97) + ms * (ms > V.drawMs ? 0.15 : 0.03); // 變慢反應快、變快反應慢
-    if (!V.lowFx && V.drawMs > 12) V.lowFx = true; else if (V.lowFx && V.drawMs < 5) V.lowFx = false;
+    if (!V.lowFx && V.drawMs > 12) V.lowFx = true; else if (V.lowFx && V.drawMs < 3) V.lowFx = false;
   };
   function drawFrame(b, ui, dt) {
     lastB = b;
@@ -933,7 +941,6 @@
     const t = performance.now() / 1000, bossArena = b.bodies.some(o => o.boss);
     const bgKey = bossArena + '|' + b.hw0 + 'x' + b.hh0 + '|' + b.hw + 'x' + b.hh + '|' + b.rules.join();
     W = VW; H = VH; // 場地層用虛擬（直式）座標
-    ctx.clearRect(0, 0, RW, RH);
     ctx.save();
     const cinematic = !quiet && V.cutin;
     if (cinematic) {
