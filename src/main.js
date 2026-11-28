@@ -366,7 +366,11 @@
   }
 
   $('shop').addEventListener('click', e => {
-    const t = e.target.closest('[data-z],[data-it],[data-wp],[data-b],[data-tr],[data-fa],[data-st],[data-cs],[data-env],#bSell,#bDetail'); if (!t) return;
+    const t = e.target.closest('[data-z],[data-it],[data-wp],[data-b],[data-tr],[data-fa],[data-st],[data-cs],[data-env],#bSell,#bDetail');
+    if (!t) {
+      if (!FA.settings.shopFold && !e.target.closest('#shopDrawer,button,#info')) setFold('shopFold', true);
+      return;
+    }
     if (consClick(t)) return; // ---- 道具 ----
     if (t.id === 'bDetail') { if (sel && sel.zone) detail(sel); return; }
     if (t.id === 'bSell') { RUN.sell(run, sel); sel = null; FA.sound.play('sell'); }
@@ -558,10 +562,6 @@
   $('bLock').onclick = () => { run.locked = !run.locked; vib(8); renderShop(); save(); };
   const setFold = (k, v) => { FA.settings[k] = v; saveSet(); renderShop(); };
   $('bShop').onclick = () => setFold('shopFold', !FA.settings.shopFold);
-  $('shop').addEventListener('click', e => {
-    if (FA.settings.shopFold || e.defaultPrevented) return;
-    if (e.target.matches('#shop,.hud-top,.mid,.board,.board .zone,.board .zl,.side,.dock,.zbench')) setFold('shopFold', true);
-  });
   $('trFold').onclick = () => setFold('trFold', !FA.settings.trFold);
   $('badges').onclick = e => {
     if (!e.target.closest('.hb') || !run) return;
