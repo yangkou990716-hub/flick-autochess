@@ -1,4 +1,5 @@
-// 一局流程（參考貨幣戰爭）：開局詞綴 → 投資環境（整局）→ 首個投資策略 → 3 位面節點（戰鬥/遭遇/獎勵/補給/首領）→ 首領後投資策略
+// 一局流程（參考貨幣戰爭）：開局詞綴 → 敵人詞綴 → 投資環境（整局）→ 3 位面節點（戰鬥/遭遇/獎勵/補給/首領）；
+// 投資策略只在固定投資節點選（data/run.js planes[].invest：1-3、2-2、3-2），首領打完不再給
 (function (g) {
   const FA = g.FA = g.FA || {};
   const D = () => FA.DATA, C = () => FA.DATA.config, RD = () => FA.DATA.run, R = () => FA.rng;
@@ -13,7 +14,7 @@
       front: Array(c.maxFront).fill(null), back: Array(c.maxBack || 3).fill(null), bench: Array(c.benchSize).fill(null),
       items: [], weapons: [], shop: [], locked: false, uid: 1, over: null, last: null, lastStand: c.lastStand, freeReroll: 0, freeLeft: 0,
       strats: [], threat: A.threat || 0, extraEnemy: 0, env: null, opener: null, node: null, encLv: 0,
-      timed: [], futures: [], afterStrat: null, lvPaid: {} };
+      timed: [], futures: [], afterStrat: null, lvPaid: {}, invDone: [], invNext: false, invOpts: null, invBonus: null, briefSeen: true };
     r.bossVar = R().int(r.rng, D().enemies.bosses[0].length);
     initCons(r, A); // ---- 道具 ----
     r.ecoRng = { s: ((seed | 0) ^ 0x2c1b3c6d) | 0 }; ecoNode(r); // ---- 經濟擴充 ----
@@ -100,8 +101,10 @@
   const lv = r => {
     const L = C().levels[Math.min(r.level, C().levels.length) - 1], mb = C().maxBack || 3;
     while (r.back.length < mb) r.back.push(null); // ---- 經濟擴充 ----：舊存檔後台只有 3 格
-    return { front: Math.min(C().maxFront, L.front + sfx(r).frontAdd), back: Math.min(L.back, r.back.length) };
+    // 前台／後台格子全部開放；只限制「上場總人數」＝該等級原本的前台上限＋後台上限（策略加的前台格也算進總數）
+    return { front: C().maxFront, back: r.back.length, total: Math.min(C().maxFront, L.front + sfx(r).frontAdd) + Math.min(L.back, r.back.length) };
   };
+  const onField = r => r.front.filter(Boolean).length + r.back.filter(Boolean).length;
   const unitAt = (r, l) => r[l.zone][l.i];
   const unitCost = (r, id) => Math.max(1, D().units[id].cost + (efx(r).costAdd || 0));
   // 傳入 r 時，降價環境（拍賣行）照降價後價格回收，避免低買高賣
@@ -179,8 +182,14 @@
     if (l.zone === 'back') return l.i < lv(r).back;
     return l.i < C().benchSize;
   }
+  // 這次移動會讓上場人數超過上限（且比原本多）
+  function fieldOver(r, a, b) {
+    const on = l => l.zone !== 'bench', x = unitAt(r, a), y = unitAt(r, b);
+    const d = (on(a) ? (y ? 1 : 0) - (x ? 1 : 0) : 0) + (on(b) ? (x ? 1 : 0) - (y ? 1 : 0) : 0);
+    return d > 0 && onField(r) + d > lv(r).total;
+  }
   function move(r, a, b) {
-    if (!slotOk(r, b) || !slotOk(r, a)) return false;
+    if (!slotOk(r, b) || !slotOk(r, a) || fieldOver(r, a, b)) return false;
     const x = unitAt(r, a), y = unitAt(r, b);
     r[a.zone][a.i] = y; r[b.zone][b.i] = x; return true;
   }
@@ -263,8 +272,30 @@
     return a === b ? [a] : [a, b];
   }
 
+  // 投資節點：該位面 invest 指定的步驟，且還沒選過
+  const isInvest = r => { const P = RD().planes[r.plane - 1]; return !!P && P.invest != null && P.invest === r.step && !(r.invDone || []).includes(r.plane); };
+  // 遭遇：一易（難度 1～2）一難（難度 3～4）2 選 1，可刷新 1 次；二極體固定最易／最難且不能刷新
+  function encounterPending(r) {
+    const n = RD().encounter.length, h = n >> 1;
+    if (hasFx(r, 'encMode') === 'diode') return { type: 'encounter', options: [0, n - 1], rerolls: 0 };
+    return { type: 'encounter', options: [R().int(r.rng, h), h + R().int(r.rng, n - h)], rerolls: 1 };
+  }
+  function rerollEncounter(r) {
+    const p = r.pending; if (!p || p.type !== 'encounter' || !(p.rerolls > 0)) return false;
+    const n = RD().encounter.length, h = n >> 1, old = p.options.slice();
+    let o = old, g = 0; while (g++ < 6 && o[0] === old[0] && o[1] === old[1]) o = [R().int(r.rng, h), h + R().int(r.rng, n - h)];
+    p.options = o; p.rerolls--; return true;
+  }
+  // 開投資策略選單；選項存起來，返回備戰再回來不會重骰
+  function openInvest(r) {
+    if (!isInvest(r) || r.pending) return false;
+    if (!r.invOpts || !r.invOpts.length) r.invOpts = strategyOptions(r);
+    r.pending = { type: 'strategy', options: r.invOpts.slice(), tier: hasFx(r, 'lockTier') || null, invest: true };
+    return true;
+  }
   function advance(r) {
     if (preBossSupply(r)) return; // ---- 經濟擴充 ----：人身意外險
+    if (isInvest(r)) return openInvest(r); // 投資節點：出戰前必須先選完策略
     r.pending = { type: 'path', options: nodeOptions(r) };
   }
 
@@ -275,12 +306,12 @@
     r.pending = null;
     if (p.type === 'armory') { pickArmory(r, p, i); return null; } // ---- 道具 ----
     if (p.type === 'carrier') { pickCarrier(r, p, i); return null; } // ---- 補給 ----
-    if (p.type === 'opener') { r.opener = id; applyFx(r, RD().openers[id].fx); if (RD().openers[id].fx.bonusPick) r.futures.push({ at: 0, tier: RD().openers[id].fx.bonusPick }); r.pending = { type: 'env', options: envOptions(r, allow) }; }
-    else if (p.type === 'env') { r.env = id; envPicked(r); askStrategy(r); }
+    if (p.type === 'opener') { r.opener = id; applyFx(r, RD().openers[id].fx); if (RD().openers[id].fx.bonusPick) r.invBonus = RD().openers[id].fx.bonusPick; r.pending = { type: 'env', options: envOptions(r, allow) }; } // 天使投資人：下一個投資節點選完後加選
+    else if (p.type === 'env') { r.env = id; envPicked(r); r.briefSeen = false; } // 直接進商店（畫面先跳「本局詞條」總覽）
     else if (p.type === 'path') {
       if (efx(r).perNodeAtk) r.evoN = (r.evoN || 0) + 1; // ---- 經濟擴充 ----：進化演算法
       if (id === 'supply') r.pending = carrierOn() ? carrierPending(r) : { type: 'supply', options: pickN(r, Object.keys(RD().supplies), 3) }; // ---- 補給 ----
-      else if (id === 'encounter') r.pending = { type: 'encounter', options: hasFx(r, 'encMode') === 'diode' ? [0, RD().encounter.length - 1] : RD().encounter.map((_, k) => k) }; // ---- 經濟擴充 ----：二極體
+      else if (id === 'encounter') r.pending = encounterPending(r); // 一易一難 2 選 1（二極體：固定最易／最難）
       else { r.node = id; if (id === 'boss') r.gold += sfx(r).onBossGold; return 'battle'; }
     }
     else if (p.type === 'encounter') { r.node = 'encounter'; r.encLv = id; return 'battle'; }
@@ -294,17 +325,24 @@
       applyFx(r, S.fx);
       if (S.fx.perNode) r.timed.push(Object.assign({ src: id }, S.fx.perNode));
       if (S.fx.future) r.futures.push({ at: r.stage + S.fx.future.after, tier: S.fx.future.tier });
+      if (p.invest) { // 投資節點的這一次：選完記錄、加選（天使投資人），再接該節點原本的內容（afterStrategies 末段）
+        if (!(r.invDone || []).includes(r.plane)) (r.invDone = r.invDone || []).push(r.plane);
+        r.invOpts = null; r.invNext = true;
+        if (r.invBonus) { r.futures.push({ at: 0, tier: r.invBonus }); r.invBonus = null; }
+      }
       if (S.fx.pickNow) askStrategy(r, S.fx.pickNow, !!S.fx.lockTier);
       else afterStrategies(r);
     }
     return null;
   }
 
+  function nextPlane(r) { r.plane++; r.step = 0; r.invOpts = null; r.bossVar = R().int(r.rng, D().enemies.bosses[r.plane - 1].length); planeCons(r); }
   function afterStrategies(r) {
     if (r.pending) return;
     const due = r.futures.findIndex(f => r.stage >= f.at);
     if (due >= 0) { const f = r.futures.splice(due, 1)[0]; return askStrategy(r, f.tier); }
-    if (r.afterStrat === 'nextPlane') { r.afterStrat = null; r.plane++; r.step = 0; r.bossVar = R().int(r.rng, D().enemies.bosses[r.plane - 1].length); planeCons(r); }
+    if (r.afterStrat === 'nextPlane') { r.afterStrat = null; nextPlane(r); return; } // 舊存檔：首領後的策略選完才換位面
+    if (r.invNext) { r.invNext = false; r.pending = { type: 'path', options: nodeOptions(r) }; } // 投資節點：策略選完，照該節點原本的內容走
   }
 
   // ---- 敵人 ----
@@ -373,9 +411,10 @@
         if (res && res.win === false) { r.step--; res.retry = true; } // 終局首領沒殺光：扣血後回商店重新挑戰
         else r.over = 'win';
       }
-      else { r.afterStrat = 'nextPlane'; askStrategy(r); }
+      else nextPlane(r); // 首領打完不再給投資策略
     }
     if (!r.over && !r.pending) afterStrategies(r);
+    if (!r.over && !r.pending) openInvest(r); // 走到投資節點：自動彈出策略選單（可返回備戰，出戰前必須選完）
     ecoNode(r); // ---- 經濟擴充 ----：輪崗、商店道具格（先於下一個商店）
     rollShop(r);
   }
@@ -671,7 +710,7 @@
 
   // ---- 存檔相容 ----：舊版存檔（缺新欄位、已移除的角色／裝備／武器／策略 id、欄位型別壞掉）讀進來前先修好
   // 回傳修好的 run（原物件就地修改）；完全不能用時回傳 null。notes 會放進 r.econNotes，商店資訊列顯示
-  const RUN_V = 4;
+  const RUN_V = 5;
   const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
   const clampI = (v, lo, hi, d) => Math.max(lo, Math.min(hi, Math.round(num(v, d))));
   // 裝備：id 要存在；詞條只留該裝備有的，壞掉／缺的補下限。strict（隊伍代碼匯入，防竄改）才把數值夾在範圍內；
@@ -695,6 +734,7 @@
     if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
     const c = C(), Rd = RD(), notes = [];
     const asc = clampI(r.asc, 0, (Rd.ascensions || [0]).length - 1, 0);
+    const legacy = !Array.isArray(r.invDone); // 舊存檔（投資策略還是開局／首領後給）：沒有 invDone
     const tpl = newRun(num(r.rng && r.rng.s, 1) | 0, asc);
     const fresh = { pending: null, over: null, last: null, node: null, env: null, opener: null, afterStrat: null, shopCons: null, affixes: [], affixSeen: true, consumables: [], bossVar: 0 };
     for (const k in tpl) if (r[k] === undefined || (r[k] === null && Array.isArray(tpl[k]))) r[k] = k in fresh ? fresh[k] : JSON.parse(JSON.stringify(tpl[k]));
@@ -704,12 +744,25 @@
     const P = (Rd.planes || [1]).length;
     r.asc = asc; r.plane = clampI(r.plane, 1, P, 1); r.level = clampI(r.level, 1, c.levels.length, 1);
     ['step', 'stage', 'xp', 'uid', 'freeReroll', 'freeLeft', 'extraEnemy', 'lastStand'].forEach(k => { r[k] = Math.max(0, Math.round(num(r[k], tpl[k]))); });
+    r.step = Math.min(r.step, RD().planes[r.plane - 1].steps.length - 1); // 舊存檔的位面節點數不同
     r.uid = Math.max(1, r.uid); r.streak = Math.round(num(r.streak, 0)); r.threat = num(r.threat, tpl.threat);
     r.gold = Math.max(0, Math.round(num(r.gold, tpl.gold))); r.maxHp = Math.max(1, Math.round(num(r.maxHp, tpl.maxHp))); r.hp = clampI(r.hp, 0, Math.max(r.maxHp, 999), r.maxHp);
     const bosses = D().enemies.bosses[r.plane - 1] || [];
     r.bossVar = clampI(r.bossVar, 0, Math.max(0, bosses.length - 1), 0);
     r.encLv = clampI(r.encLv, 0, Math.max(0, (Rd.encounter || [0]).length - 1), 0);
     r.locked = !!r.locked;
+    // 投資節點：舊存檔已經過的（或已進入該節點內容的）位面標記為選過，不會補選；停在投資節點的路線選擇則清掉，重新出發時先選策略
+    r.invDone = (Array.isArray(r.invDone) ? r.invDone : []).filter(k => Number.isInteger(k) && k >= 1 && k <= P);
+    if (legacy) Rd.planes.forEach((Pl, k) => {
+      if (Pl.invest == null) return;
+      const pl = k + 1, here = pl === r.plane && r.step === Pl.invest, entered = r.node || (r.pending && r.pending.type !== 'path');
+      if (pl < r.plane || (pl === r.plane && (r.step > Pl.invest || (here && entered)))) r.invDone.push(pl);
+      else if (here && r.pending && r.pending.type === 'path') r.pending = null;
+    });
+    r.invOpts = Array.isArray(r.invOpts) ? r.invOpts.filter(id => (Rd.strategies || {})[id]) : null;
+    if (r.invOpts && !r.invOpts.length) r.invOpts = null;
+    r.invNext = !!r.invNext && !!r.pending; r.invBonus = (Rd.tiers || {})[r.invBonus] ? r.invBonus : null;
+    r.briefSeen = r.briefSeen !== false || !(r.env && !r.over && r.stage === 0 && !r.pending) ? true : false;
     // 角色：已移除的換成金幣；陣列長度對齊目前設定（多出來的移到備戰區，放不下的也換金幣）
     const lost = [], over = [];
     const size = { front: c.maxFront, back: c.maxBack || 3, bench: c.benchSize };
@@ -775,7 +828,7 @@
   }
 
   FA.run = { newRun, rollShop, reroll, buyXp, buy, sell, move, equip, equipWeapon, merge, makeItem, startBattle, endBattle, enemyTeam,
-    bossInfo: r => D().enemies.bosses[r.plane - 1][r.bossVar || 0], sellPrice, unitCost, lv, isBoss, steps, unitAt, choose, advance, sfx, efx, nodeOptions,
+    bossInfo: r => D().enemies.bosses[r.plane - 1][r.bossVar || 0], sellPrice, unitCost, lv, isBoss, isInvest, openInvest, fieldOver, onField, rerollEncounter, steps, unitAt, choose, advance, sfx, efx, nodeOptions,
     exportTeam, importTeam, duelBattle, shopIds,
     cons, giveCons, useCons, consNeeds, carrierPending, rerollCarrier, carrierRerollCost }; // ---- 道具 ---- / ---- 補給 ----
   Object.assign(FA.run, { rollAffixes, rerollAffixes, affixExt, affixEnemy }); // ---- 敵人詞綴 ----

@@ -1,13 +1,14 @@
-// 一局結構（參考貨幣戰爭）：開局詞綴 → 投資環境（整局持續）→ 首個投資策略 → 3 個位面的節點 → 首領後投資策略
+// 一局結構（參考貨幣戰爭）：開局詞綴 → 敵人詞綴 → 投資環境（整局持續）→ 3 個位面的節點；投資策略在固定節點選（1-3、2-2、3-2）
 // 節點：戰鬥 / 遭遇（選難度，越難獎勵越好）/ 獎勵（打撲滿拿錢，不扣血）/ 補給（3 選 1 角色或裝備）/ 首領
 (function (g) {
   const FA = g.FA = g.FA || {}; FA.DATA = FA.DATA || {};
   FA.DATA.run = {
-    // 每個位面的節點：fixed 為固定類型，否則 2 條路選 1
+    // invest：投資節點的 step 索引（0 起算）；進入該節點時先選 1 次投資策略，選完照節點原本內容處理（貨幣戰爭的 1-3、2-2、3-2）
+    // 路線照貨幣戰爭「標準博弈」固定排列：3 位面 9＋7＋7 = 23 節點（戰鬥節點 invest 處為投資節點：先選策略再照常戰鬥）
     planes: [
-      { steps: ['battle', null, 'supply', null, 'boss'] },
-      { steps: [null, null, 'supply', null, null, 'boss'] },
-      { steps: [null, null, 'supply', null, null, 'boss'] }
+      { steps: ['reward', 'reward', 'battle', 'battle', 'supply', 'battle', 'encounter', 'reward', 'boss'], invest: 2 },
+      { steps: ['battle', 'battle', 'supply', 'battle', 'encounter', 'reward', 'boss'], invest: 1 },
+      { steps: ['battle', 'battle', 'supply', 'battle', 'encounter', 'reward', 'boss'], invest: 1 }
     ],
     // 難度等級（開局選）：敵人強化、扣血加重、開局血量；affixN 敵人詞綴數（affixSoft 只抽 soft）
     ascensions: [
@@ -24,7 +25,7 @@
       encounter: { name: '遭遇', icon: '❗', desc: '自選難度，越難獎勵越好' },
       reward: { name: '獎勵', icon: '🐷', desc: '打破撲滿拿金幣，失敗不扣血' },
       supply: { name: '補給', icon: '📦', desc: '4 隻帶裝角色選 1（可重骰），或拿保底' },
-      boss: { name: '首領', icon: '👑', desc: '位面首領，打完選投資策略' }
+      boss: { name: '首領', icon: '👑', desc: '位面首領' }
     },
     // 遭遇的難度分支：stage 加成、多派敵人、獎勵
     encounter: [
@@ -46,7 +47,7 @@
       scholar: { name: '學霸', desc: '開局直接 2 級', fx: { xp: 4 } },
       gambler: { name: '賭徒', desc: '每節點 1 次免費刷新', fx: { freeReroll: 1 } },
       dualwield: { name: '雙槍俠', desc: '開局送 2 把武器，但少 4 金', fx: { weapon: 2, gold: -4 } },
-      angelinv: { name: '天使投資人', desc: '選完首個投資策略後，再選 1 張黃金策略', fx: { bonusPick: 'gold' } }
+      angelinv: { name: '天使投資人', desc: '第一次選投資策略時，選完再選 1 張黃金策略', fx: { bonusPick: 'gold' } }
     },
     // 投資環境：開局 3 選 1，持續整局
     envs: {
@@ -76,7 +77,7 @@
       gold: { name: '黃金', color: '#ffc531', chance: 32, threat: 0.03, extraEnemy: 0 },
       prism: { name: '稜彩', color: '#d38cff', chance: 8, threat: 0.1, extraEnemy: 0 }
     },
-    // 投資策略取得：開局 1 次、位面 1、2 首領後各 1 次；部分策略會再觸發（期貨）
+    // 投資策略取得：固定投資節點（planes[].invest：1-3、2-2、3-2）各 1 次；部分策略會再觸發（期貨）
     // fx：gold xp freeRerolls lastStand heal | units:{cost,n,star} items weapons | perNode:{gold,xp,rerolls,n} | onBoss:{gold}
     //     atLevel:{lv,gold} | interestCap | interestAdd 利息上限加值 | streakMul | income 每節點收入 | flawlessGold 完勝金幣 | swapHpGold 生命金幣互換 | echo:{r,mult} | blastGold 爆炸給金上限 | streakAdd | openFreeze | stormZap
     //     mods(戰鬥數值) | shots | future:{after,tier} | pickNow:tier

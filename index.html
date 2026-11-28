@@ -104,7 +104,7 @@
     <!-- 橫向佈陣畫面（照《貨幣戰爭》配置）：上＝資訊列（左：位面／小隊血量／金幣／等級，右：裝備道具／圖鑑／選單）；
          左＝羈絆面板；中＝前台、後台；右＝情報與詳情；下＝備戰區＋按鈕列（左下等級、中刷新鎖定、右下商店／出發）；商店是底部抽屜 -->
     <header class="hud-top ui-panel">
-      <div class="ht-l"><span id="tStage" class="pill stage"></span><span id="tHp" class="pill hp"></span><span id="tGold" class="pill gold"></span><span id="tLv" class="pill lv"></span></div>
+      <div class="ht-l"><span id="tStage" class="pill stage"></span><span id="tHp" class="pill hp"></span><span id="tGold" class="pill gold"></span><span id="tLv" class="pill lv"></span><span id="tField" class="pill field"></span><button id="bBrief" class="ic-btn" aria-label="本局詞條">詞條</button></div>
       <div class="ht-r"><div id="items" class="items" aria-label="裝備與道具"></div><button id="bCodexIn" class="ic-btn" aria-label="策略圖鑑">📖</button><button id="bMenu" class="ic-btn" aria-label="選單">☰</button><button id="bQuit" class="ic-btn" aria-label="存檔並回標題">🏠</button></div>
     </header>
     <div class="mid">
@@ -113,7 +113,7 @@
         <div class="zone zfront"><div class="zl"><span class="zt"><img class="posic gi" src="assets/art/icons/pos-front.png" alt="">前台</span><b id="zfN"></b><span class="zh">上場彈射</span></div><div id="front" class="row grid"></div></div>
         <div class="zone zback"><div class="zl"><span class="zt"><img class="posic gi" src="assets/art/icons/pos-back.png" alt="">後台</span><b id="zbN"></b><span class="zh">每回合被動</span></div><div id="back" class="row grid"></div></div>
       </div>
-      <aside class="side ui-panel"><div id="enemyInfo" class="enemy"></div><div id="strats" class="traits"></div><div id="info" class="info"></div></aside>
+      <aside class="side ui-panel"><button id="bInvest" class="invest-btn hidden" aria-label="選擇投資策略"><b>💹</b><span>選擇投資策略</span></button><div id="enemyInfo" class="enemy"></div><div id="strats" class="traits"></div><div id="info" class="info"></div></aside>
     </div>
     <div class="dock">
       <div class="zone zbench"><div class="zl"><span class="zt">備戰區</span><b id="zcN"></b></div><div id="bench" class="row grid"></div></div>

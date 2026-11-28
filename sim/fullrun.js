@@ -19,7 +19,7 @@ function mainTrait(r) {
 function score(r, u, mt) { return val(u) + (D.units[u.id].traits.includes(mt) ? 1.5 : 0) + u.items.length * 0.5; }
 
 function arrange(r) {
-  const L = RUN.lv(r), mt = mainTrait(r), us = allUnits(r).sort((a, b) => score(r, b, mt) - score(r, a, mt));
+  const Lc = C.levels[Math.min(r.level, C.levels.length) - 1], L = { front: Math.min(C.maxFront, Lc.front + RUN.sfx(r).frontAdd), back: Math.min(Lc.back, r.back.length) }, mt = mainTrait(r), us = allUnits(r).sort((a, b) => score(r, b, mt) - score(r, a, mt));
   r.front.fill(null); r.back.fill(null); r.bench.fill(null);
   let f = 0, k = 0, n = 0;
   us.forEach(u => {
@@ -37,7 +37,7 @@ function shop(r) {
       const id = r.shop[i]; if (!id) continue;
       const have = allUnits(r).some(u => u.id === id), fits = mt && D.units[id].traits.includes(mt);
       const keep = r.stage < 3 ? 0 : 10; // 留利息
-      if ((have || fits || allUnits(r).length < RUN.lv(r).front + RUN.lv(r).back) && RUN.unitCost(r, id) <= r.gold - (have ? 0 : keep)) RUN.buy(r, i);
+      if ((have || fits || allUnits(r).length < RUN.lv(r).total) && RUN.unitCost(r, id) <= r.gold - (have ? 0 : keep)) RUN.buy(r, i);
     }
     arrange(r);
     if (r.gold >= 14 && r.level < C.levels.length) RUN.buyXp(r);

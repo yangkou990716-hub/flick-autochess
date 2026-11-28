@@ -77,7 +77,7 @@
     for (let k = 0; k < r.shop.length; k++) if (r.shop[k] && r.gold >= R.unitCost(r, r.shop[k]) + 2) R.buy(r, k);
     const lv = R.lv(r);
     r.bench.forEach((u, i) => {
-      if (!u) return;
+      if (!u || R.onField(r) >= lv.total) return;
       const role = U[u.id].role, zs = role === 'back' ? ['back'] : role === 'front' ? ['front'] : ['front', 'back'];
       for (const z of zs) { const k = r[z].findIndex((x, j) => !x && j < lv[z]); if (k >= 0) { r[z][k] = u; r.bench[i] = null; return; } }
     });

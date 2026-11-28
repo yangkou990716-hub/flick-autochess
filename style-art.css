@@ -300,3 +300,66 @@ img.gi.tg{width:1.35em;height:1.35em}
 #obKO.show{opacity:1;transform:translate(-50%,0)}
 #obFinger{position:fixed;z-index:6;pointer-events:none;font-size:44px;line-height:1;margin:-4px 0 0 -18px;filter:drop-shadow(0 3px 4px #000c);animation:fgPull 2s ease-in-out infinite}
 #obFinger.hidden{display:none}
+
+/* ---------- 投資節點：返回備戰／選擇投資策略／出發鎖住 ---------- */
+#modal .box.pick{position:relative}
+#modal .pk-back{position:absolute;top:8px;right:10px;z-index:2;font:inherit;font-size:14px;padding:6px 12px;color:var(--ink);background:var(--cr);border:3px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink)}
+#modal .pk-back:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+#shop .invest-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin:0 0 6px;padding:8px 6px;font-size:15px;font-weight:700;color:var(--ink);
+  background:linear-gradient(180deg,#FFE08A 0 18%,var(--go) 19% 78%,var(--go2) 79%);animation:invBreath 1.6s ease-in-out infinite}
+#shop .invest-btn b{font-size:22px;font-weight:400}
+#shop .invest-btn.hidden{display:none}
+#shop .invest-btn.shake{animation:invShake .45s}
+@keyframes invBreath{0%,100%{box-shadow:0 4px 0 var(--ink),0 0 0 0 #F2B93B00}50%{box-shadow:0 4px 0 var(--ink),0 0 16px 6px #F2B93Bcc}}
+@keyframes invShake{0%,100%{transform:none}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+#shop #bFight.locked{filter:grayscale(.75);opacity:.7;background:#B9A58A;color:#fff}
+#shop .pill.field{font-size:13px}
+#shop .pill.field.full b{color:var(--co2)}
+#shop #bBrief{width:auto;min-width:40px;padding:0 8px;font-size:13px}
+#shop .pm-s i.inv{background:var(--go);border-color:var(--ink)}
+#modal .pmap i.inv{position:relative}
+#modal .pmap i em{position:absolute;left:50%;bottom:-13px;transform:translateX(-50%);font-style:normal;font-size:9px;line-height:1;padding:1px 4px;border-radius:6px;background:var(--go);border:1.5px solid var(--ink);color:var(--ink);white-space:nowrap}
+#modal .pick-path .pmap{margin-bottom:18px}
+
+/* ---------- 戰鬥結算（照貨幣戰爭）---------- */
+#modal .res2{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+#modal .res-t{margin:0;padding:6px 34px;font-size:30px;letter-spacing:4px;border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);animation:resIn .6s cubic-bezier(.2,1.5,.4,1) both}
+#modal .res-t.win{background:var(--go);color:var(--ink)}
+#modal .res-t.lose{background:var(--co);color:#fff;text-shadow:0 2px 0 #0004}
+@keyframes resIn{0%{opacity:0;transform:translateY(-26px) scale(1.5)}100%{opacity:1;transform:none}}
+#modal .res-hp{display:flex;align-items:center;gap:8px;width:100%;max-width:420px;animation:resFade .4s .3s both}
+@keyframes resFade{from{opacity:0}to{opacity:1}}
+#modal .res-hp .hl{font-size:14px}
+#modal .res-hp .hbar{position:relative;flex:1;height:16px;background:#fff;border:3px solid var(--ink);border-radius:10px;overflow:hidden}
+#modal .res-hp .hbar i{position:absolute;left:0;top:0;bottom:0}
+#modal .res-hp .ghost{background:#F7B6A6}
+#modal .res-hp .cur{background:var(--mi);transition:width .9s cubic-bezier(.3,.7,.3,1)}
+#modal .res-hp .hn{min-width:2.2em;font-size:20px;text-align:right}
+#modal .res-hp .hd{font-style:normal;font-size:14px;min-width:2.6em;text-align:left;opacity:0;transition:opacity .3s .9s}
+#modal .res-hp.go .hd{opacity:1}
+#modal .res-hp.loss .hd{color:var(--co2)}
+#modal .res-hp.gain .hd{color:#2E8F73}
+#modal .res-hp.loss.go .hbar{animation:hpHit .7s .1s}
+#modal .res-hp.loss.go .hn{animation:numHit .7s .1s}
+#modal .res-hp.gain.go .cur{background:#7EDDB8}
+#modal .res-hp.gain.go .hbar{animation:hpHeal .8s .1s}
+@keyframes hpHit{0%,100%{background:#fff;transform:none}15%{background:#FF5A4A;transform:translateX(-4px)}30%{transform:translateX(4px)}45%{background:#FF9A8A;transform:translateX(-3px)}60%{background:#FF5A4A;transform:translateX(3px)}}
+@keyframes numHit{0%,100%{color:var(--ink)}20%,60%{color:#E03A2A;transform:scale(1.35)}}
+@keyframes hpHeal{0%,100%{background:#fff}40%{background:#C8F5E2}}
+#modal .res-pig{font-size:16px}
+#modal .res-gold{display:flex;align-items:baseline;justify-content:center;gap:8px;flex-wrap:wrap;font-size:15px;animation:resFade .4s .5s both}
+#modal .res-gold b{font-size:22px}
+#modal .res-gold span{color:#76504D;font-size:13px}
+#modal .res-gold i{font-style:normal;font-size:13px;padding:1px 8px;border:2px solid var(--ink);border-radius:10px;background:var(--cr2)}
+#modal .res-notes{display:flex;flex-direction:column;gap:2px;font-size:13px}
+#modal .res-loot{font-size:13px}
+#modal .res-det{font:inherit;font-size:13px;padding:4px 14px;color:var(--ink);background:var(--cr);border:2.5px solid var(--ink);border-radius:12px;box-shadow:0 2px 0 var(--ink)}
+#modal .res-detail{width:100%;text-align:left;max-height:34vh;overflow:auto;padding:6px 8px;border:2px dashed #4E2A2E66;border-radius:12px;font-size:13px}
+#modal .res-detail.hidden{display:none}
+
+/* ---------- 本局詞條 ---------- */
+#modal .box.brief-box{width:min(94vw,560px)}
+#modal .brief{display:flex;flex-direction:column;gap:5px;text-align:left;max-height:56vh;overflow:auto;margin-bottom:6px}
+#modal .brief-r{display:flex;gap:8px;align-items:flex-start;padding:5px 8px;background:#FFFAEE;border:2.5px solid var(--ink);border-radius:12px;font-size:14px;line-height:1.35}
+#modal .brief-r.foe{background:#FFE3DA}
+#modal .brief-k{flex:none;min-width:2.8em;text-align:center;font-size:12px;padding:2px 4px;border-radius:8px;background:var(--cr2);border:2px solid var(--ink)}
