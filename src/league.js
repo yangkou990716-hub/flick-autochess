@@ -344,6 +344,12 @@
   // 送出隊伍（按準備或時間到）
   function submit(readyClick) {
     if (!amAlive() || !run || R.lg.phase !== 'shop') return;
+    // 全後台時，移一隻到前台即可開戰，保留原本的上場棋子。
+    const rear = run.back.findIndex(Boolean);
+    if (rear >= 0 && !run.front.some(Boolean)) {
+      const mobile = run.back.findIndex(u => u && D.units[u.id].role !== 'back');
+      RUN.move(run, { zone: 'back', i: mobile < 0 ? rear : mobile }, { zone: 'front', i: 0 });
+    }
     const code = LG.teamCode(run, mem.name); saveRun(run); backupRun(run);
     R.ref.child('players/' + pid).update({ team: code, rdy: round() });
     if (readyClick) { menu = false; show('lg'); }

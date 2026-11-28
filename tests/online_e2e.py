@@ -2,8 +2,8 @@
 # 先在 repo 根目錄開：python3 -m http.server 8851（或設 PORT=其他埠）
 # 兩個同源分頁（同一個 context，共用 localStorage＋BroadcastChannel）：A 建房、B 加入、準備、輪流打完一場，
 # 中途 B 重新整理（模擬切出 App）、再來一場後 B 關閉 → A 顯示離線並由 AI 代打。
-import sys, os, time, json, math
-from playwright.sync_api import sync_playwright
+import sys, os, time, json, math, shutil
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/nettest'
 os.makedirs(OUT, exist_ok=True)
@@ -22,13 +22,24 @@ def wait(cond, timeout=60, msg=''):
     raise AssertionError('逾時：' + msg + ' ' + str([{k: v for k, v in st(x).items() if k in ('phase','building','applied','gen','turn')} for x in PAGES]) + str(errors[:3]))
 
 def setup_run(p, k):
-    # 開單人局，直接把前台塞好，回標題
     p.click('#btnNew')
-    if not p.evaluate('!!FA.debug().run'): p.click('#modalBox button.go')  # 已有存檔：確認開新局
-    p.evaluate('''k => { const D = FA.DATA, r = FA.debug().run;
-      const ids = Object.keys(D.units).filter(id => !D.units[id].noShop && D.units[id].role !== 'back');
-      r.level = 3; for (let i = 0; i < 4; i++) r.front[i] = { id: ids[(k * 7 + i * 3) % ids.length], star: 1 + (i % 2), items: [], weapon: null };
+    if not p.evaluate('!!FA.debug().run'): p.click('#modalBox button.go')
+    p.evaluate('''k => { const r = FA.debug().run, R = FA.run;
+      const ids = ['spark', 'mine', 'detonator', 'splitter', 'thunder', 'turret', 'barrel'];
+      r.level = 3; r.strats = []; r.front.fill(null); r.back.fill(null); r.bench.fill(null);
+      const put = (zone, i, j) => r[zone][i] = { id: ids[j], star: 1, items: [], weapon: null };
+      const front = k === 1 ? 5 : 2;
+      for (let i = 0; i < front; i++) put('front', i, i);
+      for (let i = 0; i < 6 - front; i++) put('back', i, i + front);
+      put('bench', 0, 6);
+      const slot = { zone: 'front', i: front };
+      if (R.lv(r).total !== 6 || R.onField(r) !== 6 ||
+          R.move(r, { zone: 'bench', i: 0 }, slot)) throw new Error('上場總人數上限不符');
       document.getElementById('modal').classList.add('hidden'); }''', k)
+    if k == 1:
+        folded = p.evaluate('!!FA.settings.shopFold')
+        p.click('#bShop')
+        p.wait_for_function('folded => !!FA.settings.shopFold !== folded', arg=folded)
     p.click('#bQuit')
 
 def open_page(ctx, who):
@@ -51,14 +62,18 @@ def synced(a, b):
 
 def drag_shot(p):
     # 用真的滑鼠拖曳：從自己的棋子往下拉 → 往上彈（畫面上對手永遠在上方）
-    pos = p.evaluate('FA.view._own()')
-    x, y = pos
+    try:
+        pos = p.wait_for_function('() => FA.online.state().myTurn && FA.view._own()', timeout=1500)
+    except PlaywrightTimeoutError:
+        return False
+    x, y = pos.json_value()
     p.mouse.move(x, y); p.mouse.down()
     for i in range(1, 8): p.mouse.move(x - i * 14, y + i * 2)  # 橫向：我方在左，往左拉＝朝敵方（右）彈
     p.mouse.up()
+    return True
 
 with sync_playwright() as pw:
-    br = pw.chromium.launch(executable_path='/usr/bin/google-chrome', headless=os.environ.get('HEADED') != '1', args=['--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'])
+    br = pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'), headless=os.environ.get('HEADED') != '1', args=['--autoplay-policy=no-user-gesture-required', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'])
     ctx = br.new_context(viewport={'width': 844, 'height': 390})
     ctx.add_init_script("localStorage.setItem('fa_tut', JSON.stringify({skip: 1}))")
     a = open_page(ctx, 'A')
@@ -79,6 +94,9 @@ with sync_playwright() as pw:
     sa, sb = st(a), st(b)
     assert sa['mySeat'] == 0 and sb['mySeat'] == 1, (sa['mySeat'], sb['mySeat'])
     assert sa['hash'] == sb['hash'], '開局 hash 不同'
+    assert a.evaluate('FA.online.battle().bodies.reduce((n, u) => (n[u.team]++, n), [0, 0])') == [5, 2]
+    assert a.evaluate('''() => Object.values(FA.online.state().players)
+        .sort((a, b) => a.seat - b.seat).map(p => FA.run.importTeam(p.team).back.length)''') == [1, 4]
     print('房號', code, '開局 hash', sa['hash'])
 
     # 前兩發用真的拖曳（各一發），檢查客人端的輸入有翻轉
@@ -87,9 +105,13 @@ with sync_playwright() as pw:
         if len(angles) == 2: break
         s0 = wait(lambda: synced(a, b), 40, '同步')[0]
         p = a if s0['turn'] == 0 else b
-        drag_shot(p)
+        if s0['phase'] == 'over': break
+        seat = s0['turn']
+        dragged = seat not in angles and drag_shot(p)
+        if not dragged and not p.evaluate('FA.online.autoShoot()'): continue
         moved0 = lambda q: (lambda s: s['applied'] > s0['applied'] or s['phase'] == 'moving')(st(q))
         wait(lambda: moved0(a) and moved0(b), 10, '拖曳出手')
+        if not dragged: continue
         mv = a.evaluate(f'FA.netMock._dump().rooms["{code}"].moves')
         k = sorted(mv.keys())[-1]; angles[s0['turn']] = mv[k]['angle']
         b.screenshot(path=f'{OUT}/02_battle_B_moving.png') if s0['turn'] == 1 else None
@@ -98,6 +120,7 @@ with sync_playwright() as pw:
 
     # 其餘用 AI 選角度、走同一條送出路徑；中途 B 重新整理
     reloaded = False; tampered = False; checks = 0
+    tamper_at = wait(lambda: synced(a, b), 40, '拖曳後同步')[0]['applied']
     while True:
         sa, sb = wait(lambda: synced(a, b), 60, '同步')
         # 同一個 applied、雙方都停在瞄準時才比 hash（不一致時客人會讀房主快照覆蓋，給 5 秒）
@@ -105,14 +128,14 @@ with sync_playwright() as pw:
         sa, sb = wait(lambda: (lambda s: s and s[0]['applied'] == n0 and s[0]['hash'] == s[1]['hash'] and s)(synced(a, b)), 5, f"第 {n0} 發 hash 不同")
         checks += 1
         if sa['phase'] == 'over': break
-        if sa['applied'] == 4 and not reloaded:
+        if sa['applied'] == tamper_at + 2 and not reloaded:
             b.screenshot(path=f'{OUT}/03_battle_B_before_reload.png')
             print('B 竄改後 resync 次數', sb['resyncs']); assert sb['resyncs'] >= 1, '竄改後應該要讀快照覆蓋'
             b.reload(); b.wait_for_function('window.FA && FA.online && FA.netMock')
-            wait(lambda: st(b)['gen'] == 1 and st(b)['applied'] >= 4 and idle(b), 20, 'B 重連')
+            wait(lambda: st(b)['gen'] == 1 and st(b)['applied'] >= tamper_at + 2 and idle(b), 20, 'B 重連')
             print('B 重新整理後接回：applied', st(b)['applied'], 'hash', st(b)['hash'] == st(a)['hash'])
             reloaded = True; continue
-        if sa['applied'] == 2 and not tampered:  # 故意讓 B 的狀態偏掉 → 下一發 hash 不同 → 讀房主快照覆蓋
+        if sa['applied'] == tamper_at and not tampered:  # 故意讓 B 的狀態偏掉 → 下一發 hash 不同 → 讀房主快照覆蓋
             b.evaluate('FA.online.battle().bodies.forEach(o => { o.x += 7; o.hp *= 0.9; })'); tampered = True
         p = a if sa['turn'] == 0 else b
         if not p.evaluate('FA.online.autoShoot()'):
@@ -121,6 +144,7 @@ with sync_playwright() as pw:
         # 接著比 hash 時雙方剛好在各自播動畫（moving）→ 誤判 hash 不同
         moved = lambda q: (lambda s: s['applied'] > n0 or s['phase'] == 'moving')(st(q))
         wait(lambda: moved(a) and moved(b), 10, f'第 {n0} 發雙方收到')
+    assert reloaded, '沒有測到重新整理後接回'
     sa, sb = st(a), st(b)
     print('結束：發數', sa['applied'], '勝方', sa['winner'], sb['winner'], 'hash', sa['hash'], sb['hash'], '比對次數', checks, 'resync', sa['resyncs'], sb['resyncs'])
     assert sa['winner'] == sb['winner'] and sa['hash'] == sb['hash']

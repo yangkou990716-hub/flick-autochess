@@ -21,15 +21,34 @@ localStorage.setItem('fa_tut', JSON.stringify({skip: 1}));
 (() => {
   const raf = window.requestAnimationFrame.bind(window), Q = window.__perf = { on: false, work: [], gap: [], ph: [], dr: [], st: [], sn: [], cd: 0, cs: 0, cn: 0, last: 0, cur: 0, tick: 0, timers: 0, intervals: 0 };
   let pend = [], sched = false, prevEnemy = false;
-  Q.enemyWork = []; Q.enemyGap = [];
+  Q.enemyWork = []; Q.enemyGap = []; Q.peaks = [];
   const enemyAim = () => {
     if (!Q.on || !window.FA || !FA.debug) return false;
     const b = FA.debug().battle;
     return !!b && b.phase === 'aim' && b.turn === 1;
   };
-  const flush = ts => { sched = false; const list = pend; pend = []; const t0 = performance.now(), enemy = enemyAim(); Q.cd = Q.cs = Q.cn = 0;
+  const flush = ts => {
+    sched = false;
+    const list = pend, t0 = performance.now(), enemy = enemyAim();
+    pend = [];
+    Q.cd = Q.cs = Q.cn = 0;
     for (const f of list) { try { f(ts); } catch (e) { setTimeout(() => { throw e; }); } }
-    const w = performance.now() - t0; if (enemy) Q.enemyWork.push(w); if (prevEnemy && Q.on) Q.enemyGap.push(ts - Q.last); prevEnemy = enemy; if (Q.on) { let ph = ''; try { const b = FA.debug().battle; ph = b ? b.phase + b.turn : ''; } catch (e) { } Q.work.push(w); Q.ph.push(ph); Q.dr.push(Q.cd); Q.st.push(Q.cs); Q.sn.push(Q.cn); if (Q.last) Q.gap.push(ts - Q.last); } Q.last = ts; };
+    const work = performance.now() - t0, gap = ts - Q.last;
+    if (enemy) Q.enemyWork.push(work);
+    if (prevEnemy && Q.on) Q.enemyGap.push(gap);
+    prevEnemy = enemy;
+    if (Q.on) {
+      const b = FA.debug().battle, phase = b ? b.phase + b.turn : '';
+      Q.work.push(work); Q.ph.push(phase); Q.dr.push(Q.cd); Q.st.push(Q.cs); Q.sn.push(Q.cn);
+      if (Q.last) Q.gap.push(gap);
+      if (work >= 50 || gap >= 100) {
+        const v = FA.view;
+        Q.peaks.push({ work, draw: Q.cd, step: Q.cs, gap, phase,
+          parts: v.parts.length, cutin: !!v.cutin, banner: !!v.banner, lowFx: v.lowFx });
+      }
+    }
+    Q.last = ts;
+  };
   window.requestAnimationFrame = f => { pend.push(f); if (!sched) { sched = true; raf(flush); } return ++Q.tick; };
   const st = window.setTimeout, si = window.setInterval, ct = window.clearTimeout, ci = window.clearInterval, live = new Set(), liveI = new Set();
   window.setTimeout = (f, ms, ...a) => { const id = st(() => { live.delete(id); typeof f === 'function' ? f(...a) : 0; }, ms); live.add(id); return id; };
@@ -55,11 +74,18 @@ TEAM = '''() => { const r = FA.debug().run, D = FA.DATA, mk = (id, w) => ({ id, 
   ['barrel', 'turret', 'tesla', 'blackhole'].forEach((id, i) => r.back[i] = mk(id, null));
   return FA.run.exportTeam(r, '壓力測試'); }'''
 
-AIM = '''() => { const b = FA.debug().battle; if (!b || b.phase !== 'aim' || b.turn !== 0) return null;
+AIM = '''async () => { const b = FA.debug().battle; if (!b || b.phase !== 'aim' || b.turn !== 0) return null;
   b.bodies.forEach(o => { if (o.alive) o.energy = 100; }); if (window.__keep) { b.moves = b.movesMax.slice(); b.bodies.forEach(o => { if (!o.__t) { o.__t = 1; o.maxHp *= 6; } o.hp = o.maxHp; }); } // 壓力測試：動數、血量補滿，讓戰鬥一直打下去
-  const c = FA.ai.choose(b, 0, FA.DATA.enemies.difficulty(6), { s: (b.round * 977 + b.moves[0] * 31) | 0 }); if (!c) return null;
+  const diff = FA.DATA.enemies.difficulty(6), rng = { s: (b.round * 977 + b.moves[0] * 31) | 0 };
+  let c;
+  if (window.__keep) {
+    const job = FA.ai.chooseAsync(b, 0, diff, rng);
+    while (!job.step(3)) await new Promise(requestAnimationFrame);
+    c = job.result;
+  } else c = FA.ai.choose(b, 0, diff, rng);
+  if (!c) return null;
   const o = b.bodies[c.idx], V = FA.view, L = Math.max(0.6, c.power) * 140, p0 = V.toScreen(o.x, o.y), p1 = V.toScreen(o.x - Math.cos(c.angle) * L, o.y - Math.sin(c.angle) * L);
-  return { sx: p0.x, sy: p0.y, ex: p1.x, ey: p1.y }; }'''
+  return { sx: p0.x, sy: p0.y, ex: p1.x, ey: p1.y, shot: b.shotCount }; }'''
 
 def st(p): return p.evaluate('''() => { const v = id => !document.getElementById(id).classList.contains('hidden'), b = FA.debug().battle;
   return { modal: v('modal'), shop: v('shop'), battle: v('battle'), phase: b ? b.phase : null, turn: b ? b.turn : null, head: (document.querySelector('#modalBox h2') || {}).textContent || '' }; }''')
@@ -125,7 +151,7 @@ def bench_enemy_turn(p, cdp):
             };
             FA.settings.speed = 1;
         }""", seed)
-        p.click('#bDuel'); p.fill('#duelCode', code); p.click('#modalBox button.go')
+        p.click('#bMenu'); p.click('#bDuel'); p.fill('#duelCode', code); p.click('#modalBox button.go')
         # 先畫出場地與棋子，再由我方原地出手，量進入敵方回合的幀。
         p.evaluate("""async () => {
             for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
@@ -168,9 +194,11 @@ with sync_playwright() as pw:
     p.click('#btnNew')
     while p.is_visible('#modalBox [data-c]'): p.click('#modalBox [data-c="0"]'); time.sleep(0.1)
     if p.is_visible('#modal'): p.click('#modalBox button.go')
+    p.evaluate('FA.debug().run.rng.s = 977')
     code = p.evaluate(TEAM); p.evaluate('() => { document.getElementById("modal").classList.add("hidden"); }')
     open_shop(p)
     p.click('#bReroll')  # 重畫商店
+    p.evaluate('FA.debug().run.rng.s = 977')
     cdp.send('Emulation.setCPUThrottlingRate', {'rate': RATE})
 
     # ---- 1. 戰鬥 ----
@@ -178,7 +206,7 @@ with sync_playwright() as pw:
     p.click('#bMenu'); p.click('#bDuel'); p.fill('#duelCode', code); p.click('#modalBox button.go')
     p.evaluate('window.__perf.on = true; window.__keep = true')
     p.wait_for_function('FA.debug().battle'); p.evaluate('FA.debug().battle.bodies.forEach(o => { o.__t = 1; o.maxHp *= 6; o.hp = o.maxHp; })')
-    shots = []; t0 = time.time(); shot_png = False
+    shots = []; t0 = time.time()
     while time.time() - t0 < 300 and len(shots) < 14:
         s = st(p)
         if s['modal'] and ('你贏了' in s['head'] or '你輸了' in s['head']): break
@@ -188,13 +216,17 @@ with sync_playwright() as pw:
                 if p.is_visible('#bUlt'): p.click('#bUlt', force=True)
                 p.mouse.move(c['sx'], c['sy']); p.mouse.down()
                 for i in range(1, 7): p.mouse.move(c['sx'] + (c['ex'] - c['sx']) * i / 6, c['sy'] + (c['ey'] - c['sy']) * i / 6)
-                p.mouse.up(); shots.append(1)
+                p.mouse.up()
+                if p.evaluate('''shot => {
+                  const b = FA.debug().battle;
+                  return b && (b.shotCount > shot || (b.phase === 'moving' && b.turn === 0));
+                }''', c['shot']):
+                    shots.append(1)
         elif s['battle'] and s['phase'] == 'aim' and s['turn'] == 1:
             p.evaluate('() => { const b = FA.debug().battle; b && b.bodies.forEach(o => { if (o.alive) o.energy = 100; }); b.moves = b.movesMax.slice(); b.bodies.forEach(o => { if (!o.__t) { o.__t = 1; o.maxHp *= 6; } o.hp = o.maxHp; }); }')
-        elif s['battle'] and s['phase'] == 'moving' and not shot_png and len(shots) >= 2:
-            time.sleep(0.3); p.screenshot(path=f'{OUT}/battle_moving.png'); shot_png = True
         time.sleep(0.05)
     p.evaluate('window.__perf.on = false; window.__keep = false')
+    assert len(shots) == 14, f'戰鬥壓測只完成 {len(shots)} 次出手'
     w = p.evaluate('window.__perf.work'); g = p.evaluate('window.__perf.gap'); ph = p.evaluate('window.__perf.ph')
     mv = [x for x, f in zip(w, ph) if f.startswith('moving')]
     dr = p.evaluate('window.__perf.dr'); stm = p.evaluate('window.__perf.st'); sn = p.evaluate('window.__perf.sn')
@@ -204,7 +236,11 @@ with sync_playwright() as pw:
     est = [d + per * 4 + max(0, x - d - s) for x, d, s in zip(mv, drm, stmm)]
     print('  飛行中 繪製', summ(drm), f'｜物理每步 {per:.3f}ms', '｜估計 60fps 幀成本（繪製＋4 步＋其他）', summ(est))
     print(f'CPU 節流 {RATE}x｜戰鬥（6v6 全 3 星、大招、2x 播放）出手 {len(shots)}：每幀 JS 全部', summ(w), '｜飛行中', summ(mv), '｜幀間隔', summ(g), '｜lowFx', p.evaluate('FA.view.lowFx'), '繪製平均', round(p.evaluate('FA.view.drawMs || 0'), 2))
-    res = {'battle_work': summ(w), 'battle_work_moving': summ(mv), 'battle_gap': summ(g), 'battle_draw_moving': summ(drm), 'step_ms': per, 'battle_est_frame': summ(est)}
+    peaks = p.evaluate('window.__perf.peaks')
+    print('  戰鬥最長 JS 幀', sorted(peaks, key=lambda f: f['work'], reverse=True)[:5])
+    res = {'battle_peaks': peaks, 'battle_work': summ(w), 'battle_work_moving': summ(mv), 'battle_gap': summ(g), 'battle_draw_moving': summ(drm), 'step_ms': per, 'battle_est_frame': summ(est)}
+    # 截圖會要求 Chromium 立即合成並讀回畫布，放在量測區間外。
+    p.screenshot(path=f'{OUT}/battle_moving.png')
     # 打完這場
     cdp.send('Emulation.setCPUThrottlingRate', {'rate': 1})
     while True:
@@ -257,3 +293,4 @@ with sync_playwright() as pw:
     br.close()
 
 print('console 錯誤：', errors if errors else '無')
+assert not errors, errors

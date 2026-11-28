@@ -68,10 +68,42 @@ with sync_playwright() as pw:
             p.click('#modalBox [data-c="0"]'); time.sleep(0.2)
         p.evaluate('FA.leagueNet.autoShop()')
         if k == 'A':
+            a.evaluate('''() => {
+              const r = FA.shopHost.run();
+              r.level = 1; r.strats = []; r.front.fill(null); r.bench.fill(null);
+              const unit = id => ({ id, star: 1, items: [], weapon: null, uid: r.uid++ });
+              r.back = ['sniper', 'turret', 'tesla', 'medic'].map(unit);
+              r.bench[0] = unit('spark');
+              FA.shopHost.render();
+            }''')
+            a.click('#bench [data-i="0"]')
+            a.click('#front [data-i="6"]')
+            assert a.locator('#tField b').inner_text() == '4/4'
+            assert a.locator('#zfN').inner_text() == '0'
+            assert a.locator('#zbN').inner_text() == '4'
+            drawer = a.locator('#shopDrawer')
+            folded = 'fold' in drawer.get_attribute('class').split()
+            a.click('#bShop')
+            a.wait_for_function('folded => document.querySelector("#shopDrawer").classList.contains("fold") !== folded', arg=folded)
+            a.wait_for_function('!document.querySelector("#shopDrawer").matches(".dr-in,.dr-out")')
+            a.click('#bShop')
+            a.wait_for_function('folded => document.querySelector("#shopDrawer").classList.contains("fold") === folded', arg=folded)
             a.screenshot(path=f'{OUT}/02_shop_A.png')
             info = a.inner_text('#enemyInfo'); print('A 商店資訊列：', info.replace('\n', ' '))
             assert '敵強化' not in info, '連線自走棋不該顯示敵強化'
         p.click('#bFight')
+        if k == 'A':
+            def submitted_roster():
+                return a.evaluate('''() => {
+                  const s = FA.leagueNet.state();
+                  const code = s.players[s.pid].team;
+                  if (!code) return null;
+                  const team = FA.run.importTeam(code);
+                  return [team.front, team.back].map(row => row.map(u => u.id));
+                }''')
+
+            front, back = wait(submitted_roster, 5, '送出全後台陣容')
+            assert front == ['sniper'] and back == ['turret', 'tesla', 'medic'], (front, back)
     a.screenshot(path=f'{OUT}/03_waiting_A.png')
     wait(lambda: st(a)['phase'] == 'battle', 10, '第 1 回合開戰')
     s = st(a); print('第 1 回合配對：', [(x['a'], x['b'], x['src']) for x in s['pairs']])

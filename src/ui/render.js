@@ -6,7 +6,8 @@
   const PIECE_SCALE = 1.3; // 只放大渲染，物理半徑維持 o.r。
   const TAU = Math.PI * 2, FONT = '-apple-system,"PingFang TC","Noto Sans TC",sans-serif';
   const V = FA.view = { trails: {}, bolts: [], parts: [], texts: [], rings: [], flashes: [], decals: [], walls: [], fx: [], ripples: [], shake: 0, banner: null, cutin: null, edge: null, shrinkT: 0, chainShow: 0, chainN: 0, chainPulse: 0, screenFlash: 0 };
-  let cv, ctx, W, H, RW, RH, VW, VH, dpr, S, CX, CY, bgCache = null, lastB = null, pillarCache = {}, artFor = null;
+  let cv, ctx, W, H, RW, RH, VW, VH, dpr, S, CX, CY, bgCache = null, lastB = null, pillarCache = {}, battleArt = null;
+  let aimPreview = null, fastFrames = 0, lastDraw = 0, labelWarmup = null;
   const dead = {}, hpLag = {}, spawnIn = {}, ghosts = {}, ripT = {}, pHit = {}, emitT = {}, vis = {}; // vis：棋子的視覺變形（壓扁回彈、跳起高度），不影響物理
   const motionPreference = g.matchMedia && g.matchMedia('(prefers-reduced-motion: reduce)');
   const reducedMotion = () => !!(FA.settings?.reduceMotion || motionPreference?.matches);
@@ -46,9 +47,10 @@
     dpr = ratio;
     cv.width = RW * dpr; cv.height = RH * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    bgCache = null; pillarCache = {};
+    pillarCache = {};
   }
   V.resize = () => {
+    if (RW !== innerWidth || RH !== innerHeight) bgCache = null;
     W = RW = innerWidth; H = RH = innerHeight;
     resizeCanvas(canvasDpr());
     const A = FA.DATA.config.arena;
@@ -73,7 +75,9 @@
   V.toWorld = (x, y) => V.rot ? { x: (y - CX) / S, y: (RW - x - CY) / S } : { x: (x - CX) / S, y: (y - CY) / S };
   V.reset = () => {
     shot = record = null; bestDamage = koTime = 0; koHold = false;
-    artFor = null;
+    battleArt = aimPreview = labelWarmup = null;
+    if (fastFrames >= 120 && V.drawMs < 3) V.lowFx = false;
+    lastDraw = fastFrames = 0;
     lastB = null;
     if (ctx) ctx.clearRect(0, 0, RW, RH);
     V.trails = {}; V.bolts = []; V.parts = []; V.texts = []; V.rings = []; V.flashes = []; V.decals = []; V.walls = []; V.fx = []; V.ripples = [];
@@ -81,13 +85,19 @@
     [dead, hpLag, spawnIn, ghosts, ripT, pHit, emitT, vis].forEach(o => { for (const k in o) delete o[k]; });
   };
   // 測試用：己方可彈棋子的螢幕座標
-  V._own = () => { const b = lastB; if (!b) return null; const o = b.bodies.find(q => q.alive && !q.temp && q.team === 0 && !q.stunned); if (!o) return null; const q = V.toScreen(o.x, o.y); return [q.x, q.y]; };
+  V._own = () => {
+    if (lastB?.phase !== 'aim' || lastB.turn !== 0) return null;
+    const o = FA.battle.avail(lastB, 0)[0];
+    if (!o) return null;
+    const q = V.toScreen(o.x, o.y);
+    return [q.x, q.y];
+  };
   Object.defineProperty(V, '_lastB', { get: () => lastB });
   V._vis = vis; // 測試用：視覺變形狀態
 
   // ---- 粒子 ----
-  // 粒子上限：一般 420；低階手機（lowFx，見 V.draw）降到 120
-  const MAXP = 420, MAXP_LOW = 120, MAXT = 32; // MAXT：同時顯示的飄字上限
+  // 粒子上限：一般 420；低階手機減少同時合成的粒子。
+  const MAXP = 420, MAXP_LOW = 72, MAXT = 32; // MAXT：同時顯示的飄字上限
   V.lowFx = false; V.drawMs = 0;
   let hitstop = 0;
   Object.defineProperty(V, 'hitstop', {
@@ -222,9 +232,9 @@
       if (portrait) ctx.drawImage(portrait, px - 30, -30, 60, 60);
       else if (FA.sprites) FA.sprites.draw(ctx, c.unit, px, 0, 19, 0, null, true);
       ctx.restore();
-    } else outText(U.icon, px, 8, 21, U.c2, 3);
-    outText(foe ? '敵方大招' : '我方大招', 22, -8, 12, U.c2, 3);
-    outText(c.name, 22, 19, 24, '#fff', 5);
+    } else outTextC(U.icon, px, 8, 21, U.c2, 3);
+    outTextC(foe ? '敵方大招' : '我方大招', 22, -8, 12, U.c2, 3);
+    outTextC(c.name, 22, 19, 24, '#fff', 5);
     ctx.restore();
   }
 
@@ -514,8 +524,8 @@
     return Object.prototype.hasOwnProperty.call(FA.DATA.units, o.id) ? 'units/s/' + o.id + '.png' : null;
   }
 
-  // iPhone Safari：同時大量 img.decode() 常被拒絕、行動網路也可能超過 4 秒。
-  // 逾時只讓戰鬥先開始（暫用程式繪製），圖片之後載好仍會換上；decode 失敗改看 onload；真的載入失敗就重試兩次。
+  // 由 Blob 解碼成 ImageBitmap，避免 Canvas 首次繪製時再同步解碼大型 PNG。
+  // Safari 的解碼備援與 4 秒逾時仍允許慢網路用程式繪圖先開打。
   function loadArt(path) {
     let entry = images.get(path);
     if (entry) return entry;
@@ -524,28 +534,35 @@
     let tries = 0;
     const timeout = setTimeout(() => { entry.ready = true; }, 4000);
     const ok = img => { clearTimeout(timeout); entry.image = img; entry.ready = true; };
-    const start = () => {
+    const loadImage = url => {
       const img = new Image();
       img.onload = () => { if (img.decode) img.decode().then(() => ok(img), () => ok(img)); else ok(img); };
       img.onerror = () => { if (++tries <= 2) setTimeout(start, 800 * tries); else { clearTimeout(timeout); entry.ready = true; } };
-      img.src = ART + path + (tries ? '?r=' + tries : '');
+      img.src = url;
+    };
+    const start = () => {
+      const url = ART + path + (tries ? '?r=' + tries : '');
+      if (typeof g.createImageBitmap !== 'function') return loadImage(url);
+      fetch(url).then(response => {
+        if (!response.ok) throw new Error('Battle art unavailable');
+        return response.blob();
+      }).then(blob => g.createImageBitmap(blob)).then(ok, () => loadImage(url));
     };
     start();
     return entry;
   }
 
-  setTimeout(() => { try { Object.keys(FA.DATA.units).forEach((id, i) => setTimeout(() => loadArt('units/s/' + id + '.png'), i * 60)); } catch (e) {} }, 1500); // 分批載入，避免 iPhone 一次解碼太多張
   function preloadBattleArt(b) {
     const boss = b.bodies.some(o => o.boss);
     const paths = [BOLT_ART, arenaArt(boss), ...b.bodies.map(bodyArt)];
     if (boss) paths.push(BOSS_ICON);
     for (const p of b.pillars || []) paths.push(PILLAR_ART[p.kind]);
     // 先啟動所有請求，再檢查有沒有仍在載入的圖片。
-    return paths.filter(Boolean).map(loadArt).every(entry => entry.ready);
+    return [...new Set(paths.filter(Boolean))].map(loadArt);
   }
 
   function drawPiece(o, x, y, r, t, deadK) {
-    const entry = images.get(bodyArt(o));
+    const path = bodyArt(o), entry = path && loadArt(path);
     if (!entry || !entry.image) {
       if (FA.sprites) FA.sprites.draw(ctx, o, x, y, r, t, deadK, !fullFx());
       else plainBody(o, x, y, r);
@@ -597,13 +614,23 @@
     ctx.restore();
   }
 
-  // 場地繪在直式世界座標的快取，再由 drawFrame 一起旋轉。
+  function rotateField(target) {
+    if (!V.rot) return;
+    target.translate(RW / 2, RH / 2);
+    target.rotate(Math.PI / 2);
+    target.translate(-VW / 2, -VH / 2);
+  }
+
+  // 將場地預先畫成螢幕方向的快取，避免每幀重做大圖旋轉。
   function buildBg(b, boss) {
-    const P = BGP, c = document.createElement('canvas'); c.width = (W + P * 2) * dpr; c.height = (H + P * 2) * dpr; const x = c.getContext('2d'); x.scale(dpr, dpr); x.translate(P, P);
+    const P = BGP, c = document.createElement('canvas');
+    c.width = RW + P * 2; c.height = RH + P * 2;
+    const x = c.getContext('2d'); x.translate(P, P);
+    rotateField(x);
     const hw = b.hw * S, hh = b.hh * S, hw0 = b.hw0 * S, hh0 = b.hh0 * S, L = CX - hw, T = CY - hh, L0 = CX - hw0, T0 = CY - hh0, rad = 18;
     const rr = (xx, yy, w, h, r) => { x.beginPath(); x.moveTo(xx + r, yy); x.arcTo(xx + w, yy, xx + w, yy + h, r); x.arcTo(xx + w, yy + h, xx, yy + h, r); x.arcTo(xx, yy + h, xx, yy, r); x.arcTo(xx, yy, xx + w, yy, r); x.closePath(); };
     x.fillStyle = boss ? '#352232' : '#eed6b1';
-    x.fillRect(-P, -P, W + P * 2, H + P * 2);
+    x.fillRect(-P, -P, VW + P * 2, VH + P * 2);
     const art = images.get(arenaArt(boss))?.image;
     if (art) {
       // 素材的池面約佔 x=8%–92%、y=18%–87%，其餘是池畔。
@@ -668,15 +695,16 @@
 
   // 障礙柱（快取圖）
   function pillarSprite(kind, r) {
-    const key = kind + '|' + Math.round(r * 4); if (pillarCache[key]) return pillarCache[key];
+    const key = kind + '|' + Math.round(r * 4), art = images.get(PILLAR_ART[kind])?.image;
+    const cached = pillarCache[key];
+    if (cached && cached.art === art) return cached;
     const sz = Math.ceil(r * 3.2), c = document.createElement('canvas'); c.width = c.height = Math.ceil(sz * dpr); const x = c.getContext('2d'); x.scale(dpr, dpr); x.translate(sz / 2, sz / 2);
-    const art = images.get(PILLAR_ART[kind])?.image;
     if (art) {
       // 裁掉透明邊，讓手繪柱身維持比例並以碰撞點為中心。
       // 俯視圓形：泳圈外圈＝碰撞圓；尖刺座的尖刺略超出碰撞圓
       const d = r * (kind === 'ring' ? 2.25 : 2.6);
       x.drawImage(art, -d / 2, -d / 2, d, d);
-      return pillarCache[key] = { c, sz };
+      return pillarCache[key] = { c, sz, art };
     }
     if (kind === 'ring') { // 泳圈：紅白相間、中空透出水面
       const ri = r * 0.5;
@@ -695,7 +723,7 @@
       x.strokeStyle = '#ff4d6d'; x.lineWidth = Math.max(1.5, r * 0.1); x.beginPath(); x.arc(0, 0, r * 0.55, 0, TAU); x.stroke();
       x.fillStyle = '#ffffffcc'; x.beginPath(); x.ellipse(-r * 0.35, -r * 0.4, r * 0.22, r * 0.12, -0.6, 0, TAU); x.fill();
     }
-    return pillarCache[key] = { c, sz };
+    return pillarCache[key] = { c, sz, art };
   }
   function drawPillars(b, t, dt) {
     (b.pillars || []).forEach((p, k) => {
@@ -835,13 +863,23 @@
 
   // 棋子名字標籤（描邊文字）快取成小圖：每幀十幾次 strokeText＋fillText 在低階手機很貴
   const labelCache = new Map();
+  const textDpr = Math.min(2, devicePixelRatio || 1);
+  let measureCtx, textBuilds = 0;
+  function textWidth(font, text) {
+    if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d');
+    measureCtx.font = font;
+    return measureCtx.measureText(text).width;
+  }
+  function bodyLabel(o) {
+    const name = o.name + (o.star > 1 ? '★'.repeat(o.star) : '');
+    return labelSprite(name, o.star >= 3 ? '#ffe066' : o.star === 2 ? '#e3f2fd' : '#fff');
+  }
   function labelSprite(txt, col) {
-    const k = txt + '|' + col + '|' + dpr; let L = labelCache.get(k);
+    const k = txt + '|' + col; let L = labelCache.get(k);
     if (!L) {
-      if (labelCache.size > 200) labelCache.clear();
-      const m = document.createElement('canvas').getContext('2d'); m.font = `700 10px ${FONT}`;
-      const w = Math.ceil(m.measureText(txt).width + 8), h = 16, c = document.createElement('canvas'); c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr);
-      const x = c.getContext('2d'); x.scale(dpr, dpr); x.font = `700 10px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round'; x.strokeStyle = '#000c'; x.lineWidth = 3;
+      if (labelCache.size >= 200) labelCache.delete(labelCache.keys().next().value);
+      const w = Math.ceil(textWidth(`700 10px ${FONT}`, txt) + 8), h = 16, c = document.createElement('canvas'); c.width = Math.ceil(w * textDpr); c.height = Math.ceil(h * textDpr);
+      const x = c.getContext('2d'); x.scale(textDpr, textDpr); x.font = `700 10px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round'; x.strokeStyle = '#000c'; x.lineWidth = 3;
       x.strokeText(txt, w / 2, 12); x.fillStyle = col; x.fillText(txt, w / 2, 12);
       labelCache.set(k, L = { c, w, h });
     }
@@ -851,12 +889,16 @@
   // 棋子身上的小標（👆、♪3、☠2…）：內容少、每幀都畫，快取成小圖（emoji 文字描邊在低階手機特別貴）
   const otCache = new Map();
   function outTextC(txt, x, y, size, col, lw) {
-    const k = txt + '|' + size + '|' + col + '|' + lw + '|' + dpr; let L = otCache.get(k);
+    if (!txt) return;
+    const k = txt + '|' + size + '|' + col + '|' + lw; let L = otCache.get(k);
     if (!L) {
-      if (otCache.size > 120) otCache.clear();
-      const f = `900 ${size}px ${FONT}`, m = document.createElement('canvas').getContext('2d'); m.font = f;
-      const pad = Math.ceil((lw || 3) + 2), w = Math.ceil(m.measureText(txt).width + pad * 2), h = Math.ceil(size * 1.5 + pad * 2), c = document.createElement('canvas');
-      c.width = Math.ceil(w * dpr); c.height = Math.ceil(h * dpr); const q = c.getContext('2d'); q.scale(dpr, dpr);
+      // 同幀多個事件可能都要新字圖，逐幀建立讓文字量測和描邊不集中。
+      if (textBuilds >= 1) return;
+      textBuilds++;
+      if (otCache.size >= 120) otCache.delete(otCache.keys().next().value);
+      const f = `900 ${size}px ${FONT}`;
+      const pad = Math.ceil((lw || 3) + 2), w = Math.ceil(textWidth(f, txt) + pad * 2), h = Math.ceil(size * 1.5 + pad * 2), c = document.createElement('canvas');
+      c.width = Math.ceil(w * textDpr); c.height = Math.ceil(h * textDpr); const q = c.getContext('2d'); q.scale(textDpr, textDpr);
       q.font = f; q.textAlign = 'center'; q.textBaseline = 'alphabetic'; q.lineJoin = 'round'; q.strokeStyle = '#000'; q.lineWidth = lw || Math.max(3, size / 5);
       const by = pad + size * 1.1; q.strokeText(txt, w / 2, by); q.fillStyle = col; q.fillText(txt, w / 2, by);
       otCache.set(k, L = { c, w, h, by });
@@ -924,24 +966,56 @@
   function outText(txt, x, y, size, col, lw) { ctx.font = `900 ${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#000'; ctx.lineWidth = lw || Math.max(3, size / 5); ctx.strokeText(txt, x, y); ctx.fillStyle = col; ctx.fillText(txt, x, y); }
 
   V.draw = (b, ui, dt) => {
-    // 每場戰鬥（雙方陣容不同）都要確認用到的圖載好；原本只檢查第一場，之後新出現的角色會退回舊的程式繪製
-    if (artFor !== b) {
-      if (!preloadBattleArt(b)) return;
-      artFor = b;
+    // reset() 隨戰場切換呼叫；連線翻面每幀都會給一份新的 b。
+    if (!battleArt) {
+      battleArt = preloadBattleArt(b);
+      labelWarmup = [];
+      const seen = new Set();
+      for (const o of b.bodies) {
+        const key = o.name + '|' + o.star;
+        if (!o.boss && !o.temp && !seen.has(key)) {
+          seen.add(key);
+          labelWarmup.push(o);
+        }
+      }
     }
-    const t0 = performance.now(), ratio = canvasDpr();
+    const t0 = performance.now(), gap = lastDraw ? t0 - lastDraw : 0;
+    lastDraw = t0;
+    const ratio = canvasDpr();
     if (dpr !== ratio) resizeCanvas(ratio);
-    drawFrame(b, ui, dt);
-    // 低階手機自動降特效：繪製時間移動平均 > 12ms 就開 lowFx（粒子上限降低），< 3ms 再關（遲滯避免來回切）
-    const ms = performance.now() - t0; V.drawMs = V.drawMs * (ms > V.drawMs ? 0.85 : 0.97) + ms * (ms > V.drawMs ? 0.15 : 0.03); // 變慢反應快、變快反應慢
-    if (!V.lowFx && V.drawMs > 12) V.lowFx = true; else if (V.lowFx && V.drawMs < 3) V.lowFx = false;
+    if (labelWarmup.length) {
+      // 冷啟動時分散字型量測與棋子名牌的 Canvas 建立。
+      do { bodyLabel(labelWarmup.pop()); } while (labelWarmup.length && performance.now() - t0 < 3);
+      if (performance.now() - t0 > 12) V.lowFx = true;
+      return;
+    }
+    if (battleArt.some(entry => !entry.ready)) return;
+    const bossArena = b.bodies.some(o => o.boss), bgArt = images.get(arenaArt(bossArena))?.image;
+    const bgKey = bossArena + '|' + b.hw0 + 'x' + b.hh0 + '|' + b.hw + 'x' + b.hh + '|' + b.rules.join();
+    if (!bgCache || bgCache.key !== bgKey || bgCache.art !== bgArt) {
+      bgCache = { key: bgKey, art: bgArt, c: buildBg(b, bossArena), painted: false };
+      return;
+    }
+    if (!bgCache.painted) {
+      // 第一張背景先單獨送到 Canvas，讓合成器完成初次光柵化。
+      ctx.drawImage(bgCache.c, -BGP, -BGP);
+      bgCache.painted = true;
+      if (performance.now() - t0 > 12) V.lowFx = true;
+      return;
+    }
+    textBuilds = 0;
+    drawFrame(b, ui, dt, bossArena);
+    const ms = performance.now() - t0;
+    V.drawMs += (ms - V.drawMs) * (ms > V.drawMs ? 0.15 : 0.03);
+    // JS 計時不含 Canvas 合成。飛行中遇到慢幀也降特效，回升則等換場。
+    fastFrames = gap > 0 && gap < 24 && ms < 6 ? fastFrames + 1 : 0;
+    if (V.drawMs > 12 || (gap > 42 && dt > 0 && b.phase === 'moving')) V.lowFx = true;
   };
-  function drawFrame(b, ui, dt) {
+  function drawFrame(b, ui, dt, bossArena) {
     lastB = b;
     if (shot && b.shotCount > shot.n) finishShotFX(); // 線上預演結束後換回已結算的棋盤
     const quiet = !fullFx();
-    const t = performance.now() / 1000, bossArena = b.bodies.some(o => o.boss);
-    const bgKey = bossArena + '|' + b.hw0 + 'x' + b.hh0 + '|' + b.hw + 'x' + b.hh + '|' + b.rules.join();
+    const t = performance.now() / 1000;
     W = VW; H = VH; // 場地層用虛擬（直式）座標
     ctx.save();
     const cinematic = !quiet && V.cutin;
@@ -952,9 +1026,8 @@
       ctx.translate(x, y); ctx.scale(zoom, zoom); ctx.translate(-x, -y);
     }
     if (!reducedMotion() && V.shake > 0.5) ctx.translate((Math.random() - .5) * V.shake, (Math.random() - .5) * V.shake);
-    if (V.rot) { ctx.translate(RW / 2, RH / 2); ctx.rotate(Math.PI / 2); ctx.translate(-VW / 2, -VH / 2); }
-    if (!bgCache || bgCache.key !== bgKey) bgCache = { key: bgKey, c: buildBg(b, bossArena) };
-    ctx.drawImage(bgCache.c, -BGP, -BGP, W + BGP * 2, H + BGP * 2); // 外擴，避免震動露邊
+    ctx.drawImage(bgCache.c, -BGP, -BGP); // 外擴，避免震動露邊
+    rotateField(ctx);
     drawRipples(b);
     // 首領戰：外框脈動
     if (bossArena) {
@@ -978,8 +1051,14 @@
     let aimO = null;
     if (ui.aim) {
       const o = aimO = b.bodies[ui.aim.idx], k = ui.aim.angle.toFixed(3) + '|' + ui.aim.power.toFixed(3) + '|' + ui.aim.idx;
-      if (!ui.pred || ui.predKey !== k) { ui.pred = FA.battle.predict(b, ui.aim.idx, ui.aim.angle, ui.aim.power); ui.predKey = k; }
-      const pr = ui.pred, col = ui.aim.enemy ? '#ff7a7a' : '#ffe066';
+      let pr = ui.aim.enemy ? ui.pred : null;
+      if (!ui.aim.enemy) {
+        if (!aimPreview || aimPreview.key !== k || aimPreview.shot !== b.shotCount) {
+          aimPreview = { key: k, shot: b.shotCount, job: FA.ai.predictAsync(b, ui.aim.idx, ui.aim.angle, ui.aim.power) };
+        }
+        if (aimPreview.job.step(3)) pr = aimPreview.job.result;
+      }
+      const col = ui.aim.enemy ? '#ff7a7a' : '#ffe066';
       const shortAim = !ui.aim.enemy && FA.settings && FA.settings.aim === 'short'; // 設定：瞄準線「短」＝只畫到第一次碰撞前、不畫被撞去向
       if (pr) {
         // 豹豹碰碰式：只從棋子往前畫一段方向線＋箭頭，碰到第一個棋子或牆就停；不畫反彈後路線與被撞棋子去向。
@@ -1009,7 +1088,7 @@
         ctx.strokeStyle = '#ffffff55'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ex, ey); ctx.stroke();
         ctx.fillStyle = '#ffffff88'; ctx.beginPath(); ctx.arc(ex, ey, 4, 0, TAU); ctx.fill();
       }
-    }
+    } else aimPreview = null;
 
     // 拖尾
     ctx.lineCap = 'round';
@@ -1089,10 +1168,10 @@
       }
       const UM = FA.DATA.config.ult.max, en = Math.min(1, (o.energy || 0) / UM), full = en >= 1 && !o.temp && !o.ultOn, foe = o.team !== 0, pul = 0.5 + 0.5 * Math.sin(t * 7 + o.i);
       const ecol = foe ? '255,70,90' : '255,215,80';
-      if (full) { const R2 = r * (1.8 + pul * 0.3); ctx.globalAlpha = (0.3 + pul * 0.3) / 0.6; ctx.drawImage(glowSprite(ecol), x - R2, y - R2, R2 * 2, R2 * 2); ctx.globalAlpha = 1; }
+      if (full && !quiet) { const R2 = r * (1.8 + pul * 0.3); ctx.globalAlpha = (0.3 + pul * 0.3) / 0.6; ctx.drawImage(glowSprite(ecol), x - R2, y - R2, R2 * 2, R2 * 2); ctx.globalAlpha = 1; }
       if (!quiet && o.ultOn === 'phase') { const tr = V.trails[o.i] || []; ctx.save(); for (let j = tr.length - 3, n = 0; j >= 0 && n < 3; j -= 3, n++) { ctx.globalAlpha = 0.28 - n * 0.08; const q = upPt(x, y, CX + tr[j][0] * S, CY + tr[j][1] * S); drawPiece(o, q[0], q[1], r, t); } ctx.restore(); ctx.globalAlpha = 1; }
       if (!o.temp) drawTraits(b, o, x, y, r, sp0, t, quiet);
-      if (o.ultOn) ultAura(o, x, y, r, t, dt);
+      if (o.ultOn && !quiet) ultAura(o, x, y, r, t, dt);
       { // 2.5D：跳起位移＋速度拉伸＋碰撞壓扁回彈（只是畫面，碰撞判定不變）
         const v = vis[o.i] || { q: 0, z: 0, ang: 0 }, lift = Math.min(r * 0.3, v.z * S);
         ctx.save(); ctx.translate(x, y - lift);
@@ -1106,10 +1185,12 @@
         ctx.lineWidth = 2.5; ctx.strokeStyle = '#0008'; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, TAU); ctx.stroke();
         if (full) {
           const fc = foe ? '#ff4d6d' : '#ffd54f'; ctx.lineWidth = 3 + pul * 1.5; ctx.strokeStyle = fc; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, TAU); ctx.stroke();
-          ctx.globalAlpha = 1 - pul; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 5 + pul * 6, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
-          ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'round'; const sd = Math.floor(t * 12) * 13 + o.i * 7;
-          for (let j = 0; j < 2; j++) { const a = (sd * 0.37 + j * 3.1) % TAU, a2 = a + 0.9, R1 = r + 3; ctx.strokeStyle = `rgba(${ecol},0.6)`; ctx.lineWidth = 3; lightning(x + Math.cos(a) * R1, y + Math.sin(a) * R1, x + Math.cos(a2) * R1, y + Math.sin(a2) * R1, sd + j * 31, r * 0.5); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke(); }
-          ctx.restore();
+          if (!quiet) {
+            ctx.globalAlpha = 1 - pul; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r + 5 + pul * 6, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1;
+            ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'round'; const sd = Math.floor(t * 12) * 13 + o.i * 7;
+            for (let j = 0; j < 2; j++) { const a = (sd * 0.37 + j * 3.1) % TAU, a2 = a + 0.9, R1 = r + 3; ctx.strokeStyle = `rgba(${ecol},0.6)`; ctx.lineWidth = 3; lightning(x + Math.cos(a) * R1, y + Math.sin(a) * R1, x + Math.cos(a2) * R1, y + Math.sin(a2) * R1, sd + j * 31, r * 0.5); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke(); }
+            ctx.restore();
+          }
           const by = y - r - 10 + Math.sin(t * 5 + o.i) * 2, bolt = images.get(BOLT_ART)?.image;
           if (bolt) ctx.drawImage(bolt, x - (foe ? 18 : 9), by - 9, 18, 18);
           if (foe) outTextC('大招', x + (bolt ? 8 : 0), by, 11, '#ff8a9a', 3);
@@ -1142,7 +1223,7 @@
       const hc = o.team === 0 ? (hp > 0.3 ? '#5fe36a' : '#ffcf3a') : '#ff5a5a'; ctx.fillStyle = hc; ctx.fillRect(bx, by, bw * hp, bh);
       ctx.fillStyle = '#ffffff40'; ctx.fillRect(bx, by, bw * hp, bh / 2);
       if (!o.boss) {
-        const nm = o.name + (o.star > 1 ? '★'.repeat(o.star) : ''), lb = labelSprite(nm, o.star >= 3 ? '#ffe066' : o.star === 2 ? '#e3f2fd' : '#fff');
+        const lb = bodyLabel(o);
         const w = lb.w * PIECE_SCALE, h = lb.h * PIECE_SCALE;
         ctx.drawImage(lb.c, x - w / 2, by + bh - 1, w, h);
       }
@@ -1175,7 +1256,7 @@
     ctx.restore();
     // 粒子：先畫一般混色、再一次切到疊加畫發光粒子（少切 globalCompositeOperation）
     for (let pass = 0; pass < 2; pass++) {
-      if (pass) ctx.globalCompositeOperation = 'lighter';
+      if (pass && !quiet) ctx.globalCompositeOperation = 'lighter';
       for (const p of V.parts) {
         if (!p.add !== !pass) continue;
         const px = CX + p.x * S, py = CY + p.y * S, a = Math.min(1, p.life / p.max * 2);
@@ -1246,8 +1327,8 @@
       const col = n >= 5 ? '#ff4dd2' : n >= 4 ? '#ff4d4d' : n >= 3 ? '#ff7a2a' : '#ffb347';
       ctx.save(); ctx.translate(W / 2, topY - 14); ctx.scale(pul, pul); ctx.rotate(Math.sin(t * 18) * 0.03 * Math.min(1, n / 4)); ctx.globalAlpha = fade;
       ctx.fillStyle = col + '33'; ctx.beginPath(); ctx.ellipse(0, -size * 0.35, size * 2.6, size * 0.75, 0, 0, TAU); ctx.fill();
-      outText('連鎖 ×' + n, 0, 0, size, col, 5);
-      outText(n >= 5 ? '超級連鎖！' : n >= 4 ? '大連鎖！' : n >= 3 ? '好連鎖！' : '', 0, size * 0.62, 12, '#fff', 3);
+      outTextC('連鎖 ×' + n, 0, 0, size, col, 5);
+      outTextC(n >= 5 ? '超級連鎖！' : n >= 4 ? '大連鎖！' : n >= 3 ? '好連鎖！' : '', 0, size * 0.62, 12, '#fff', 3);
       ctx.restore();
     }
     if (V.banner) { // 橫幅：滑入
@@ -1256,7 +1337,7 @@
       const gr = ctx.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#0000'); gr.addColorStop(0.2, '#000c'); gr.addColorStop(0.8, '#000c'); gr.addColorStop(1, '#0000');
       ctx.fillStyle = gr; ctx.fillRect(0, CYs - bh / 2 - 8, W, bh * k);
       ctx.fillStyle = (bn.col || '#ffe066') + '99'; ctx.fillRect(W * (1 - k) / 2, CYs - bh / 2 - 8, W * k, 2); ctx.fillRect(W * (1 - k) / 2, CYs + bh / 2 - 10, W * k, 2);
-      outText(bn.txt, W / 2 + (1 - k) * 80, CYs + 7, 24, bn.col || '#fff', 5);
+      outTextC(bn.txt, W / 2 + (1 - k) * 80, CYs + 7, 24, bn.col || '#fff', 5);
       ctx.restore();
     }
     if (V.edge) { const e = V.edge, a = e.life / e.max, g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.72); g.addColorStop(0, `rgba(${e.col},0)`); g.addColorStop(1, `rgba(${e.col},${0.55 * a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
@@ -1265,7 +1346,7 @@
       const y = V.rot ? RH - 69 : CY + b.hh0 * S + 5;
       rrect(W / 2 - 114, y - 23, 228, 31, 10);
       ctx.fillStyle = '#201729e8'; ctx.fill(); ctx.strokeStyle = '#ecb75f'; ctx.lineWidth = 1.5; ctx.stroke();
-      outText('本場最強一發  ' + record.damage, W / 2, y - 2, 16, '#ffe39b', 3);
+      outTextC('本場最強一發  ' + record.damage, W / 2, y - 2, 16, '#ffe39b', 3);
       ctx.restore();
     }
     if (V.cutin) drawCutin(V.cutin);
