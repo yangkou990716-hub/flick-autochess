@@ -5,7 +5,9 @@
   const lists = ['clears', 'items', 'weapons', 'bosses', 'styles', 'achievements'];
   const maps = ['units', 'traits'];
   const fresh = () => ({ v: 1, clears: [], units: {}, traits: {}, items: [], weapons: [],
-    bosses: [], styles: [], achievements: [], cosmetic: '' });
+    bosses: [], styles: [], achievements: [], cosmetic: '', envs: [], openers: [] });
+  // 舊存檔沒有 envs／openers（選過的投資環境、開局詞綴）：讀進來補空陣列，不影響原本驗證
+  const norm = m => { if (record(m)) { if (!Array.isArray(m.envs)) m.envs = []; if (!Array.isArray(m.openers)) m.openers = []; } return m; };
   const record = x => x && typeof x === 'object' && !Array.isArray(x);
   const valid = m => record(m) && m.v === 1 &&
     lists.every(k => Array.isArray(m[k]) && m[k].every(v => k === 'clears'
@@ -27,7 +29,7 @@
   function sync() {
     try {
       const latest = JSON.parse(read());
-      if (valid(latest)) state = latest;
+      if (valid(latest)) state = norm(latest);
     } catch (e) { }
   }
 
@@ -38,7 +40,7 @@
       try {
         const saved = JSON.parse(raw);
         if (!valid(saved)) throw new Error('fa_meta');
-        state = saved;
+        state = norm(saved);
       } catch (e) { state = fresh(); warning = true; }
     } else if (legacy?.run?.over === 'win' || (Array.isArray(legacy?.hs?.players) && legacy.hs.players.some(p => p?.run?.over === 'win'))) {
       state.clears.push(0);
@@ -106,6 +108,8 @@
       legend: owned.some(u => u.star >= 3 && D.units[u.id].cost === 5),
       sixBond: active.some(([, tier]) => tier.n >= 6), bonds: active.length, gold: r.gold
     }, m => {
+      if (r.env && typeof r.env === 'string') add(norm(m).envs, r.env);
+      if (r.opener && typeof r.opener === 'string') add(m.openers, r.opener);
       r.shop.forEach(id => observeUnit(m, id, 0));
       enemies.forEach(u => observeUnit(m, u.id, 0));
       owned.forEach(u => observeUnit(m, u.id, u.star >= 3 ? 4 : 0));
@@ -167,5 +171,6 @@
   if (!bypass && g.addEventListener) {
     g.addEventListener('storage', e => { if (e.key === KEY) sync(); });
   }
-  FA.meta = { init, unlocked, condition, unlockNames, bypass, observe, battleResult, finish, cosmetic, equip, collection, state: () => state };
+  FA.meta = { init, unlocked, condition, unlockNames, bypass, observe, battleResult, finish, cosmetic, equip, collection, state: () => state,
+    picked: (type, id) => bypass || (state[type === 'env' ? 'envs' : 'openers'] || []).includes(id) };
 })(globalThis);

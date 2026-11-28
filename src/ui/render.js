@@ -271,10 +271,7 @@
     if (!shot || b.hits <= shot.hits) return;
     const first = Math.max(2, shot.hits + 1, b.hits - 5);
     for (let n = first; n <= b.hits; n++) {
-      const k = Math.min(5, n - 2);
-      textPush(x, y - 34 - (n - first) * 13, 'x' + n,
-        ['#fff3b0', '#ffdd77', '#ffac52', '#ff8545', '#ff6249', '#ff4636'][k],
-        18 + Math.min(18, (n - 2) * 3), 0.7, { tier: 2, vy: 36 });
+      // 連擊文字（x2 x3）已拿掉：每次撞擊改顯示傷害數字（dmgText）
     }
     if (b.hits >= 2) SND('hitChain', b.hits);
     shot.hits = b.hits;
@@ -285,8 +282,11 @@
   function dmgText(e) {
     const a = e.amt, tier = a >= 80 ? 3 : a >= 45 ? 2 : a >= 18 ? 1 : 0;
     const base = KCOL[e.kind] || '#fff';
-    V.texts.push({ x: e.x + (Math.random() - .5) * 18, y: e.y - 12, txt: Math.round(a) + (tier === 3 ? '!' : ''), life: [0.7, 0.85, 1, 1.2][tier], max: [0.7, 0.85, 1, 1.2][tier],
-      col: tier === 3 ? '#ff5a3c' : tier === 2 ? (e.kind === 'hit' ? '#ffe066' : base) : base, size: [12, 15, 21, 28][tier], tier, rot: tier >= 2 ? (Math.random() - .5) * 0.3 : 0, vy: [38, 45, 55, 30][tier] });
+    // 同一位置短時間多個數字：依附近還在的數字個數往上疊、左右交錯，不重疊
+    const near = V.texts.filter(q => q.dmg && q.life > q.max * 0.35 && Math.abs(q.x - e.x) < 44 && Math.abs(q.y - (e.y - 12)) < 40).length;
+    const ox = near ? (near % 2 ? 1 : -1) * (10 + near * 4) : (Math.random() - .5) * 14, oy = near * (11 + tier * 3);
+    V.texts.push({ dmg: 1, x: e.x + ox, y: e.y - 12 - oy, txt: Math.round(a) + (tier === 3 ? '!' : ''), life: [0.7, 0.85, 1, 1.2][tier], max: [0.7, 0.85, 1, 1.2][tier],
+      col: tier === 3 ? '#ff5a3c' : tier === 2 ? (e.kind === 'hit' ? '#ffe066' : base) : base, size: [13, 16, 22, 30][tier], tier, rot: tier >= 2 ? (Math.random() - .5) * 0.3 : 0, vy: [38, 45, 55, 30][tier] });
     return tier;
   }
 
@@ -982,15 +982,27 @@
       const pr = ui.pred, col = ui.aim.enemy ? '#ff7a7a' : '#ffe066';
       const shortAim = !ui.aim.enemy && FA.settings && FA.settings.aim === 'short'; // 設定：瞄準線「短」＝只畫到第一次碰撞前、不畫被撞去向
       if (pr) {
-        const line = (arr, a0, a1) => { ctx.beginPath(); for (let i = a0; i <= a1 && i < arr.length; i++) { const p = arr[i]; i === a0 ? ctx.moveTo(CX + p[0] * S, CY + p[1] * S) : ctx.lineTo(CX + p[0] * S, CY + p[1] * S); } ctx.stroke(); };
-        ctx.lineCap = 'round';
-        ctx.strokeStyle = col + '40'; ctx.lineWidth = 8; line(pr.pts, 0, pr.cut);
-        ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.setLineDash([8, 7]); ctx.lineDashOffset = -t * 40; line(pr.pts, 0, pr.cut); ctx.setLineDash([]); ctx.lineDashOffset = 0;
-        const cp = pr.pts[pr.cut]; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(CX + cp[0] * S, CY + cp[1] * S, pr.r * S, 0, TAU); ctx.stroke();
-        if (!shortAim) { ctx.globalAlpha = 0.5; ctx.setLineDash([3, 5]); line(pr.pts, pr.cut, pr.pts.length - 1); ctx.setLineDash([]); }
-        if (!shortAim && pr.hit && pr.hit.length > 1) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; line(pr.hit, 0, pr.hit.length - 1); const e = pr.hit[pr.hit.length - 1]; ctx.beginPath(); ctx.arc(CX + e[0] * S, CY + e[1] * S, 4, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill(); }
-        ctx.globalAlpha = 1; ctx.lineCap = 'butt';
-        if (pr.line) drawBattleLine(pr.line, b, true);
+        // 豹豹碰碰式：只從棋子往前畫一段方向線＋箭頭，碰到第一個棋子或牆就停；不畫反彈後路線與被撞棋子去向。
+        // 「短」（預設）：長度隨力道、最長約場地寬 1/3；「長」：畫到第一次碰撞為止。
+        const maxLen = shortAim ? (2 * b.hw / 3) * Math.min(1, 0.3 + ui.aim.power * 0.7) : Infinity;
+        const pts = []; let acc = 0;
+        for (let i = 0; i <= pr.cut && i < pr.pts.length; i++) {
+          const q = pr.pts[i];
+          if (i) { const pq = pr.pts[i - 1], seg = Math.hypot(q[0] - pq[0], q[1] - pq[1]); if (acc + seg > maxLen) { const f = (maxLen - acc) / seg; pts.push([pq[0] + (q[0] - pq[0]) * f, pq[1] + (q[1] - pq[1]) * f]); acc = maxLen; break; } acc += seg; }
+          pts.push(q);
+        }
+        if (pts.length > 1) {
+          const L = (arr) => { ctx.beginPath(); arr.forEach((q, i) => i ? ctx.lineTo(CX + q[0] * S, CY + q[1] * S) : ctx.moveTo(CX + q[0] * S, CY + q[1] * S)); ctx.stroke(); };
+          ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+          ctx.strokeStyle = col + '40'; ctx.lineWidth = 8; L(pts);
+          ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.setLineDash([8, 7]); ctx.lineDashOffset = -t * 40; L(pts); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+          const e1 = pts[pts.length - 1], e0 = pts[Math.max(0, pts.length - 2)], an = Math.atan2(e1[1] - e0[1], e1[0] - e0[0]), ax = CX + e1[0] * S, ay = CY + e1[1] * S, hs = Math.max(9, 14 * S);
+          ctx.fillStyle = col; ctx.strokeStyle = '#4E2A2E'; ctx.lineWidth = 1.5; ctx.beginPath();
+          ctx.moveTo(ax + Math.cos(an) * hs * 0.9, ay + Math.sin(an) * hs * 0.9);
+          ctx.lineTo(ax + Math.cos(an + 2.5) * hs, ay + Math.sin(an + 2.5) * hs);
+          ctx.lineTo(ax + Math.cos(an - 2.5) * hs, ay + Math.sin(an - 2.5) * hs); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+        }
       }
       if (!ui.aim.enemy) { // 拉弓線
         const ox = CX + o.x * S, oy = CY + o.y * S, ex = CX + (o.x - Math.cos(ui.aim.angle) * 140 * ui.aim.power) * S, ey = CY + (o.y - Math.sin(ui.aim.angle) * 140 * ui.aim.power) * S;

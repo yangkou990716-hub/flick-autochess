@@ -9,7 +9,7 @@
 
   // ---------- 設定（震動、播放速度）：FA.settings 給 render.js 共用 ----------
   const SET_KEY = 'fa_settings';
-  FA.settings = Object.assign({ vibrate: true, speed: 1, aim: 'long', hand: 'right', reduceMotion: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), lang: 'zh-Hant', onboard: true }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } })());
+  FA.settings = Object.assign({ vibrate: true, speed: 1, aim: 'short', hand: 'right', reduceMotion: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), lang: 'zh-Hant', onboard: true }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } })());
   const saveSet = FA.saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(FA.settings)); } catch (e) { } };
   const vib = ms => { if (FA.settings.vibrate) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
@@ -233,6 +233,9 @@
     return k < 0 ? 0 : k + 1;
   }
   const ui2 = () => FA.settings;
+  // 投資環境／開局詞綴的圖示（沿用現有手繪圖示）
+  const ENV_IC = { ice: 'i-icepick', springwall: 'i-spring', overheat: 'coin', small: 'globe', storm: 'bolt', bounty: 'skull', giant: 'i-hammer', heavyg: 'i-ring', toxicfog: 't-toxic', golden: 'coin', rainbow: 'star', longrun: 'xp', silverage: 'medal', warfront: 'swords', insurance: 'shield', rotation: 'refresh', evolve: 't-lab', secondhand: 'box',
+    rich: 'coin', veteran: 'medal', arms: 'i-dynamite', insured: 'shield', scholar: 'book', gambler: 'chest', dualwield: 'swords', angelinv: 'star' };
   function renderShop() {
     if (mode === 'run') {
       const count = run.meta?.achievements?.length || 0;
@@ -252,12 +255,17 @@
     $('tLv').innerHTML = `<b>Lv${run.level}</b><span class="xpb"><i style="width:${xpPct}%"></i></span><small>${nx ? `${run.xp}/${nx.xp}` : 'MAX'}</small>`;
     // 右側情報：環境、首領、連勝敗、敵強化、詞綴（點了看說明）
     const env = run.env ? RD.envs[run.env] : null, chips = [];
-    if (env) chips.push(`<span class="chip env" data-env="1">🌐${env.name}</span>`);
     if (boss) chips.push(`<span class="chip boss">👑${RUN.bossInfo(run).name}</span>`);
     if (run.streak) chips.push(`<span class="chip ${run.streak > 0 ? 'win' : 'lose'}">${run.streak > 0 ? '連勝' : '連敗'} ${Math.abs(run.streak)}</span>`);
     if (run.threat && mode !== 'league') chips.push(`<span class="chip threat">敵強化 ${run.threat > 0 ? '+' : ''}${pct(run.threat)}</span>`);
-    $('enemyInfo').innerHTML = chips.join('') + affixChips(); // ---- 敵人詞綴 ----
-    setHTML($('strats'), run.strats.map(id => { const S = RD.strategies[id], T = RD.tiers[S.tier]; return `<span class="st-chip" style="border-color:${T.color};color:${T.color}" data-st="${id}">${S.name}</span>`; }).join(''));
+    $('enemyInfo').innerHTML = chips.join('');
+    setHTML($('strats'), '');
+    // 頂部資訊列右側：投資環境＋已選策略＋敵人詞綴，各一顆小徽章，點了展開清單
+    const bdg = [];
+    if (env) bdg.push(`<button class="hb env" data-hb="env" title="${env.name}" aria-label="投資環境 ${env.name}">${ENV_IC[run.env] ? FA.gi(ENV_IC[run.env]) : FA.gi('globe')}</button>`);
+    (run.strats || []).forEach(id => { const S = RD.strategies[id], T = RD.tiers[S.tier]; bdg.push(`<button class="hb st" data-hb="st" title="${S.name}" aria-label="投資策略 ${S.name}" style="--tc:${T.color}">${FA.gi('medal')}</button>`); });
+    (run.affixes || []).forEach(id => bdg.push(`<button class="hb af" data-hb="af" title="${D.enemies.affixes[id].name}" aria-label="敵人詞綴">${FA.gi('skull')}</button>`));
+    setHTML($('badges'), bdg.join(''));
     // 左側羈絆面板：啟動中在上，顯示「n/下一階」與差幾隻
     const onTeam = run.front.slice(0, lv.front).concat(run.back.slice(0, lv.back)).filter(Boolean).map(u => u.id);
     const tt = FA.battle.traitTiers(onTeam, teamEmb());
@@ -282,7 +290,8 @@
     const inv = run.items.map((it, i) => `<span class="item ${sel && sel.item === i ? 'sel' : ''}" data-it="${i}" title="${D.items[it.id].name}">${D.items[it.id].icon}<small>${D.items[it.id].name}</small></span>`)
       .concat(run.weapons.map((w, i) => `<span class="item wp ${sel && sel.wp === i ? 'sel' : ''}" data-wp="${i}" title="${D.weapons[w].name}">${D.weapons[w].icon}<small>${D.weapons[w].name}</small></span>`));
     inv.push(...consChips()); // ---- 道具 ----
-    setHTML($('items'), inv.length ? inv.join('') : '<span class="lbl">🎒 無裝備</span>');
+    setHTML($('items'), inv.length ? inv.join('') : '<span class="lbl">背包是空的</span>');
+    $('bPackN').textContent = inv.length; $('bPackN').classList.toggle('zero', !inv.length);
     // 右側詳情
     let info = '';
     if (sel && sel.zone && RUN.unitAt(run, sel)) { const u = RUN.unitAt(run, sel); info = `<div class="ux-detail">${unitInfo(u)}</div><div class="ib"><button id="bSell" class="danger">出售 +${RUN.sellPrice(u, run)}💰</button><button id="bDetail">詳細</button></div><span class="lbl">點空格移動／點角色交換；長按拖曳</span>`; }
@@ -309,7 +318,7 @@
     }).join(''));
     const fold = !!S2.shopFold; $('shopDrawer').classList.toggle('fold', fold); $('shop').classList.toggle('dr-open', !fold);
     $('bShop').innerHTML = `🛒 商店 ${fold ? '▴' : '▾'}`; $('bShop').classList.toggle('on', !fold);
-    $('bReroll').innerHTML = run.freeLeft ? `🔄 免費刷新` : `🔄 刷新 <small>${RUN.rerollCost(run)}💰</small>`;
+    $('bReroll').innerHTML = run.freeLeft ? `🔄<span>免費刷新</span>` : `🔄<span>刷新 <small>${RUN.rerollCost(run)}💰</small></span>`;
     $('bReroll').disabled = !run.freeLeft && run.gold < RUN.rerollCost(run);
     $('bXp').innerHTML = `<b>Lv${run.level}</b><span class="xpb"><i style="width:${xpPct}%"></i></span><small>${run.level >= C.levels.length ? '已滿級' : `升級 ${C.xpCost}💰`}</small>`;
     $('bXp').disabled = run.gold < C.xpCost || run.level >= C.levels.length;
@@ -343,7 +352,7 @@
   // 棋子：右上站位圖示、底部星級、下方最多 3 件裝備（貨幣戰爭的角色卡）、右側武器
   function unitHTML(u) {
     const U = D.units[u.id], ic = icon(u.id, u.star, 64);
-    const extra = `${posIc(U.role)}<span class="st s${u.star}">${'★'.repeat(u.star)}</span>${u.items.length ? `<span class="it">${u.items.map(i => `<i>${D.items[i.id].icon}</i>`).join('')}</span>` : ''}${u.weapon ? `<span class="wp">${D.weapons[u.weapon].icon}</span>` : ''}<span class="un">${U.name}</span>`;
+    const extra = `${posIc(U.role)}<span class="st s${u.star}">${'★'.repeat(u.star)}</span>${u.items.length ? `<span class="it">${u.items.map(i => `<i>${D.items[i.id].icon}</i>`).join('')}</span>` : ''}${u.weapon ? `<span class="wp">${D.weapons[u.weapon].icon}</span>` : ''}<span class="un">${U.name}</span><span class="ns">${FA.gi('heart')}${Math.round(U.hp * C.starMult[u.star - 1])}${FA.gi('swords')}${Math.round(U.atk * (C.starAtk || C.starMult)[u.star - 1])}</span>`;
     if (ic) return `<div class="u sp" style="background-image:url(${ic})">${extra}</div>`;
     return `<div class="u" style="background:${U.color};color:${U.id === 'feather' ? '#333' : '#fff'}">${extra}</div>`;
   }
@@ -452,17 +461,36 @@
     else if (!(src.zone === tg.loc.zone && src.i === tg.loc.i) && !RUN.move(run, src, tg.loc)) { renderShop(); return flash(RUN.fieldOver(run, src, tg.loc) ? `已達上場上限 ${RUN.lv(run).total}` : '該格尚未解鎖'); }
     renderShop(); save();
   }
-  // 長按：詳細資訊
+  // 長按／「詳細」：精簡角色詳情（頭像＋名字＋費用＋羈絆／數值一列／能力一句話／怎麼玩好摺疊）
+  const boldNums = s => /[<>]/.test(String(s)) ? String(s == null ? '' : s) : String(s == null ? '' : s).replace(/(\d+(?:\.\d+)?(?:%|倍|隻|回合|格|秒|次|點|層)?)/g, '<b class="nm">$1</b>');
+  const paras = s => String(s || '').split(/(?<=[。；])/).map(x => x.trim()).filter(Boolean).map(x => `<p>${boldNums(x)}</p>`).join('');
+  function unitDetailHTML(u, extra) {
+    const id = u.id, U = D.units[id], star = u.star - 1, hpM = C.starMult[star], atkM = (C.starAtk || C.starMult)[star], art = icon(id, u.star, 96);
+    const role = { front: '前台', back: '後台', both: '前後台' }[U.role];
+    const stat = (ic, n, v) => `<div class="ud-s">${FA.gi(ic)}<b>${v}</b><small>${n}</small></div>`;
+    const tr = U.traits.map(t => `<span class="ud-tr">${tIc(t)}${D.traits[t].name}</span>`).join('') + (U.faction ? `<span class="ud-tr">${facName(id)}</span>` : '');
+    let h = `<div class="ud"><div class="ud-head"><div class="ud-av" style="--cc:${COST_COL[U.cost - 1]}">${art ? `<img src="${art}" alt="">` : ''}</div>` +
+      `<div class="ud-id"><div class="ud-nm"><b>${U.name}</b><span class="ud-star">${'★'.repeat(u.star)}</span><span class="ud-cost" style="--cc:${COST_COL[U.cost - 1]}">${U.cost}費</span><span class="ud-role">${role}</span></div><div class="ud-trs">${tr}</div></div></div>` +
+      `<div class="ud-stats">${stat('heart', '生命', Math.round(U.hp * hpM))}${stat('swords', '攻擊', Math.round(U.atk * atkM))}${stat('i-hammer', '重量', U.mass)}${stat('bolt', '速度', U.speed)}</div>`;
+    if (U.ability && U.role !== 'back') h += `<div class="ud-sec"><h4>${U.role === 'both' ? '前台能力' : '能力'}</h4>${paras(U.ability.desc)}</div>`;
+    if (U.back && U.role !== 'front') h += `<div class="ud-sec"><h4>後台被動</h4>${paras(backText(U))}</div>`;
+    if (U.role !== 'back') { const X = (D.ults || {})[ultKey(id)] || { name: '大招', desc: '' }; h += `<div class="ud-sec"><h4>⚡ 大招「${X.name}」</h4>${paras(X.desc)}</div>`; }
+    if (U.link) h += `<div class="ud-sec"><h4>聯動</h4><p>撞到${D.units[U.link.with].name} →「${U.link.combo.name}」</p></div>`;
+    h += `<div class="ud-sec ud-eq"><h4>裝備</h4>` + ((u.items || []).length || u.weapon ? (u.items || []).map(i => `<div class="ud-e">${itemText(i)}</div>`).join('') + (u.weapon ? `<div class="ud-e">${weaponText(u.weapon)}</div>` : '') : '<p class="lbl">沒有裝備（從背包把裝備拖到角色身上）</p>') + '</div>';
+    if (U.tip) h += `<details class="ud-fold ud-tip"><summary>🎯 怎麼玩好</summary>${paras(U.tip + (starTip(U) ? '' : ''))}${starTip(U)}</details>`;
+    if (extra) h += `<details class="ud-fold"><summary>羈絆與升星</summary>${extra}</details>`;
+    return h + '</div>';
+  }
   function detail(src) {
     if (src.cs != null) return consDetail(src.cs); // ---- 道具 ----
     const shopCard = src.buy != null, id = shopCard ? run.shop[src.buy] : RUN.unitAt(run, src).id;
     const u = shopCard ? { id, star: 1, items: [], weapon: null } : RUN.unitAt(run, src), c = owned(id);
-    const prog = `<span class="k">升星：</span>1星 ${c[0]}/3　2星 ${c[1]}/3${c[2] ? `　3星 ×${c[2]}` : ''}`;
-    const tr = D.units[id].traits.map(t => { const T = D.traits[t]; return `<span class="k">${T.name}：</span>` + T.tiers.map(x => `${x.n}隻 ${modsText(x.mods)}${x.lottery ? '（🎰抽獎）' : ''}`).join('；'); }).join('<br>') +
-      (D.units[id].faction ? '<br>' + facInfo(D.units[id].faction) : '');
+    const prog = `<p><span class="k">升星：</span>1星 ${c[0]}/3　2星 ${c[1]}/3${c[2] ? `　3星 ×${c[2]}` : ''}</p>`;
+    const tr = D.units[id].traits.map(t => { const T = D.traits[t]; return `<p><span class="k">${T.name}：</span>` + T.tiers.map(x => `${x.n}隻 ${modsText(x.mods)}${x.lottery ? '（🎰抽獎）' : ''}`).join('；') + '</p>'; }).join('') +
+      (D.units[id].faction ? '<p>' + facInfo(D.units[id].faction) + '</p>' : '');
     const btns = shopCard ? [{ t: `購買 ${RUN.unitCost(run, id)}💰`, cls: 'go', f: () => { const n0 = unitN(); if (!RUN.buy(run, src.buy)) flash('金幣或空位不足'); else buySnd(n0); renderShop(); save(); } }, { t: '關閉' }]
       : [{ t: `賣出 +${RUN.sellPrice(u, run)}`, f: () => { RUN.sell(run, src); renderShop(); save(); } }, { t: '關閉', cls: 'go' }];
-    modal(`<div class="ux-detail">${unitInfo(u)}${D.units[id].role !== 'back' ? `<span class="lbl">大招能量戰鬥中累積：${ultCharge}</span><br>` : ''}${prog}<br>${tr}</div>`, btns);
+    modal(unitDetailHTML(u, prog + tr), btns, 'ud-modal');
   }
 
   // ---- 道具 ----
@@ -521,13 +549,30 @@
   $('bLock').onclick = () => { run.locked = !run.locked; vib(8); renderShop(); save(); };
   // 商店抽屜（可常駐展開，記在設定）、羈絆面板收合、選單、局內圖鑑
   const setFold = (k, v) => { FA.settings[k] = v; saveSet(); renderShop(); };
-  $('bShop').onclick = () => setFold('shopFold', !FA.settings.shopFold);
-  $('shopHead').onclick = () => setFold('shopFold', !FA.settings.shopFold);
+  // 商店抽屜：展開／收起都有滑動動畫（收起先播滑出再收，展開後播滑入）
+  let drBusy = 0;
+  const toggleShop = () => {
+    if (drBusy) return; const d = $('shopDrawer'), open = !FA.settings.shopFold; drBusy = 1;
+    if (open) { d.classList.add('dr-out'); setTimeout(() => { d.classList.remove('dr-out'); drBusy = 0; setFold('shopFold', true); }, 180); }
+    else { setFold('shopFold', false); d.classList.add('dr-in'); setTimeout(() => { d.classList.remove('dr-in'); drBusy = 0; }, 260); }
+  };
+  $('bShop').onclick = toggleShop;
+  $('shopHead').onclick = toggleShop;
   $('trFold').onclick = () => setFold('trFold', !FA.settings.trFold);
+  $('bPack').onclick = () => $('packPanel').classList.toggle('hidden');
+  $('badges').onclick = e => {
+    if (!e.target.closest('.hb') || !run) return;
+    const env = run.env ? RD.envs[run.env] : null;
+    const row = (ic, n, d, c) => `<div class="hb-row"${c ? ` style="--tc:${c}"` : ''}><span class="hb-ic">${ic}</span><div><b>${n}</b><div class="hb-d">${d}</div></div></div>`;
+    modal('<h2>本局投資</h2><div class="hb-list">' + (env ? '<h3>投資環境</h3>' + row(FA.gi(ENV_IC[run.env] || 'globe'), env.name, env.desc) : '') +
+      ((run.strats || []).length ? '<h3>投資策略</h3>' + run.strats.map(id => { const S = RD.strategies[id], T = RD.tiers[S.tier]; return row(FA.gi('medal'), `${S.name}<small>${T.name}</small>`, S.desc, T.color); }).join('') : '') +
+      ((run.affixes || []).length ? '<h3>敵人詞綴</h3>' + run.affixes.map(id => row(FA.gi('skull'), D.enemies.affixes[id].name, D.enemies.affixes[id].desc)).join('') : '') +
+      (!env && !(run.strats || []).length && !(run.affixes || []).length ? '<div class="lbl">還沒有</div>' : '') + '</div>', [{ t: '關閉', cls: 'go' }], 'hb-modal');
+  };
   $('bMenu').onclick = () => $('shopMenu').classList.toggle('hidden');
   $('bMenuX').onclick = () => $('shopMenu').classList.add('hidden');
   $('shopMenu').addEventListener('click', e => { if (e.target.closest('button')) $('shopMenu').classList.add('hidden'); });
-  $('bCodexIn').onclick = () => codex('策略');
+  $('bCodexIn').onclick = () => codex('環境');
   $('bSetIn').onclick = () => FA.settingsUI && FA.settingsUI.open(() => renderShop());
   $('bXp').onclick = () => { const lv = run.level; if (RUN.buyXp(run)) FA.sound.play(run.level > lv ? 'starup' : 'coin'); renderShop(); save(); };
   $('bFight').onclick = () => {
@@ -897,12 +942,73 @@
     Object.keys(D.ults || {}).map(k => { const X = D.ults[k], tr = Object.keys(D.traitUlt || {}).filter(t => D.traitUlt[t] === k).map(t => D.traits[t].name), us = Object.keys(D.units).filter(id => D.units[id].role !== 'back' && !D.units[id].noShop && ultKey(id) === k).map(id => D.units[id].name);
       return `<div class="choice"><b>⚡ ${X.name}</b>${tr.length ? `<span class="tier">${tr.join('・')}羈絆</span>` : '<span class="tier">專屬</span>'}<br>${X.desc}${us.length ? `<br><span class="lbl">角色：${us.join('、')}</span>` : ''}</div>`; }).join('');
   CODEX.道具 = () => Object.values(CS).map(X => `<div class="choice"><b>${X.icon}${X.name}</b>${X.reusable ? '（可重複使用）' : ''}<br>${X.desc}</div>`).join('') + '<div class="lbl">取得：補給、遭遇、撲滿全破、首領、戰鬥掉落；開局送扳手（A0–A2 精密、A3 起普通）；第二位面開頭送冶金爐</div>'; // ---- 道具 ----
+  // ---- 圖鑑（格狀卡片＋膠囊分頁＋收集進度）----
+  const lockIc = () => FA.gi('lock'), qIc = () => FA.gi('question');
+  const cxCard = (o) => `<div class="cx-card${o.st ? ' ' + o.st : ''}"${o.attr || ''} style="--cc:${o.col || 'var(--ink)'}"><div class="cx-av">${o.av}</div><b class="cx-n">${o.name}</b><small class="cx-s">${o.sub || ''}</small></div>`;
+  const gem = (id, star = 1) => { const ic = icon(id, star, 64); return ic ? `<img src="${ic}" alt="">` : '<span class="cx-dot"></span>'; };
+  const itemHTML = id => { const I = D.items[id]; if (I.tier === 'emblem') return itemText({ id, rolls: Object.fromEntries(Object.entries(D.emblems[id].affix).map(([m2, v]) => [m2, v[0]])) });
+    return `<b>${I.icon}${I.name}</b>${I.recipe ? `（${I.recipe.map(x => D.items[x].name).join('＋')}）` : '（基礎）'}<br>${Object.entries(I.affix).map(([k, v]) => D.modText[k] ? D.modText[k](v[0]) + (v[0] !== v[1] ? '～' + D.modText[k](v[1]).replace(/^[^\d+-]*/, '') : '') : '').join('、')}`; };
+  const bossHTML = (i, v) => { const B = D.enemies.bosses[i][v]; return `<b>位面${i + 1}：${B.name}</b><br>生命 ${B.hp}｜攻擊 ${B.atk}<br>${B.rules.map(r => D.enemies.ruleText[r]).join('、')}${B.split ? '、半血分裂' : ''}${B.ability ? '、' + ({ magnetStop: '停下吸附', freezeHit: '撞到冰凍', poisonHit: '撞到下毒', chainHit: '連鎖閃電' }[B.ability.type] || '') : ''}${B.zap ? '、每回合電擊' : ''}`; };
+  const traitHTML = id => { const T = D.traits[id], tier = META.state().traits[id] || 0, members = RUN.shopIds().filter(k => D.units[k].traits.includes(id));
+    return `<b>${tIc(id)} ${T.name}</b> ・ 最高 ${tier}/${T.tiers.at(-1).n}<br>${members.map(k => META.bypass || META.state().units[k] ? D.units[k].name : '？').join('、')}<br>` + T.tiers.map(tierLine).join('<br>') + counterLine(T); };
+  const achHTML = () => { const m2 = META.state(); return D.meta.achievements.map(a => { const earned = m2.achievements.includes(a.id);
+    return `<div class="choice"><b>${earned ? '✓' : '🔒'} ${a.name}</b><div>${a.desc}</div>${a.id === 'styles' ? '<small>' + m2.styles.length + '/' + Object.keys(D.traits).length + ' 種流派</small>' : ''}<div class="meta-reward"><i style="background:${a.color}"></i>稱號與商店卡背</div>${earned ? `<button data-equip="${a.id}" ${m2.cosmetic === a.id ? 'disabled' : ''}>${m2.cosmetic === a.id ? '使用中' : '使用獎勵'}</button>` : ''}</div>`; }).join(''); };
+  // 投資環境／開局詞綴三態：未解鎖＝鎖頭、已解鎖沒選過＝問號、選過＝本身圖案＋名稱
+  const envCards = type => Object.keys(type === 'env' ? RD.envs : RD.openers).map(id => {
+    const X = (type === 'env' ? RD.envs : RD.openers)[id];
+    if (!META.unlocked(type, id)) return cxCard({ st: 'locked', av: lockIc(), name: '？？？', sub: '未解鎖', attr: ` data-ctype="${type}" data-cid="${id}" data-cs="lock"` });
+    if (!META.picked(type, id)) return cxCard({ st: 'unknown', av: qIc(), name: '？？？', sub: '還沒選過', attr: ` data-ctype="${type}" data-cid="${id}" data-cs="q"` });
+    return cxCard({ st: 'got', av: FA.gi(ENV_IC[id] || 'globe'), name: X.name, sub: X.desc, attr: ` data-ctype="${type}" data-cid="${id}" data-cs="ok"`, col: 'var(--se)' });
+  }).join('');
+  const GRID = { 角色: 1, 羈絆: 1, 裝備: 1, 首領: 1, 環境: 1, 開局: 1 };
+  const TABS = {
+    角色: () => RUN.shopIds().sort((a, b) => D.units[a].cost - D.units[b].cost).map(id => {
+      const bits = META.state().units[id] || 0, U = D.units[id];
+      if (!META.bypass && !(bits & 1)) return cxCard({ st: 'locked sil', av: gem(id), name: '？？？', sub: U.cost + '費', col: COST_COL[U.cost - 1], attr: ' data-cs="lock" data-cname="角色"' });
+      return cxCard({ st: 'got', av: gem(id), name: U.name, sub: U.cost + '費', col: COST_COL[U.cost - 1], attr: ` data-cu="${id}"` });
+    }).join(''),
+    羈絆: () => Object.entries(D.traits).map(([id, T]) => {
+      const tier = META.state().traits[id] || 0;
+      if (!tier && !META.bypass) return cxCard({ st: 'locked', av: lockIc(), name: '？？？', sub: '未達成', attr: ' data-cs="lock" data-cname="羈絆"' });
+      return cxCard({ st: 'got', av: tIc(id), name: T.name, sub: `最高 ${tier}/${T.tiers.at(-1).n}`, col: T.color, attr: ` data-ct="${id}"` });
+    }).join(''),
+    裝備: () => Object.keys(D.items).map(id => {
+      const I = D.items[id], got = known('items', id);
+      return got ? cxCard({ st: 'got', av: `<span class="cx-em">${I.icon}</span>`, name: I.name, sub: I.tier === 'emblem' ? '徽章' : I.recipe ? '進階' : '基礎', attr: ` data-ci="${id}"` }) : cxCard({ st: 'locked', av: qIc(), name: '？？？', sub: I.tier === 'emblem' ? '徽章' : '裝備', attr: ' data-cs="lock" data-cname="裝備"' });
+    }).join('') + Object.keys(D.weapons).map(id => known('weapons', id) ? cxCard({ st: 'got', av: `<span class="cx-em">${D.weapons[id].icon}</span>`, name: D.weapons[id].name, sub: '武器', attr: ` data-cw="${id}"` }) : cxCard({ st: 'locked', av: qIc(), name: '？？？', sub: '武器', attr: ' data-cs="lock" data-cname="武器"' })).join(''),
+    首領: () => D.enemies.bosses.map((L, i) => L.map((B, v) => known('bosses', (i + 1) + ':' + v) ? cxCard({ st: 'got', av: FA.gi('skull'), name: B.name, sub: '位面' + (i + 1), col: 'var(--co2)', attr: ` data-cb="${i}:${v}"` }) : cxCard({ st: 'locked', av: lockIc(), name: '？？？', sub: '位面' + (i + 1), attr: ' data-cs="lock" data-cname="首領"' })).join('')).join(''),
+    環境: () => envCards('env'),
+    開局: () => envCards('opener'),
+    策略: () => CODEX.策略(), 詞綴: () => CODEX.詞綴(),
+    成就: () => achHTML(),
+    陣營: () => CODEX.陣營(), 節點: () => CODEX.節點(), 大招: () => CODEX.大招(), 道具: () => CODEX.道具()
+  };
   function codex(tab) {
-    tab = tab || '角色';
+    tab = TABS[tab] ? tab : '角色';
+    const pctN = META.collection();
     $('modalBox').className = 'box codex';
-    $('modalBox').innerHTML = `<h2>📖 圖鑑 <small>收集 ${META.collection()}%</small></h2><div class="traits">${Object.keys(CODEX).map(k => `<span class="tr ${k === tab ? 'act' : ''}" data-tab="${k}">${k}</span>`).join('')}</div><div class="choices">${CODEX[tab]()}</div><button data-close="1">關閉</button>`;
-    $('modal').classList.remove('hidden'); $('modalBox').scrollTop = 0;
-    $('modalBox').onclick = e => { if (e.target.dataset.tab) codex(e.target.dataset.tab); else if (e.target.dataset.close) $('modal').classList.add('hidden'); };
+    $('modalBox').innerHTML = `<div class="cx-top"><h2>圖鑑</h2><div class="cx-prog" title="收集 ${pctN}%"><i style="width:${pctN}%"></i><span>收集 ${pctN}%</span></div></div>` +
+      `<div class="traits cx-tabs">${Object.keys(TABS).map(k => `<span class="tr ${k === tab ? 'act' : ''}" data-tab="${k}">${k}</span>`).join('')}</div>` +
+      `<div class="choices cx-body ${GRID[tab] ? 'cx-grid' : ''}">${TABS[tab]()}</div><button data-close="1">關閉</button>`;
+    $('modal').classList.remove('hidden'); const body = $('modalBox').querySelector('.cx-body'); if (body) body.scrollTop = 0;
+    const act = $('modalBox').querySelector('.cx-tabs .act'); if (act && act.scrollIntoView) act.scrollIntoView({ inline: 'center', block: 'nearest' });
+    $('modalBox').onclick = e => {
+      const t = e.target.closest('[data-tab],[data-close],[data-cu],[data-ct],[data-ci],[data-cw],[data-cb],[data-cs],[data-equip]'); if (!t) return;
+      if (t.dataset.tab) return codex(t.dataset.tab);
+      if (t.dataset.close) return $('modal').classList.add('hidden');
+      if (t.dataset.equip) { META.equip(t.dataset.equip); refreshMetaTitle(); const sc = body.scrollTop; codex(tab); $('modalBox').querySelector('.cx-body').scrollTop = sc; return; }
+      const back = [{ t: '返回圖鑑', cls: 'go', f: () => codex(tab) }];
+      if (t.dataset.cu) return modal(unitDetailHTML({ id: t.dataset.cu, star: 1, items: [], weapon: null }, ''), back, 'ud-modal');
+      if (t.dataset.ct) return modal(`<div class="cx-info">${traitHTML(t.dataset.ct)}</div>`, back, 'cx-info-modal');
+      if (t.dataset.ci) return modal(`<div class="cx-info">${itemHTML(t.dataset.ci)}</div>`, back, 'cx-info-modal');
+      if (t.dataset.cw) return modal(`<div class="cx-info">${weaponText(t.dataset.cw)}</div>`, back, 'cx-info-modal');
+      if (t.dataset.cb) { const [i, v] = t.dataset.cb.split(':'); return modal(`<div class="cx-info">${bossHTML(+i, +v)}</div>`, back, 'cx-info-modal'); }
+      if (t.dataset.cs && t.closest('[data-ctype]')) {
+        const c = t.closest('[data-ctype]'), type = c.dataset.ctype, id = c.dataset.cid, X = (type === 'env' ? RD.envs : RD.openers)[id], st = c.dataset.cs;
+        return modal(st === 'ok' ? `<div class="cx-info"><b>${FA.gi(ENV_IC[id] || 'globe')} ${X.name}</b><br>${X.desc}</div>` : st === 'lock' ? `<div class="cx-info"><b>${FA.gi('lock')} 尚未解鎖</b><br>解鎖條件：${META.condition(type, id)}</div>` : `<div class="cx-info"><b>${FA.gi('question')} 還沒選過</b><br>已解鎖。在開局選一次就會記錄在這裡。</div>`, back, 'cx-info-modal');
+      }
+      if (t.dataset.cs) return modal(`<div class="cx-info"><b>${FA.gi('lock')} 尚未收集</b><br>在遊戲中遇到、使用或達成後就會解鎖${t.dataset.cname ? '（' + t.dataset.cname + '）' : ''}。</div>`, back, 'cx-info-modal');
+    };
   }
 
   // ---------- 新手教學：分階段、用到才跳出（fa_tut 記已看過的章節；「跳過教學」全部關掉；標題「📘 教學」可挑章節重看、重置、重玩練習關）----------

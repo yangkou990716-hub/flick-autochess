@@ -42,7 +42,7 @@
     $('modalBox').innerHTML = `<h2>⚙ 設定</h2><div class="setbody">` +
       row('🎵 音樂', tog('music', !!snd.musicOn)) + row('🔊 音效', tog('sound', !!snd.on)) + row('📳 震動', tog('vibrate', !!S.vibrate), 'iPhone Safari 不支援網頁震動') +
       row('⏩ 播放速度預設', seg('speed', [[1, '1x'], [2, '2x']])) +
-      row('🎯 瞄準線', seg('aim', [['short', '短'], ['long', '長']]), '短：只畫到第一次碰撞前') +
+      row('🎯 瞄準線', seg('aim', [['short', '短'], ['long', '長']]), '短：一小段方向線＋箭頭，長度隨力道；長：畫到第一次碰撞（都不畫反彈後）') +
       row('✋ 慣用手', seg('hand', [['left', '左手'], ['right', '右手']]), '出發鈕、大招鈕移到慣用手那側') +
       row('💡 新手提示', tog('onboard', S.onboard !== false), '結算原因、前後台標籤、被擊倒泡泡、手指示範（連線模式不顯示）') +
       row('🌀 減少動態效果', tog('reduceMotion', !!S.reduceMotion), '關掉震動畫面、閃光與裝飾動畫') +
