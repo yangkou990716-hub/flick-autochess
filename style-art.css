@@ -290,3 +290,13 @@ img.gi.tg{width:1.35em;height:1.35em}
 #shop .card[data-b] > *{z-index:1}
 #shop .card[data-b] .cbody{position:relative}
 #modal .meta-dialog .mbtns{position:sticky;bottom:-10px;z-index:2;padding:4px 0;background:var(--cr2)}
+/* 新手前 3 分鐘提示（src/main.js 的 ob*）：奶油色面板＋深棕框 */
+.ob-why{margin:6px 0 4px;padding:5px 8px;border:2.5px solid #4E2A2E;border-radius:10px;background:#FFF3DC;color:#4E2A2E;font-size:13px;line-height:1.45;text-align:left;box-shadow:0 2px 0 #4E2A2E}
+.ob-why b{color:#4E2A2E}
+#shop .zone .zl.ob-on{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:4px}
+#shop .zone .zl.ob-on .zt{grid-column:1/3}
+#shop .zone .zl .ob-tag{padding:0 4px;border:1.5px solid #4E2A2E;border-radius:8px;background:#ffd34d;color:#4E2A2E;font-size:10px;font-weight:900;line-height:1.3;white-space:nowrap}
+#obKO{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 58px);z-index:7;transform:translate(-50%,-8px);padding:6px 14px;border:3px solid #4E2A2E;border-radius:14px;background:#FFF3DC;color:#4E2A2E;font-weight:900;font-size:16px;box-shadow:0 3px 0 #4E2A2E;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s}
+#obKO.show{opacity:1;transform:translate(-50%,0)}
+#obFinger{position:fixed;z-index:6;pointer-events:none;font-size:44px;line-height:1;margin:-4px 0 0 -18px;filter:drop-shadow(0 3px 4px #000c);animation:fgPull 2s ease-in-out infinite}
+#obFinger.hidden{display:none}
