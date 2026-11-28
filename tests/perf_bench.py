@@ -71,7 +71,7 @@ def heap(p, cdp):
     return dict(heapMB=round(g['JSHeapUsedSize'] / 1e6, 2), nodes=int(g['Nodes']), jsListeners=int(g['JSEventListeners']), **q)
 
 def duel(p, code, ult=True, shots=None):
-    p.click('#bDuel'); p.fill('#duelCode', code); p.click('#modalBox button.go')
+    p.click('#bMenu'); p.click('#bDuel'); p.fill('#duelCode', code); p.click('#modalBox button.go')
     t0 = time.time()
     while time.time() - t0 < 240:
         s = st(p)
@@ -169,7 +169,7 @@ with sync_playwright() as pw:
 
     # ---- 1. 戰鬥 ----
     p.evaluate('window.__perf.on = false; window.__perf.work = []; window.__perf.gap = []; window.__perf.ph = []; FA.settings.speed = 2')
-    p.click('#bDuel'); p.fill('#duelCode', code); p.click('#modalBox button.go')
+    p.click('#bMenu'); p.click('#bDuel'); p.fill('#duelCode', code); p.click('#modalBox button.go')
     p.evaluate('window.__perf.on = true; window.__keep = true')
     p.wait_for_function('FA.debug().battle'); p.evaluate('FA.debug().battle.bodies.forEach(o => { o.__t = 1; o.maxHp *= 6; o.hp = o.maxHp; })')
     shots = []; t0 = time.time(); shot_png = False
