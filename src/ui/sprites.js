@@ -380,7 +380,7 @@
   }
 
   // ---- 對外：畫一隻棋子 ----
-  function draw(c, o, x, y, r, t, deadK) {
+  function draw(c, o, x, y, r, t, deadK, quietFx) {
     dpr = Math.min(2, g.devicePixelRatio || 1);
     const sp = get(o, r), hurt = Math.max(0, o.hurt || 0), frozen = o.stunned, pois = !!o.poison, dead = deadK != null;
     const spd = Math.hypot(o.vx || 0, o.vy || 0);
@@ -397,7 +397,7 @@
     c.scale(sx, sy);
     c.drawImage(sp.cv, -sp.half, -sp.half, sp.size, sp.size);
     // 狀態疊色
-    if (hurt > 0.4 && !dead) { c.globalAlpha = (hurt - 0.4) * 1.3; c.fillStyle = '#fff'; P(c, () => c.arc(0, 0, r, 0, TAU)); c.fill(); c.globalAlpha = 1; }
+    if (hurt > 0.4 && !dead && !quietFx) { c.globalAlpha = (hurt - 0.4) * 1.3; c.fillStyle = '#fff'; P(c, () => c.arc(0, 0, r, 0, TAU)); c.fill(); c.globalAlpha = 1; }
     if (pois && !dead) { c.fillStyle = `rgba(110,200,40,${0.22 + Math.sin(t * 4) * 0.06})`; P(c, () => c.arc(0, 0, r, 0, TAU)); c.fill(); }
     const lk = spd > 30 ? [o.vx / spd, o.vy / spd] : [0, o.team === 0 ? -0.6 : 0.6];
     face(c, o, r, t, { dead, hurt: hurt > 0.15 && !dead, frozen: frozen && !dead, poison: pois, lookX: lk[0], lookY: lk[1] });
@@ -450,6 +450,66 @@
   }
   const dropIcons = () => { for (const k in iconCache) { const u = iconCache[k]; if (u && u.startsWith('blob:')) try { URL.revokeObjectURL(u); } catch (e) { } delete iconCache[k]; } };
 
-  FA.sprites = { draw, icon, badge, define, parts: PARTS, looks: LOOK, traitLooks: TRAIT_LOOK, kit: { paint, ink, gloss, flame, star5, gem, mix },
+  // 固定 96px 離屏圖，所有半徑和羈絆階級共用同一份線稿。
+  const traitCache = new Map();
+  function traitFx(key) {
+    if (traitCache.has(key)) return traitCache.get(key);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 96;
+    const c = cv.getContext('2d');
+    c.translate(48, 48);
+    c.lineCap = c.lineJoin = 'round';
+    c.lineWidth = 2.8;
+    if (key === 'blast') {
+      c.strokeStyle = '#f4a159';
+      c.beginPath(); c.moveTo(11, -19); c.bezierCurveTo(13, -35, 21, -41, 30, -34); c.stroke();
+      c.fillStyle = '#ffb153'; star5(c, 31, -34, 12, 4); c.fill();
+      c.fillStyle = '#fff4b6'; star5(c, 31, -34, 7, 2.6); c.fill();
+      c.fillRect(39, -25, 3, 3); c.fillRect(18, -44, 3, 3);
+    } else if (key === 'magnet') {
+      c.strokeStyle = '#80c6ff';
+      for (const side of [-1, 1]) {
+        for (const d of [0, 7, 14]) {
+          c.beginPath(); c.moveTo(side * 13, -23);
+          c.bezierCurveTo(side * (32 + d), -32, side * (32 + d), 32, side * 13, 23); c.stroke();
+        }
+      }
+    } else if (key === 'wall' || key === 'mech') {
+      const n = key === 'wall' ? 6 : 40;
+      c.strokeStyle = key === 'wall' ? '#baf8bb' : '#bce8ff';
+      c.fillStyle = key === 'wall' ? '#80e5a027' : '#9acfe12b';
+      c.beginPath();
+      for (let i = 0; i < n; i++) {
+        const a = i * TAU / n - Math.PI / 2, r = key === 'wall' ? 37 : i % 4 < 2 ? 38 : 32;
+        c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      c.closePath(); c.fill(); c.stroke();
+      if (key === 'mech') { c.beginPath(); c.arc(0, 0, 28, 0, TAU); c.stroke(); }
+    } else if (key === 'swift') {
+      c.strokeStyle = '#b5faff';
+      for (const y of [-19, 0, 19]) {
+        c.beginPath(); c.moveTo(-43, y); c.quadraticCurveTo(-29, y - 7, -13, y - 2); c.stroke();
+      }
+    } else if (key === 'toxic') {
+      c.strokeStyle = '#c2fb73'; c.fillStyle = '#8bd74065';
+      for (const [x, y, r] of [[-31, -15, 6], [-14, -33, 4], [28, -24, 7], [36, 4, 4], [26, 24, 5]]) {
+        c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.stroke();
+      }
+    } else if (key === 'snipe') {
+      c.strokeStyle = '#ff8195';
+      c.beginPath(); c.arc(0, 0, 32, 0, TAU);
+      for (let i = 0; i < 4; i++) {
+        const a = i * TAU / 4, x = Math.cos(a), y = Math.sin(a);
+        c.moveTo(x * 25, y * 25); c.lineTo(x * 43, y * 43);
+      }
+      c.stroke();
+    } else if (key === 'finesse') {
+      c.fillStyle = '#ffbb45'; star5(c, 0, 0, 43, 16); c.fill();
+      c.fillStyle = '#fff3b2'; star5(c, 0, 0, 32, 11); c.fill();
+    }
+    traitCache.set(key, cv);
+    return cv;
+  }
+
+  FA.sprites = { draw, icon, badge, traitFx, define, parts: PARTS, looks: LOOK, traitLooks: TRAIT_LOOK, kit: { paint, ink, gloss, flame, star5, gem, mix },
     clear: () => { cache.clear(); for (const k in compiled) delete compiled[k]; }, mix, hex, lum };
 })(globalThis);

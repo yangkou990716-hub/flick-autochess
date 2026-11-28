@@ -38,6 +38,8 @@
     // ---- 戰鬥效果 ----
     boom: { l: [[[1, 0, 55, 0, .08, .5, 0, 1, -1.5]], [[.9, 0, 300, 0, .05, .45, 4, 1, -1, 0, 0, 0, 0, 2]]], v: .62, r: .08, g: .07, p: 1, duck: 1 },
     death: { l: [[[.6, 0, 420, 0, .05, .35, 2, 1, -6, 0, 0, 0, 0, .3]], [[.45, 0, 120, 0, .05, .3, 0, 1, -3]]], v: .45, r: .05, g: .1, p: 1 },
+    hitChain: { l: notes(['d5'], 0, .12, 1, .55), v: .31, g: .045, p: 1 },
+    record: { l: notes(['e5', 'g#5', 'b5', 'e6'], .055, .15, 1, .5), v: .32, g: .25, p: 2 },
     combo: { l: notes(['c5', 'g5'], .09, .16, 5, .5), v: .32, g: .1, p: 1 },
     freeze: { l: [[[.4, 0, 1600, .005, .05, .25, 0, 1, -12, 0, 0, 0, 0, 0, 0, 0, .04]], [[.2, 0, 2600, 0, .05, .2, 1, 1, 0, 0, 0, 0, .03]]], v: .3, r: .06, g: .08, p: 1 },
     zap: { l: [[[.45, 0, 2000, 0, .03, .09, 4, 1, -10, 0, 0, 0, 0, 0, 0, .15]]], v: .28, r: .1, g: .06, p: 0 },
@@ -153,7 +155,8 @@
       last[name] = now; if (name !== 'click') lastAny = performance.now();
       try {
         const b = build(name); if (!b) return;
-        playBuf(b, 1 + (d.r || 0) * (Math.random() * 2 - 1)); stat.sfxPlayed++;
+        const rate = name === 'hitChain' ? Math.pow(2, Math.min(16, Math.max(0, k - 2)) / 12) : 1;
+        playBuf(b, rate * (1 + (d.r || 0) * (Math.random() * 2 - 1))); stat.sfxPlayed++;
         if (d.duck) duckMusic(d.duck);
       } catch (e) { }
     },

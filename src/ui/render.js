@@ -5,9 +5,24 @@
   const SND = (n, k) => n && FA.sound && FA.sound.play(n, k);
   const PIECE_SCALE = 1.3; // 只放大渲染，物理半徑維持 o.r。
   const TAU = Math.PI * 2, FONT = '-apple-system,"PingFang TC","Noto Sans TC",sans-serif';
-  const V = FA.view = { trails: {}, bolts: [], parts: [], texts: [], rings: [], flashes: [], decals: [], walls: [], fx: [], ripples: [], shake: 0, hitstop: 0, banner: null, cutin: null, edge: null, shrinkT: 0, chainShow: 0, chainN: 0, chainPulse: 0, screenFlash: 0 };
+  const V = FA.view = { trails: {}, bolts: [], parts: [], texts: [], rings: [], flashes: [], decals: [], walls: [], fx: [], ripples: [], shake: 0, banner: null, cutin: null, edge: null, shrinkT: 0, chainShow: 0, chainN: 0, chainPulse: 0, screenFlash: 0 };
   let cv, ctx, W, H, RW, RH, VW, VH, dpr, S, CX, CY, bgCache = null, lastB = null, pillarCache = {}, artFor = null;
   const dead = {}, hpLag = {}, spawnIn = {}, ghosts = {}, ripT = {}, pHit = {}, emitT = {}, vis = {}; // vis：棋子的視覺變形（壓扁回彈、跳起高度），不影響物理
+  const motionPreference = g.matchMedia && g.matchMedia('(prefers-reduced-motion: reduce)');
+  const reducedMotion = () => !!(FA.settings?.reduceMotion || motionPreference?.matches);
+  const fullFx = () => !V.lowFx && !reducedMotion();
+  const playbackRate = () => cv?.id === 'cv' && FA.settings?.speed > 1 ? 2 : 1;
+  let shot = null, bestDamage = 0, record = null, koTime = 0, koHold = false;
+  const shotEnds = new WeakMap();
+  const endShot = FA.battle.endShot;
+  FA.battle.endShot = function (b) {
+    // endShot 還會帶入下一回合的砲擊、毒傷等事件。記下結算前的事件邊界。
+    const visible = shot?.bodies === b.bodies || lastB === b;
+    const boundary = visible ? b.events.length : 0;
+    const result = endShot.apply(this, arguments);
+    if (visible) shotEnds.set(b.bodies, { n: b.shotCount, boundary });
+    return result;
+  };
   const BGP = 12; // 背景快取外擴（震動時不露邊）
   // 9 種大招的配色／圖示
   const ULT = {
@@ -51,6 +66,7 @@
   V.tapHint = b => { const mv = b.bodies[b.mover], k = FA.battle.tapAbility(mv); return k === 'boom' ? '👆 點畫面任一處：引爆！' : k === 'split' ? '👆 點想讓幻影衝去的位置！' : ''; };
   V.toWorld = (x, y) => V.rot ? { x: (y - CX) / S, y: (RW - x - CY) / S } : { x: (x - CX) / S, y: (y - CY) / S };
   V.reset = () => {
+    shot = record = null; bestDamage = koTime = 0; koHold = false;
     artFor = null;
     lastB = null;
     if (ctx) ctx.clearRect(0, 0, RW, RH);
@@ -67,12 +83,20 @@
   // 粒子上限：一般 420；低階手機（lowFx，見 V.draw）降到 220
   const MAXP = 420, MAXP_LOW = 220, MAXT = 32; // MAXT：同時顯示的飄字上限
   V.lowFx = false; V.drawMs = 0;
+  let hitstop = 0;
+  Object.defineProperty(V, 'hitstop', {
+    get: () => fullFx() ? hitstop : 0,
+    set: value => { hitstop = fullFx() ? value : 0; }
+  });
+  const flash = f => { if (fullFx() && V.flashes.length < 48) V.flashes.push(f); };
   const add = p => { if (V.parts.length < (V.lowFx ? MAXP_LOW : MAXP)) V.parts.push(p); };
   const burst = (x, y, col, n, sp, o) => { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = sp * (0.3 + Math.random()); add(Object.assign({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.4, max: 0.9, col, k: 'dot', sz: 2 + Math.random() * 2.5, drag: 0.9 }, o)); } };
   const sparks = (x, y, col, n, sp) => burst(x, y, col, n, sp, { k: 'streak', life: 0.25 + Math.random() * 0.2, max: 0.45, drag: 0.86, add: true });
   const smoke = (x, y, r, n) => { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, d = Math.random() * r * 0.5, s = 30 + Math.random() * 60; add({ x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, life: 0.7 + Math.random() * 0.6, max: 1.3, col: '#5a5068', k: 'smoke', sz: r * (0.18 + Math.random() * 0.15), drag: 0.95 }); } };
   const vib = ms => { try { if (!(FA.settings && FA.settings.vibrate === false)) navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
-  const ring = (x, y, r, col, life, o) => V.rings.push(Object.assign({ x, y, r, life, max: life, col, w: 4 }, o));
+  const ring = (x, y, r, col, life, o) => {
+    if (V.rings.length < 96) V.rings.push(Object.assign({ x, y, r, life, max: life, col, w: 4 }, o));
+  };
 
   const ripple = (x, y, r, life, a) => { if (V.ripples.length < 48) V.ripples.push({ x, y, r, life, max: life, a: a || 0.5 }); };
   const fx = o => { if (V.fx.length < 60) V.fx.push(o); };
@@ -83,10 +107,10 @@
   // ---- 大招發動特效 ----
   function ultBurst(b, o, type, x, y) {
     const U = ULT[type] || ULT0, col = U.col, c2 = U.c2;
-    V.flashes.push({ x, y, r: 90, life: 0.18, max: 0.18, col: '#ffffff' });
+    flash({ x, y, r: 90, life: 0.18, max: 0.18, col: '#ffffff' });
     ring(x, y, 150, col, 0.6, { w: 6 }); ring(x, y, 110, c2, 0.45, { w: 3, nofill: true, dl: 0.12 });
     if (type === 'nova') {
-      V.flashes.push({ x, y, r: 130, life: 0.5, max: 0.5, col: '#ff7a1a', fire: true, grow: true });
+      flash({ x, y, r: 130, life: 0.5, max: 0.5, col: '#ff7a1a', fire: true, grow: true });
       for (let k = 0; k < 3; k++) ring(x, y, 120 + k * 60, k ? '#ffb347' : '#fff3c4', 0.55, { w: 5 - k, nofill: k > 0, dl: k * 0.1 });
       sparks(x, y, '#ffd27a', 26, 520); burst(x, y, '#ff5a1f', 16, 160, { k: 'ember', life: 1, max: 1, drag: 0.96, add: true });
     } else if (type === 'vortex') {
@@ -97,7 +121,7 @@
       burst(x, y, '#ffe082', 14, 240, { k: 'shard', add: true });
     } else if (type === 'phase') {
       for (let k = 0; k < 14; k++) { const a = k / 14 * TAU; add({ x: x + Math.cos(a) * 20, y: y + Math.sin(a) * 20, vx: Math.cos(a) * 900, vy: Math.sin(a) * 900, life: 0.22, max: 0.22, col: '#bffcff', k: 'streak', drag: 0.9, add: true }); }
-      V.flashes.push({ x, y, r: 70, life: 0.25, max: 0.25, col: '#4dfcff' });
+      flash({ x, y, r: 70, life: 0.25, max: 0.25, col: '#4dfcff' });
     } else if (type === 'quake') {
       fx({ k: 'crack', x, y, r: 150, life: 1.4, max: 1.4, seed: Math.random() * 1000, n: 9 });
       smoke(x, y, 120, 10); burst(x, y, '#a1774a', 18, 300, { k: 'shard', drag: 0.9 }); V.shake = Math.max(V.shake, 20); vib(40);
@@ -114,7 +138,7 @@
       for (let k = 0; k < 3; k++) ring(x, y, 140 - k * 35, k ? '#ffd6de' : '#ff5370', 0.5, { inward: true, w: 3, nofill: true, dl: k * 0.08 });
       for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; add({ x: x + Math.cos(a) * 120, y: y + Math.sin(a) * 120, vx: -Math.cos(a) * 500, vy: -Math.sin(a) * 500, life: 0.24, max: 0.24, col: '#ff5370', k: 'streak', drag: 0.9, add: true }); }
     } else if (type === 'eclipse') { // 暗影擴散
-      V.flashes.push({ x, y, r: 120, life: 0.5, max: 0.5, col: '#2a1a4a', grow: true });
+      flash({ x, y, r: 120, life: 0.5, max: 0.5, col: '#2a1a4a', grow: true });
       burst(x, y, '#7e57c2', 18, 200, { k: 'smoke', sz: 18, life: 0.9, max: 0.9, drag: 0.94 });
     } else if (type === 'heal') {
       fx({ k: 'beam', x, y, r: 46, life: 0.9, max: 0.9, rgb: '255,240,170' });
@@ -125,8 +149,10 @@
   function ultAura(o, x, y, r, t, dt) {
     const type = o.ultOn, U = ULT[type] || ULT0, sp = Math.hypot(o.vx, o.vy), mv = sp > 40;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const pul = 1 + Math.sin(t * 12) * 0.08, gr = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2 * pul);
-    gr.addColorStop(0, `rgba(${U.rgb},0.45)`); gr.addColorStop(1, `rgba(${U.rgb},0)`); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, r * 2 * pul, 0, TAU); ctx.fill();
+    const glow = r * (2 + Math.sin(t * 12) * 0.16);
+    ctx.globalAlpha = 0.75;
+    ctx.drawImage(glowSprite(U.rgb), x - glow, y - glow, glow * 2, glow * 2);
+    ctx.globalAlpha = 1;
     ctx.strokeStyle = U.col; ctx.lineWidth = 2;
     if (type === 'vortex') { for (let k = 0; k < 3; k++) { const a0 = t * 7 + k * TAU / 3; ctx.globalAlpha = 0.8; ctx.beginPath(); for (let j = 0; j <= 10; j++) { const f = j / 10, a = a0 + f * 2.2, rr = r * (1.9 - f * 0.9); j ? ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.stroke(); } }
     else if (type === 'bulwark') { ctx.globalAlpha = 0.85; ctx.lineWidth = 3; hexPath(x, y, r * 1.55, t * 1.5); ctx.stroke(); ctx.globalAlpha = 0.35; ctx.lineWidth = 1.5; hexPath(x, y, r * 1.85, -t); ctx.stroke(); }
@@ -158,24 +184,87 @@
   }
   function hexPath(x, y, r, rot) { ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = rot + k * Math.PI / 3; k ? ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.closePath(); }
 
-  // 大招特寫：畫面暗化（聚光在施放者）＋斜帶大字
-  function drawCutin(c, t) {
-    const U = ULT[c.type] || ULT0, age = c.max - c.life, fin = Math.min(1, age / 0.1), dark = fin * Math.max(0, Math.min(1, (0.8 - age) / 0.3)), bandA = fin * Math.min(1, c.life / 0.25);
-    const sq = V.toScreen(c.x, c.y), sx = sq.x, sy = sq.y, foe = c.team !== 0, dir = foe ? -1 : 1;
+  function drawCutin(c) {
+    const U = ULT[c.type] || ULT0, age = c.max - c.life;
+    const foe = c.team !== 0, width = Math.min(360, W - 24), height = 62;
+    const slide = fullFx() ? Math.pow(1 - Math.min(1, age / 0.13), 3) : 0;
+    const x = W / 2 + slide * width * (foe ? 1 : -1);
+    const y = V.rot ? RH * 0.27 : RH * 0.32;
     ctx.save();
-    if (dark > 0) { const g = ctx.createRadialGradient(sx, sy, 24, sx, sy, Math.max(W, H) * 0.75); g.addColorStop(0, 'rgba(4,2,14,0)'); g.addColorStop(0.12, 'rgba(4,2,14,0.5)'); g.addColorStop(1, 'rgba(4,2,14,0.78)'); ctx.globalAlpha = dark; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = U.col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(sx, sy, 34 + age * 60, 0, TAU); ctx.stroke(); ctx.globalCompositeOperation = 'source-over'; }
-    const slide = 1 - Math.pow(1 - Math.min(1, age / 0.22), 3), by = V.rot ? RH / 2 : sy < CY ? CY + 110 : CY - 110, bh = 64;
-    ctx.globalAlpha = bandA; ctx.translate(W / 2 - (1 - slide) * W * dir, by); ctx.rotate(-0.07 * dir);
-    const g = ctx.createLinearGradient(-W * 0.7, 0, W * 0.7, 0); g.addColorStop(0, `rgba(${U.rgb},0)`); g.addColorStop(0.2, `rgba(${U.rgb},0.88)`); g.addColorStop(0.8, `rgba(${U.rgb},0.88)`); g.addColorStop(1, `rgba(${U.rgb},0)`);
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(-W, -bh / 2 - 4, W * 2, bh + 8); ctx.fillStyle = g; ctx.fillRect(-W, -bh / 2, W * 2, bh);
-    ctx.fillStyle = '#ffffffcc'; ctx.fillRect(-W, -bh / 2, W * 2, 2.5); ctx.fillRect(-W, bh / 2 - 2.5, W * 2, 2.5);
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (let k = 0; k < 12; k++) { const lx = ((k * 137 + age * 1400 * dir) % (W * 2) + W * 2) % (W * 2) - W, ly = -bh / 2 + 6 + (k * 23 % (bh - 12)); ctx.moveTo(lx, ly); ctx.lineTo(lx - 40 * dir, ly); } ctx.stroke();
-    const pop = 1 + Math.max(0, 0.18 - age) * 2.5;
-    outText(foe ? '敵方大招' : '我方大招', 0, -bh / 2 + 15, 11, foe ? '#ffd0d6' : '#e8f8ff', 3);
-    ctx.scale(pop, pop); outText(U.icon + ' ' + c.name, 0, 20, 30, U.c2, 6);
+    ctx.globalAlpha = Math.min(1, c.life / 0.13);
+    ctx.translate(x, y);
+    const panel = ctx.createLinearGradient(-width / 2, 0, width / 2, 0);
+    panel.addColorStop(0, '#101329');
+    panel.addColorStop(0.5, `rgba(${U.rgb},0.82)`);
+    panel.addColorStop(1, '#101329');
+    rrect(-width / 2, -height / 2, width, height, 10);
+    ctx.fillStyle = panel; ctx.fill();
+    ctx.strokeStyle = U.col; ctx.lineWidth = 2; ctx.stroke();
+    const px = -width / 2 + 35;
+    ctx.beginPath(); ctx.arc(px, 0, 24, 0, TAU);
+    ctx.fillStyle = '#15162c'; ctx.fill(); ctx.stroke();
+    if (c.unit) {
+      ctx.save(); ctx.clip();
+      const portrait = images.get(c.portrait)?.image;
+      if (portrait) ctx.drawImage(portrait, px - 30, -30, 60, 60);
+      else if (c.unit && FA.sprites) FA.sprites.draw(ctx, c.unit, px, 0, 19, 0, null, true);
+      ctx.restore();
+    } else outText(U.icon, px, 8, 21, U.c2, 3);
+    outText(foe ? '敵方大招' : '我方大招', 22, -8, 12, U.c2, 3);
+    outText(c.name, 22, 19, 24, '#fff', 5);
     ctx.restore();
+  }
+
+  const traitTier = (b, o, key) => o?.traits.includes(key) ? b.sides[o.team].traits[key]?.n || 0 : 0;
+
+  // 線上座位 1 的事件座標已翻轉，棋子仍保留原座標。
+  function bodyAtContact(b, e, flipped) {
+    const x = flipped ? -e.x : e.x, y = flipped ? -e.y : e.y;
+    let closest = null, error = 24;
+    for (const o of b.bodies) {
+      if (!o.alive) continue;
+      const d = Math.abs(Math.hypot(o.x - x, o.y - y) - o.r);
+      if (d < error) { error = d; closest = o; }
+    }
+    return closest;
+  }
+
+  function flippedView() {
+    if (cv?.id === 'netcv') return FA.online?.state().mySeat === 1;
+    if (cv?.id === 'lgcv') {
+      const { pairs, pid, view } = FA.leagueNet.state();
+      return pairs.some(pair => pair.i === view && pair.b === pid);
+    }
+    return false;
+  }
+
+  function finishShotFX() {
+    if (shot.damage > bestDamage) {
+      bestDamage = shot.damage;
+      record = { damage: Math.round(bestDamage), life: 1.25 };
+      SND('record');
+    }
+    shot = null;
+  }
+
+  function skillStars(x, y, tier) {
+    if (tier < 2) return;
+    const strong = tier >= 4;
+    burst(x, y, '#ffe480', strong && fullFx() ? 14 : 6, strong ? 290 : 160,
+      { k: 'star', life: 0.58, max: 0.58, sz: strong ? 10 : 7, drag: 0.91 });
+  }
+
+  function showHits(b, x, y) {
+    if (!shot || b.hits <= shot.hits) return;
+    const first = Math.max(2, shot.hits + 1, b.hits - 5);
+    for (let n = first; n <= b.hits; n++) {
+      const k = Math.min(5, n - 2);
+      textPush(x, y - 34 - (n - first) * 13, 'x' + n,
+        ['#fff3b0', '#ffdd77', '#ffac52', '#ff8545', '#ff6249', '#ff4636'][k],
+        18 + Math.min(18, (n - 2) * 3), 0.7, { tier: 2, vy: 36 });
+    }
+    if (b.hits >= 2) SND('hitChain', b.hits);
+    shot.hits = b.hits;
   }
 
   // ---- 傷害數字分級 ----
@@ -190,17 +279,27 @@
 
   // ---- 消化戰鬥事件 ----
   V.consume = b => {
-    for (const e of b.events) {
+    const launch = b.events.find(e => e.t === 'launch');
+    const caster = launch ? b.bodies[launch.i] : b.bodies[b.mover];
+    const flipped = launch ? flippedView() : shot?.flipped;
+    const end = shotEnds.get(b.bodies);
+    const boundary = end?.n === b.shotCount ? end.boundary : b.events.length;
+    if (end) shotEnds.delete(b.bodies);
+    let impact = null;
+    for (let index = 0; index < b.events.length; index++) {
+      const e = b.events[index], inShot = index < boundary;
+      if (inShot && (e.t === 'bump' || e.t === 'pierce' || e.t === 'dodge' || (e.t === 'dmg' && e.kind === 'hit'))) impact = e;
+      if (inShot && e.t === 'dmg' && shot && shot.team !== e.team) shot.damage += e.amt;
       if (e.t === 'dmg') { SND(e.kind === 'hit' ? (e.amt >= 45 ? 'hit' : 'hitS') : e.kind === 'poison' ? 'poison' : e.kind === 'spike' ? null : 'bump');
         const tier = dmgText(e), col = e.team === 0 ? '#7cf' : '#f87';
         burst(e.x, e.y, col, [4, 7, 12, 18][tier], [130, 170, 240, 300][tier]);
-        if (e.kind === 'hit') { V.flashes.push({ x: e.x, y: e.y, r: 14 + tier * 8, life: 0.12, max: 0.12, col: '#ffffff' }); sparks(e.x, e.y, '#fff2b0', 3 + tier * 3, 260 + tier * 60); }
+        if (e.kind === 'hit') { flash({ x: e.x, y: e.y, r: 14 + tier * 8, life: 0.12, max: 0.12, col: '#ffffff' }); sparks(e.x, e.y, '#fff2b0', 3 + tier * 3, 260 + tier * 60); }
         if (tier >= 2) { V.hitstop = Math.max(V.hitstop, tier === 3 ? 0.09 : 0.06); V.shake = Math.max(V.shake, tier === 3 ? 12 : 8); vib(tier === 3 ? 25 : 15); }
         if (tier === 3) { ring(e.x, e.y, 70, '#ffffff', 0.25, { w: 3 }); V.screenFlash = Math.max(V.screenFlash, 0.12); }
       } else if (e.t === 'boom') { SND('boom');
         const ice = e.n === 0;
-        V.flashes.push({ x: e.x, y: e.y, r: e.r * 0.7, life: 0.1, max: 0.1, col: '#ffffff' });
-        V.flashes.push({ x: e.x, y: e.y, r: e.r, life: 0.38, max: 0.38, col: ice ? '#8fd8ff' : '#ff7a1a', fire: !ice, grow: true });
+        flash({ x: e.x, y: e.y, r: e.r * 0.7, life: 0.1, max: 0.1, col: '#ffffff' });
+        flash({ x: e.x, y: e.y, r: e.r, life: 0.38, max: 0.38, col: ice ? '#8fd8ff' : '#ff7a1a', fire: !ice, grow: true });
         ring(e.x, e.y, e.r * 1.25, ice ? '#e1f5fe' : '#fff3c4', 0.4, { w: 3, nofill: true });
         ring(e.x, e.y, e.r, ice ? '#81d4fa' : '#ff8a3d', 0.35);
         sparks(e.x, e.y, ice ? '#e1f5fe' : '#ffd27a', 16, 420); burst(e.x, e.y, ice ? '#bdf' : '#ffb347', 12, 300, { add: true });
@@ -218,17 +317,25 @@
         V.texts.push({ x: e.x, y: e.y - 20, txt: label, life: 0.85, max: 0.85, col, size: 14, tier: 1, vy: 28 });
         sparks(e.x, e.y, col, 5, 150);
       }
-      else if (e.t === 'launch') SND('launch');
+      else if (e.t === 'launch') {
+        SND('launch');
+        if (shot) finishShotFX();
+        const team = b.bodies[e.i]?.team;
+        shot = { n: b.shotCount - (b.phase === 'moving' ? 0 : 1), bodies: b.bodies,
+          team: flipped ? 1 - team : team, flipped, hits: 0, damage: 0 };
+      }
       else if (e.t === 'freeze') { SND('freeze'); V.texts.push({ x: e.x, y: e.y - 24, txt: '❄ 冰凍', life: 0.9, max: 0.9, col: '#8df', size: 14, tier: 1, vy: 30 }); burst(e.x, e.y, '#dff4ff', 14, 200); ring(e.x, e.y, 34, '#bdf', 0.3); }
       else if (e.t === 'poison') { SND('poison'); burst(e.x, e.y, '#9ccc65', 8, 110, { k: 'bubble', life: 0.8, max: 0.8, drag: 0.92 }); }
       else if (e.t === 'bolt') { SND('zap'); V.bolts.push({ x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, life: 0.28, seed: Math.random() * 1000 }); sparks(e.x2, e.y2, '#fff59d', 6, 260); }
       else if (e.t === 'heal') { SND('heal'); V.texts.push({ x: e.x, y: e.y - 22, txt: '+治療', life: 0.9, max: 0.9, col: '#7f7', size: 14, tier: 1, vy: 35 }); burst(e.x, e.y, '#7f7', 10, 120, { k: 'plus', vy: -60, drag: 0.94 }); }
       else if (e.t === 'revive') { SND('revive'); V.banner = { txt: '復活！', life: 1.1, max: 1.1, col: '#fff3c4' }; burst(e.x, e.y, '#fff3c4', 30, 300, { add: true }); ring(e.x, e.y, 90, '#fff3c4', 0.6); }
       else if (e.t === 'ult') {
-        const mv = b.bodies[b.mover], o = mv && mv.ultOn && mv.team === e.team ? mv : b.bodies.find(q => q.ultOn && q.team === e.team), type = o ? o.ultOn : 'nova';
+        const o = caster, type = o?.ultOn || o?.ultType || 'nova';
         SND('ult_' + type);
-        V.cutin = { name: e.name, team: e.team, type, x: e.x, y: e.y, life: 1.15, max: 1.15 };
-        V.shake = Math.max(V.shake, 10); V.hitstop = Math.max(V.hitstop, 0.5); vib(35); ultBurst(b, o || { team: e.team }, type, e.x, e.y);
+        V.cutin = { name: e.name, team: e.team, type, x: e.x, y: e.y, life: 0.6, max: 0.6,
+          portrait: o && bodyArt(o), unit: o && { ...o, hurt: 0, poison: null, stunned: false } };
+        if (fullFx()) V.hitstop = Math.max(V.hitstop, 0.14 * playbackRate());
+        ultBurst(b, o || { team: e.team }, type, e.x, e.y);
       }
       else if (e.t === 'ring') { sparks(e.x, e.y, '#7fd3ff', 10, 320); V.texts.push({ x: e.x, y: e.y - 22, txt: '加速！攻擊+20%', life: 0.8, max: 0.8, col: '#7fd3ff', size: 13, tier: 1, vy: 35 }); }
       else if (e.t === 'movecost') { const own = e.team === 0, col = own ? '#ff5a5a' : '#5dff9a'; SND(own ? 'moveLose' : 'moveGain');
@@ -240,14 +347,40 @@
         ring(e.x, e.y, 60, e.team === 0 ? '#7cf' : '#f87', 0.5, { w: 4, dl: 0.25 }); sparks(e.x, e.y, '#fff', 10, 260); ripple(e.x, e.y, 50, 0.9, 0.7);
         burst(e.x, e.y, e.team === 0 ? '#bdf' : '#fbb', 14, 60, { vy: -120, k: 'ember', life: 0.9, max: 0.9, drag: 0.97, add: true });
         textPush(e.x, e.y - 40, '復活', e.team === 0 ? '#9fe3ff' : '#ffb0b0', 15, 1, { vy: 26 }); }
-      else if (e.t === 'death') { SND('death'); burst(e.x, e.y, e.color, 26, 380); sparks(e.x, e.y, '#fff', 12, 480); ring(e.x, e.y, 80, e.team === 0 ? '#7cf' : '#f87', 0.45, { w: 5 }); V.flashes.push({ x: e.x, y: e.y, r: 50, life: 0.15, max: 0.15, col: '#ffffff' }); V.hitstop = 0.1; V.shake = 14; vib(30); }
+      else if (e.t === 'death') {
+        SND('death');
+        const hard = fullFx();
+        burst(e.x, e.y, e.color, hard ? 26 : 12, 380, { k: 'shard' });
+        sparks(e.x, e.y, '#fff2ba', hard ? 12 : 4, 480);
+        ring(e.x, e.y, 88, '#ffca72', 0.4, { w: 5, nofill: true });
+        textPush(e.x, e.y - 27, 'KO', '#ffd070', 34, 0.76, { tier: 3, vy: 24 });
+        if (inShot && hard && shot && shot.team !== e.team) koTime = 0.25;
+        V.shake = Math.max(V.shake, 14); vib(30);
+      }
       else if (e.t === 'combo') { SND('combo'); V.texts.push({ x: e.x, y: e.y - 34, txt: '聯動！' + e.name, life: 1.5, max: 1.5, col: '#ffe066', size: 22, tier: 2, vy: 25 }); ring(e.x, e.y, 120, '#ffe066', 0.5, { w: 5 }); sparks(e.x, e.y, '#ffe066', 20, 420); V.hitstop = 0.12; V.shake = 12; V.screenFlash = 0.15; }
       else if (e.t === 'shieldbreak') { ring(e.x, e.y, 40, '#8ef', 0.3); burst(e.x, e.y, '#bff', 10, 220, { k: 'shard' }); }
       else if (e.t === 'wall') { SND(e.kind === 'ring' ? 'ring' : e.kind === 'spike' ? 'spike' : 'wall');
         if (e.kind === 'ring' || e.kind === 'spike') { const k = nearPillar(b, e.x, e.y); if (k >= 0) pHit[k] = 0.6; if (e.kind === 'spike') { sparks(e.x, e.y, '#ff6a7a', 9, 300); ring(e.x, e.y, 34, '#ff3d5a', 0.3, { w: 3, nofill: true }); } else ripple(e.x, e.y, 40, 0.6, 0.7); }
         else { sparks(e.x, e.y, '#e0dcff', 5, 200); V.walls.push({ x: e.x, y: e.y, life: 0.4, max: 0.4 }); if (V.walls.length > 12) V.walls.shift(); ripple(e.x, e.y, 30, 0.5, 0.5); }
+        if (e.kind === 'wall') {
+          const actor = bodyAtContact(b, e, flipped);
+          const tier = traitTier(b, actor, 'bounce');
+          if (tier >= 2) {
+            ring(e.x, e.y, tier >= 4 ? 83 : 59, '#73f6df', 0.4, { w: 3, nofill: true });
+            if (tier >= 4) ring(e.x, e.y, 63, '#b7fff0', 0.44, { w: 2, nofill: true, dl: 0.08 });
+          }
+        }
         const mv = b.bodies[b.mover]; if (mv && mv.ultOn === 'ricochet') { sparks(e.x, e.y, '#ff8ae6', 12, 420); ring(e.x, e.y, 50, '#ff4dd2', 0.3, { w: 4, nofill: true }); textPush(e.x, e.y - 16, '反彈 ×' + (mv.wallHits || 1), '#ff8ae6', 15 + Math.min(10, mv.wallHits || 1), 0.7, { tier: 2 }); } }
-      else if (e.t === 'bump') { SND('imp', e.s); if (e.s > 150) { sparks(e.x, e.y, '#fff', Math.min(10, e.s / 70 | 0), 120 + e.s * 0.4); ring(e.x, e.y, 18 + Math.min(40, e.s / 15), '#ffffff', 0.18, { w: 2, nofill: true }); } if (e.s > 300) V.shake = Math.max(V.shake, 4 + Math.min(6, (e.s - 300) / 120)); if (e.s > 260 && !V.lowFx) V.hitstop = Math.max(V.hitstop || 0, Math.min(0.07, 0.03 + e.s / 20000)); } // 碰撞頓幀＋震動：撞得越大力停越久，手感更「彈」
+      else if (e.t === 'bump') {
+        SND('imp', e.s);
+        if (e.s > 150) sparks(e.x, e.y, '#fff', Math.min(10, e.s / 70 | 0), 120 + e.s * 0.4);
+        if (e.s > 300) {
+          const power = Math.min(1, (e.s - 300) / 650);
+          ring(e.x, e.y, 56 + 80 * power, '#fff0bd', 0.23 + 0.12 * power, { w: 2 + power * 4, nofill: true });
+          V.shake = Math.max(V.shake, 7 + 11 * power);
+          if (power > 0.45) vib(18 + power * 12);
+        }
+      }
       else if (e.t === 'zap') { SND('zap'); ring(e.x, e.y, 40, '#ffe066', 0.3); burst(e.x, e.y, '#ffe066', 10, 220, { add: true }); V.bolts.push({ x1: e.x, y1: e.y - 160, x2: e.x, y2: e.y, life: 0.22, seed: Math.random() * 1000 }); }
       else if (e.t === 'split' || e.t === 'stick' || e.t === 'pierce') { if (e.t === 'pierce') SND('imp', 400); V.texts.push({ x: e.x, y: e.y - 22, txt: { split: '分裂！', stick: '黏住！', pierce: '穿透！' }[e.t], life: 0.8, max: 0.8, col: '#cff', size: 14, tier: 1, vy: 35 }); }
       else if (e.t === 'bossSplit') { SND('boss'); V.banner = { txt: '首領分裂了！', life: 1.4, max: 1.4, col: '#ff8fb0' }; V.shake = 16; burst(e.x, e.y, '#c9a', 40, 400); ring(e.x, e.y, 140, '#ff4d6d', 0.5, { w: 6 }); }
@@ -283,8 +416,8 @@
       // ---- 神技 ----
       else if (e.t === 'sweet') { SND('full'); V.texts.push({ x: e.x, y: e.y - 42, txt: '🎯 甜蜜點！', life: 1, max: 1, col: '#69f0ae', size: 22, tier: 2, vy: 30 }); ring(e.x, e.y, 60, '#69f0ae', 0.35, { w: 4 }); sparks(e.x, e.y, '#b9f6ca', 12, 360); }
       else if (e.t === 'skill') { const bad = e.bad, sm = e.small; V.texts.push({ x: e.x, y: e.y - 34, txt: e.txt, life: sm ? 0.8 : 1.2, max: sm ? 0.8 : 1.2, col: bad ? '#9a97b0' : '#ffd740', size: sm ? 13 : 20, tier: sm ? 1 : 2, vy: 30 });
-        if (!sm) { SND('combo'); ring(e.x, e.y, 64, '#ffd740', 0.4, { w: 4 }); sparks(e.x, e.y, '#fff59d', 14, 380); V.shake = Math.max(V.shake, 7); } }
-      else if (e.t === 'tap') { vib(20); ring(e.x, e.y, 46, '#ffffff', 0.3, { w: 3, nofill: true }); if (e.kind === 'split') { sparks(e.x, e.y, '#c5cae9', 16, 420); V.bolts.push({ x1: e.x, y1: e.y, x2: e.x2, y2: e.y2, life: 0.18, seed: Math.random() * 1000 }); } }
+        if (!sm) { skillStars(e.x, e.y, traitTier(b, caster, 'finesse')); SND('combo'); ring(e.x, e.y, 64, '#ffd740', 0.4, { w: 4 }); sparks(e.x, e.y, '#fff59d', 14, 380); V.shake = Math.max(V.shake, 7); } }
+      else if (e.t === 'tap') { skillStars(e.x, e.y, traitTier(b, caster, 'finesse')); vib(20); ring(e.x, e.y, 46, '#ffffff', 0.3, { w: 3, nofill: true }); if (e.kind === 'split') { sparks(e.x, e.y, '#c5cae9', 16, 420); V.bolts.push({ x1: e.x, y1: e.y, x2: e.x2, y2: e.y2, life: 0.18, seed: Math.random() * 1000 }); } }
       else if (e.t === 'carom') { SND('hit'); V.texts.push({ x: e.x, y: e.y - 26, txt: '連撞！', life: 0.9, max: 0.9, col: '#fff', size: 16, tier: 2, vy: 30 }); ring(e.x, e.y, 40, '#ffffff', 0.25, { w: 3 }); }
       else if (e.t === 'over') SND(e.winner === 0 ? 'win' : 'lose');
       else if (e.t === 'fullpower') { SND('full'); V.texts.push({ x: e.x, y: e.y - 42, txt: '全力！', life: 1, max: 1, col: '#ff5', size: 24, tier: 2, vy: 30 }); ring(e.x, e.y, 70, '#ffe066', 0.35, { w: 5 }); sparks(e.x, e.y, '#ffe066', 14, 380); V.shake = Math.max(V.shake, 6); }
@@ -292,7 +425,10 @@
       else if (e.t === 'round') V.banner = { txt: e.extra ? '加時！' : `第 ${e.n} 輪${e.start ? (e.team === 0 ? '・我方先手' : '・敵方先手') : ''}`, life: e.start ? 1.4 : 1.0, max: e.start ? 1.4 : 1.0 };
       else if (e.t === 'skip') V.banner = { txt: (e.team === 0 ? '我方' : '敵方') + '全員暈眩，跳過', life: 1.2, max: 1.2 };
     }
-    b.events = []; capTexts();
+    if (shot && impact) showHits(b, impact.x, impact.y);
+    if (shot && b.shotCount > shot.n) finishShotFX();
+    if (b.events.length) b.events = [];
+    capTexts();
   };
 
   // 原地移除過期項目（不每幀配置新陣列）
@@ -306,11 +442,20 @@
     V.rings = dec(V.rings); V.bolts = dec(V.bolts); V.flashes = dec(V.flashes); V.decals = dec(V.decals); V.walls = dec(V.walls); V.fx = dec(V.fx); V.ripples = dec(V.ripples);
     for (const k in spawnIn) if ((spawnIn[k] -= dt) <= 0) delete spawnIn[k];
     for (const k in pHit) if ((pHit[k] -= dt) <= 0) delete pHit[k];
-    if (V.cutin && (V.cutin.life -= dt) <= 0) V.cutin = null;
+    const elapsed = dt / playbackRate();
+    if (V.cutin && (V.cutin.life -= elapsed) <= 0) V.cutin = null;
+    if (record && (record.life -= elapsed) <= 0) record = null;
+    if (fullFx() && koTime > 0) {
+      // 播放迴圈既有的 hitstop 閘門交替略過畫格，模擬固定步長保持原樣。
+      koHold = !koHold;
+      V.hitstop = koHold ? Number.EPSILON : 0;
+      koTime -= elapsed;
+    } else { koTime = 0; koHold = false; }
     if (V.edge && (V.edge.life -= dt) <= 0) V.edge = null;
     V.shrinkT = Math.max(0, V.shrinkT - dt);
     V.shake *= Math.pow(0.02, dt); V.chainShow -= dt; V.chainPulse = Math.max(0, V.chainPulse - dt * 4); V.screenFlash = Math.max(0, V.screenFlash - dt);
-    if (FA.settings && FA.settings.reduceMotion) { V.shake = 0; V.screenFlash = 0; } // 設定：減少動態效果
+    if (!fullFx()) { V.screenFlash = 0; V.flashes.length = 0; V.hitstop = 0; }
+    if (reducedMotion()) V.shake = 0;
     if (V.banner) { V.banner.life -= dt; if (V.banner.life <= 0) V.banner = null; }
   };
 
@@ -386,7 +531,7 @@
   function drawPiece(o, x, y, r, t, deadK) {
     const entry = images.get(bodyArt(o));
     if (!entry || !entry.image) {
-      if (FA.sprites) FA.sprites.draw(ctx, o, x, y, r, t, deadK);
+      if (FA.sprites) FA.sprites.draw(ctx, o, x, y, r, t, deadK, !fullFx());
       else plainBody(o, x, y, r);
       return;
     }
@@ -419,7 +564,7 @@
       ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 0.6); ctx.lineTo(-r * 0.2, -r * 0.1);
       ctx.lineTo(-r * 0.45, r * 0.3); ctx.moveTo(r * 0.5, -r * 0.7); ctx.lineTo(r * 0.3, -r * 0.3); ctx.stroke();
     }
-    if (deadK == null && hurt > 0.4) {
+    if (deadK == null && hurt > 0.4 && fullFx()) {
       if (!entry.flash) {
         const c = document.createElement('canvas');
         c.width = c.height = 160;
@@ -709,6 +854,55 @@
     c = glowCache[rgb] = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 64 * 0.41, 64, 64, 64);
     g.addColorStop(0, `rgba(${rgb},0.6)`); g.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return c;
   }
+  const flashCache = new Map();
+  function flashSprite(f) {
+    const key = f.fire ? 'fire' : f.col;
+    if (flashCache.has(key)) return flashCache.get(key);
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    if (f.fire) {
+      gr.addColorStop(0, '#fff0c8');
+      gr.addColorStop(0.35, '#ffaa3ce6');
+      gr.addColorStop(0.7, '#e63c1499');
+      gr.addColorStop(1, '#78140000');
+    } else { gr.addColorStop(0, f.col); gr.addColorStop(1, f.col + '00'); }
+    x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+    flashCache.set(key, c);
+    return c;
+  }
+
+  function drawTraits(b, o, x, y, r, speed, t, quiet) {
+    for (const key of o.traits) {
+      const tier = b.sides[o.team].traits[key]?.n || 0;
+      if (tier < 2 || key === 'heavy' || key === 'bounce' || key === 'finesse') continue;
+      const strong = tier >= 4;
+      if (key === 'shade') {
+        const trail = V.trails[o.i];
+        if (quiet || speed < 120 || trail.length < 3) continue;
+        const portrait = images.get(bodyArt(o))?.image;
+        for (let k = 3; k < trail.length && k <= (strong ? 9 : 3); k += 3) {
+          const [px, py] = trail[trail.length - 1 - k];
+          const [gx, gy] = upPt(x, y, CX + px * S, CY + py * S);
+          ctx.globalAlpha = (strong ? 0.48 : 0.3) - k * 0.028;
+          if (portrait) ctx.drawImage(portrait, gx - r, gy - r, r * 2, r * 2);
+          else drawPiece(o, gx, gy, r, t);
+        }
+        ctx.globalAlpha = 1;
+        continue;
+      }
+      if (key === 'swift' && speed < 90) continue;
+      const sprite = FA.sprites.traitFx(key);
+      const size = r * (strong ? 4.05 : 3.5);
+      ctx.save();
+      ctx.translate(x, y);
+      if (key === 'swift') ctx.rotate(Math.atan2(o.vy, o.vx) + RA());
+      else if (!quiet && key === 'mech') ctx.rotate(t * (strong ? 1.75 : 1));
+      ctx.globalAlpha = strong ? 0.93 : 0.65;
+      ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
+  }
+
   function outText(txt, x, y, size, col, lw) { ctx.font = `900 ${size}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#000'; ctx.lineWidth = lw || Math.max(3, size / 5); ctx.strokeText(txt, x, y); ctx.fillStyle = col; ctx.fillText(txt, x, y); }
 
   V.draw = (b, ui, dt) => {
@@ -724,12 +918,21 @@
   };
   function drawFrame(b, ui, dt) {
     lastB = b;
+    if (shot && b.shotCount > shot.n) finishShotFX(); // 線上預演結束後換回已結算的棋盤
+    const quiet = !fullFx();
     const t = performance.now() / 1000, bossArena = b.bodies.some(o => o.boss);
     const bgKey = bossArena + '|' + b.hw0 + 'x' + b.hh0 + '|' + b.hw + 'x' + b.hh + '|' + b.rules.join();
     W = VW; H = VH; // 場地層用虛擬（直式）座標
     ctx.clearRect(0, 0, RW, RH);
     ctx.save();
-    if (V.shake > 0.5) ctx.translate((Math.random() - .5) * V.shake, (Math.random() - .5) * V.shake);
+    const cinematic = fullFx() && V.cutin;
+    if (cinematic) {
+      const p = V.toScreen(cinematic.x, cinematic.y);
+      const zoom = 1 + 0.055 * Math.sin(Math.PI * cinematic.life / cinematic.max);
+      const x = (p.x + RW / 2) / 2, y = (p.y + RH / 2) / 2;
+      ctx.translate(x, y); ctx.scale(zoom, zoom); ctx.translate(-x, -y);
+    }
+    if (!reducedMotion() && V.shake > 0.5) ctx.translate((Math.random() - .5) * V.shake, (Math.random() - .5) * V.shake);
     if (V.rot) { ctx.translate(RW / 2, RH / 2); ctx.rotate(Math.PI / 2); ctx.translate(-VW / 2, -VH / 2); }
     if (!bgCache || bgCache.key !== bgKey) bgCache = { key: bgKey, c: buildBg(b, bossArena) };
     ctx.drawImage(bgCache.c, -BGP, -BGP, W + BGP * 2, H + BGP * 2); // 外擴，避免震動露邊
@@ -745,7 +948,7 @@
     // 焦痕
     V.decals.forEach(d => { const gr = ctx.createRadialGradient(CX + d.x * S, CY + d.y * S, 0, CX + d.x * S, CY + d.y * S, d.r * S); gr.addColorStop(0, `rgba(10,5,5,${0.45 * Math.min(1, d.life / 1.5)})`); gr.addColorStop(1, 'rgba(10,5,5,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(CX + d.x * S, CY + d.y * S, d.r * S, 0, TAU); ctx.fill(); });
     // 牆面閃光
-    if (V.walls.length) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    if (fullFx() && V.walls.length) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
       V.walls.forEach(w => { const k = w.life / w.max, g = ctx.createRadialGradient(CX + w.x * S, CY + w.y * S, 0, CX + w.x * S, CY + w.y * S, 30 * (1.4 - k)); g.addColorStop(0, `rgba(220,210,255,${0.8 * k})`); g.addColorStop(1, 'rgba(220,210,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX + w.x * S, CY + w.y * S, 30 * (1.4 - k), 0, TAU); ctx.fill(); });
       ctx.restore(); }
     drawFx(t, 0);
@@ -794,7 +997,15 @@
 
     // 棋子：先更新視覺變形，再畫地面投影（跳越高影子越小越淡、越偏；速度越快影子沿速度拉長）
     const shC = shadowSprite();
-    b.bodies.forEach(o => { if (!o.alive) return; const v = deform(o, dt), x = CX + o.x * S, y = CY + o.y * S, r = o.r * S, z = v.z * S, k = 1 / (1 + z / (r * 1.1)), sp = Math.hypot(o.vx, o.vy);
+    b.bodies.forEach(o => { if (!o.alive) return; const wasAirborne = vis[o.i]?.z > 0, v = deform(o, dt), x = CX + o.x * S, y = CY + o.y * S, r = o.r * S, z = v.z * S, k = 1 / (1 + z / (r * 1.1)), sp = Math.hypot(o.vx, o.vy);
+      if (wasAirborne && v.z === 0) {
+        const tier = traitTier(b, o, 'heavy');
+        if (tier >= 2) {
+          const count = tier >= 4 && !quiet ? 9 : 5;
+          burst(o.x, o.y, '#d9b18a', count, 125, { k: 'smoke', sz: tier >= 4 ? 15 : 10, life: 0.42, max: 0.42 });
+          ring(o.x, o.y, o.r * (tier >= 4 ? 2.8 : 1.9), '#d9b18a', 0.26, { w: 2, nofill: true });
+        }
+      }
       ctx.save(); up(x, y);
       ctx.save(); ctx.translate(x + r * 0.26 + z * 0.4, y + r * 0.92 + z * 0.55);
       if (sp > 60) { const a = Math.atan2(o.vy * 0.36, o.vx) + RA(), st = Math.min(0.3, sp / 3500); ctx.rotate(a); ctx.scale(1 + st, 1 - st * 0.3); ctx.rotate(-a); }
@@ -841,6 +1052,7 @@
       const ecol = foe ? '255,70,90' : '255,215,80';
       if (full) { const R2 = r * (1.8 + pul * 0.3); ctx.globalAlpha = (0.3 + pul * 0.3) / 0.6; ctx.drawImage(glowSprite(ecol), x - R2, y - R2, R2 * 2, R2 * 2); ctx.globalAlpha = 1; }
       if (o.ultOn === 'phase') { const tr = V.trails[o.i] || []; ctx.save(); for (let j = tr.length - 3, n = 0; j >= 0 && n < 3; j -= 3, n++) { ctx.globalAlpha = 0.28 - n * 0.08; const q = upPt(x, y, CX + tr[j][0] * S, CY + tr[j][1] * S); drawPiece(o, q[0], q[1], r, t); } ctx.restore(); ctx.globalAlpha = 1; }
+      if (!o.temp) drawTraits(b, o, x, y, r, sp0, t, quiet);
       if (o.ultOn) ultAura(o, x, y, r, t, dt);
       { // 2.5D：跳起位移＋速度拉伸＋碰撞壓扁回彈（只是畫面，碰撞判定不變）
         const v = vis[o.i] || { q: 0, z: 0, ang: 0 }, lift = Math.min(r * 0.3, v.z * S);
@@ -850,7 +1062,7 @@
         if (r !== baseR) ctx.scale(r / baseR, r / baseR); // 復活彈出：縮放畫固定半徑（sprites 依半徑快取，半徑每幀變會一直重建）
         drawPiece(o, 0, 0, baseR, t); ctx.restore();
       }
-      if (si) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = si / 0.7; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.restore(); }
+      if (si && fullFx()) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = si / 0.7; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.restore(); }
       if (!o.temp && !o.boss || o.boss) { // 能量環
         ctx.lineWidth = 2.5; ctx.strokeStyle = '#0008'; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, TAU); ctx.stroke();
         if (full) {
@@ -899,15 +1111,16 @@
 
     drawFx(t, 1);
     // 特效：火球/閃光
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    V.flashes.forEach(f => {
-      const k = 1 - f.life / f.max, fx = CX + f.x * S, fy = CY + f.y * S, rr = Math.max(1, (f.grow ? 0.35 + 0.65 * Math.sqrt(k) : 1 - k * 0.3) * f.r * S);
-      const gr = ctx.createRadialGradient(fx, fy, 0, fx, fy, rr); const a = f.life / f.max;
-      if (f.fire) { gr.addColorStop(0, `rgba(255,240,200,${a})`); gr.addColorStop(0.35, `rgba(255,170,60,${a * 0.9})`); gr.addColorStop(0.7, `rgba(230,60,20,${a * 0.6})`); gr.addColorStop(1, 'rgba(120,20,0,0)'); }
-      else { gr.addColorStop(0, f.col); gr.addColorStop(1, f.col + '00'); ctx.globalAlpha = a; }
-      ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(fx, fy, rr, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
-    });
-    ctx.restore();
+    if (fullFx() && V.flashes.length) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const f of V.flashes) {
+        const k = 1 - f.life / f.max, x = CX + f.x * S, y = CY + f.y * S;
+        const r = Math.max(1, (f.grow ? 0.35 + 0.65 * Math.sqrt(k) : 1 - k * 0.3) * f.r * S);
+        ctx.globalAlpha = 1 - k;
+        ctx.drawImage(flashSprite(f), x - r, y - r, r * 2, r * 2);
+      }
+      ctx.restore();
+    }
     V.rings.forEach(rg => {
       const k = 1 - rg.life / rg.max, e = 1 - Math.pow(1 - k, 3), rr = (rg.inward ? (1 - k) : e) * rg.r * S;
       ctx.strokeStyle = rg.col; ctx.globalAlpha = rg.life / rg.max; ctx.lineWidth = rg.w * (rg.inward ? 1 : 1 - k * 0.6);
@@ -930,6 +1143,7 @@
         if (p.k === 'smoke') { ctx.globalAlpha = Math.min(0.35, p.life / p.max * 0.5); ctx.fillStyle = p.col; ctx.beginPath(); ctx.arc(px, py, p.sz * S * (1.6 - p.life / p.max), 0, TAU); ctx.fill(); continue; }
         ctx.globalAlpha = a;
         if (p.k === 'streak') { ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - p.vx * S * 0.03, py - p.vy * S * 0.03); ctx.stroke(); }
+        else if (p.k === 'star') { const sp = FA.sprites.traitFx('finesse'); ctx.drawImage(sp, px - p.sz, py - p.sz, p.sz * 2, p.sz * 2); }
         else if (p.k === 'bubble') { ctx.strokeStyle = p.col; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(px, py, p.sz, 0, TAU); ctx.stroke(); }
         else if (p.k === 'plus') { ctx.fillStyle = p.col; ctx.fillRect(px - 3, py - 1, 6, 2); ctx.fillRect(px - 1, py - 3, 2, 6); }
         else if (p.k === 'shard') { ctx.fillStyle = p.col; ctx.beginPath(); ctx.moveTo(px, py - 3); ctx.lineTo(px + 2, py); ctx.lineTo(px, py + 3); ctx.lineTo(px - 2, py); ctx.fill(); }
@@ -973,7 +1187,9 @@
     const CYs = V.rot ? RH / 2 : vCY;
 
     // ---- 不受震動影響的 UI ----
-    if (V.screenFlash > 0) { ctx.fillStyle = `rgba(255,245,220,${V.screenFlash})`; ctx.fillRect(0, 0, W, H); }
+    const launchFlash = cinematic ? Math.max(0, 0.13 - (cinematic.max - cinematic.life)) * 2.8 : 0;
+    const flashAlpha = fullFx() ? Math.max(launchFlash, V.screenFlash) : 0;
+    if (flashAlpha > 0) { ctx.fillStyle = `rgba(255,245,220,${flashAlpha})`; ctx.fillRect(0, 0, W, H); }
     const boss = b.bodies.find(o => o.boss && o.alive && !o.temp);
     const topY = V.rot ? 64 : CY - b.hh0 * S;
     if (boss) { // 首領大血條
@@ -1004,7 +1220,15 @@
       ctx.restore();
     }
     if (V.edge) { const e = V.edge, a = e.life / e.max, g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.72); g.addColorStop(0, `rgba(${e.col},0)`); g.addColorStop(1, `rgba(${e.col},${0.55 * a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
-    if (V.cutin) drawCutin(V.cutin, t);
+    if (record) {
+      ctx.save(); ctx.globalAlpha = Math.min(1, record.life * 4);
+      const y = V.rot ? RH - 69 : CY + b.hh0 * S + 5;
+      rrect(W / 2 - 114, y - 23, 228, 31, 10);
+      ctx.fillStyle = '#201729e8'; ctx.fill(); ctx.strokeStyle = '#ecb75f'; ctx.lineWidth = 1.5; ctx.stroke();
+      outText('本場最強一發  ' + record.damage, W / 2, y - 2, 16, '#ffe39b', 3);
+      ctx.restore();
+    }
+    if (V.cutin) drawCutin(V.cutin);
     if (ui.msg) { ctx.font = `bold 17px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.strokeStyle = '#000a'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeText(ui.msg, W / 2, (V.rot ? RH - 14 : CY + b.hh0 * S + 30)); ctx.fillStyle = ui.msgCol || '#fff'; ctx.fillText(ui.msg, W / 2, (V.rot ? RH - 14 : CY + b.hh0 * S + 30)); }
   }
 })(globalThis);
