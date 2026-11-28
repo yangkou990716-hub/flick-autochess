@@ -439,7 +439,7 @@
       else if (e.t === 'pigflee') { burst(e.x, e.y, '#ffe0ec', 6, 160); }
       // ---- 神技 ----
       else if (e.t === 'sweet') { SND('full'); V.texts.push({ x: e.x, y: e.y - 42, txt: '🎯 甜蜜點！', life: 1, max: 1, col: '#69f0ae', size: 22, tier: 2, vy: 30 }); ring(e.x, e.y, 60, '#69f0ae', 0.35, { w: 4 }); sparks(e.x, e.y, '#b9f6ca', 12, 360); }
-      else if (e.t === 'skill') { const bad = e.bad, sm = e.small; V.texts.push({ x: e.x, y: e.y - 34, txt: e.txt, life: sm ? 0.8 : 1.2, max: sm ? 0.8 : 1.2, col: bad ? '#9a97b0' : '#ffd740', size: sm ? 13 : 20, tier: sm ? 1 : 2, vy: 30 });
+      else if (e.t === 'skill') { const bad = e.bad, sm = e.small; V.texts.push({ x: e.x, y: e.y - 34, txt: e.txt, life: sm ? 0.8 : 1.2, max: sm ? 0.8 : 1.2, col: bad ? '#9a97b0' : '#ffd740', size: sm ? 13 : 20, tier: sm ? 1 : 2, vy: 30 }); if (!sm && !bad && !V.lowFx) { ring(e.x, e.y, 46, '#ffd740', 0.32, { w: 4 }); sparks(e.x, e.y, '#fff3b0', 10, 300); } // 角色能力觸發：金色光環＋火花
         if (!sm) { skillStars(e.x, e.y, traitTier(b, caster, 'finesse')); SND('combo'); ring(e.x, e.y, 64, '#ffd740', 0.4, { w: 4 }); sparks(e.x, e.y, '#fff59d', 14, 380); V.shake = Math.max(V.shake, 7); } }
       else if (e.t === 'tap') { skillStars(e.x, e.y, traitTier(b, caster, 'finesse')); vib(20); ring(e.x, e.y, 46, '#ffffff', 0.3, { w: 3, nofill: true }); if (e.kind === 'split') { sparks(e.x, e.y, '#c5cae9', 16, 420); V.bolts.push({ x1: e.x, y1: e.y, x2: e.x2, y2: e.y2, life: 0.18, seed: Math.random() * 1000 }); } }
       else if (e.t === 'carom') { SND('hit'); V.texts.push({ x: e.x, y: e.y - 26, txt: '連撞！', life: 0.9, max: 0.9, col: '#fff', size: 16, tier: 2, vy: 30 }); ring(e.x, e.y, 40, '#ffffff', 0.25, { w: 3 }); }

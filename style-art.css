@@ -556,3 +556,38 @@ img.gi.tg{width:1.35em;height:1.35em}
 #modal .ce-ic{font-size:30px;line-height:1}#modal .ce-ic img.gi{width:40px;height:40px}
 #modal .ce-n{font-size:17px;font-weight:900}
 #modal .ce-d{font-size:13.5px;line-height:1.45;max-width:24ch}
+
+/* ===== v1.6 介面動畫（src/ui/anim.js）；減少動態效果時全部關掉 ===== */
+.fx-float{position:fixed;z-index:9999;pointer-events:none;font:900 22px/1 "jf-openhuninn",sans-serif;transform:translate(-50%,-50%);-webkit-text-stroke:4px var(--ink,#4E2A2E);paint-order:stroke fill;animation:fxFloat 1.05s cubic-bezier(.2,.8,.3,1) forwards}
+.fx-dmg{color:#FF5A4A;font-size:28px}.fx-heal{color:#57C2A0}.fx-gold{color:#F2B93B;font-size:24px}.fx-spend{color:#FFF3DC;font-size:18px}
+@keyframes fxFloat{0%{opacity:0;transform:translate(-50%,-30%) scale(.6)}18%{opacity:1;transform:translate(-50%,-80%) scale(1.25)}35%{transform:translate(-50%,-95%) scale(1)}100%{opacity:0;transform:translate(-50%,-190%) scale(.95)}}
+.fx-hp-hit{animation:hpHit .6s ease}.fx-hp-heal{animation:hpHeal .6s ease}
+.fx-shake{animation:fxShake .38s ease}
+@keyframes fxShake{0%,100%{transform:none}20%{transform:translate(-5px,2px)}40%{transform:translate(5px,-2px)}60%{transform:translate(-3px,1px)}80%{transform:translate(2px,0)}}
+.fx-gold-up{animation:fxGold .55s ease}
+@keyframes fxGold{0%,100%{transform:none;filter:none}35%{transform:scale(1.14);filter:brightness(1.25) drop-shadow(0 0 8px #F2B93B)}}
+.fx-coin{position:fixed;z-index:9998;width:16px;height:16px;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 35% 30%,#FFF2B8,#F2B93B 55%,#B9801B);border:2px solid #4E2A2E}
+.fx-tr-on{animation:fxTr .7s ease}
+@keyframes fxTr{0%{transform:none}30%{transform:scale(1.12);filter:brightness(1.3) drop-shadow(0 0 10px var(--tc,#F2B93B))}100%{transform:none}}
+.fx-starup{position:fixed;z-index:9999;pointer-events:none;transform:translate(-50%,-50%)}
+.fx-starup::before{content:"";position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px;border-radius:50%;background:radial-gradient(circle,#FFF6C8,#F2B93B 45%,transparent 70%);animation:fxBurst 1s ease-out forwards}
+.fx-starup span{position:relative;display:block;font:900 26px/1 "jf-openhuninn",sans-serif;color:#FFE27A;-webkit-text-stroke:5px #4E2A2E;paint-order:stroke fill;white-space:nowrap;animation:fxStarTxt 1.15s cubic-bezier(.2,.9,.3,1.3) forwards}
+@keyframes fxBurst{0%{transform:scale(.2);opacity:1}100%{transform:scale(9);opacity:0}}
+@keyframes fxStarTxt{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.2);opacity:1}70%{transform:scale(1);opacity:1}100%{transform:translateY(-30px);opacity:0}}
+.fx-ghost{position:fixed!important;z-index:9997;pointer-events:none;margin:0!important;transform-origin:center;box-sizing:border-box;background:#FFFBF1;color:#4E2A2E;border:3px solid #4E2A2E;border-radius:14px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;overflow:hidden;padding:8px}
+.fx-ghost .ce{display:flex;flex-direction:column;align-items:center;gap:4px}.fx-ghost .ce-n{font-size:16px;font-weight:900}.fx-ghost img.gi{width:34px;height:34px}
+/* 商店展開：卡片由下往上依序翻入 */
+#shop .drawer:not(.hidden){animation:fxDrawer .26s cubic-bezier(.2,.9,.3,1.15)}
+#shop .drawer:not(.hidden) .shoprow>*{animation:fxCard .34s cubic-bezier(.2,.9,.3,1.2) both}
+#shop .drawer:not(.hidden) .shoprow>*:nth-child(2){animation-delay:.04s}#shop .drawer:not(.hidden) .shoprow>*:nth-child(3){animation-delay:.08s}
+#shop .drawer:not(.hidden) .shoprow>*:nth-child(4){animation-delay:.12s}#shop .drawer:not(.hidden) .shoprow>*:nth-child(5){animation-delay:.16s}
+@keyframes fxDrawer{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@keyframes fxCard{from{transform:translateY(30px) rotateX(70deg) scale(.85);opacity:0}to{transform:none;opacity:1}}
+/* 選項卡（投資環境、策略、補給、遭遇）：發牌翻入 */
+#modal .choices>.choice{animation:fxDeal .42s cubic-bezier(.2,.9,.3,1.2) both}
+#modal .choices>.choice:nth-child(2){animation-delay:.08s}#modal .choices>.choice:nth-child(3){animation-delay:.16s}#modal .choices>.choice:nth-child(4){animation-delay:.24s}
+@keyframes fxDeal{0%{transform:translateY(40px) rotateY(80deg) scale(.8);opacity:0}60%{transform:translateY(-4px) rotateY(-6deg) scale(1.02);opacity:1}100%{transform:none}}
+#modal .choice[data-c]{transition:transform .15s ease,filter .15s ease}
+@media (hover:hover){#modal .choice[data-c]:hover{transform:translateY(-4px);filter:brightness(1.05)}}
+body.fa-rm .fx-float,body.fa-rm .fx-coin,body.fa-rm .fx-starup,body.fa-rm .fx-ghost{display:none}
+body.fa-rm #shop .drawer:not(.hidden),body.fa-rm #shop .drawer:not(.hidden) .shoprow>*,body.fa-rm #modal .choices>.choice,body.fa-rm .fx-shake,body.fa-rm .fx-tr-on,body.fa-rm .fx-gold-up{animation:none!important}
