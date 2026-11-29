@@ -654,3 +654,6 @@ body.fa-rm #modal .box.ud-modal{animation:none}
   #modal .res-gold{line-height:1.3}
   #modal .res-gold b{font-size:18px}
 }
+/* 連線畫布也要禁止瀏覽器手勢：沒有這行時 iPhone 會把拖曳當成捲動／縮放而送 pointercancel，第二發起常常拉不動 */
+#netcv,#lgcv{touch-action:none;-webkit-user-select:none;user-select:none}
+#netb,#lgb,#netcv,#lgcv{overscroll-behavior:none}
