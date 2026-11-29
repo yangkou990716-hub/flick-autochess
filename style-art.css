@@ -605,3 +605,7 @@ body.fa-rm .fx-buy{display:none}body.fa-rm .fx-land{animation:none!important}
 #tStage .pm-node.done:last-of-type,#tStage .pm-node.done:has(+ .now){animation:fxDone .5s ease 1}
 @keyframes fxDone{0%{transform:scale(1.5)}100%{transform:none}}
 body.fa-rm #tStage .pm-node{animation:none!important}
+/* 角色詳情：長按 0.32 秒就開、彈出動畫讓手感俐落 */
+#modal .box.ud-modal{animation:udPop .2s cubic-bezier(.2,.9,.3,1.2);will-change:transform}
+@keyframes udPop{from{transform:scale(.86) translateY(10px);opacity:0}to{transform:none;opacity:1}}
+body.fa-rm #modal .box.ud-modal{animation:none}

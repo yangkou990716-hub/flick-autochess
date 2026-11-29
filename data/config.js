@@ -3,7 +3,7 @@
   const FA = g.FA = g.FA || {}; FA.DATA = FA.DATA || {};
   FA.DATA.config = {
     arenaR: 300, dt: 1 / 120, friction: 0.62, linDecel: 28, stopV: 6, maxSimSec: 12,
-    maxLaunch: 1000, dmgSpeedRef: 400, hpMul: 1.6, minHitSpeed: 60, wallBonusPer: 0.25, baseBounces: 2,
+    maxLaunch: 1000, dmgSpeedRef: 400, hitFlat: 1.45, speedDmgTypes: ['heavyPush', 'glide'], speedDmgMul: 1.3, hpMul: 1.6, minHitSpeed: 60, wallBonusPer: 0.25, baseBounces: 2,
     // hpMul：全體（含首領）生命倍率，拉長每場發數
     restitution: 1.0, wallRest: 0.97,
     // 碰撞手感（v1.4）：完全彈性＋動量守恆；massExp 壓縮輕重差距（有效質量＝m^massExp），輕棋子撞重棋子也推得動，被撞的飛得更遠

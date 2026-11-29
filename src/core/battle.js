@@ -423,7 +423,9 @@
       }
       if (ab.type === 'rhythm' && src.stacks) { sk *= 1 + ab.per * src.stacks * K; if (src.stacks >= ab.boomAt) { sk *= skillMul(b, src, tgt, '節奏 ×' + src.stacks); post = 'beat'; } }
     }
-    dealDamage(b, tgt, atk * speed / cfg.dmgSpeedRef * mult * far * pinK * sk, src, 'hit');
+    // v1.6 碰撞傷害固定（力道不影響），只有速度系特殊角色（config.speedDmgTypes）照撞擊速度算
+    const spdK = ab && (cfg.speedDmgTypes || []).includes(ab.type) ? speed / cfg.dmgSpeedRef * (cfg.speedDmgMul || 1.3) : (cfg.hitFlat || 1.7);
+    dealDamage(b, tgt, atk * spdK * mult * far * pinK * sk, src, 'hit');
     if (!src.temp) src.hitShot = true;
     if (src.team === b.turn) b.teamHit = true; // 節奏：本隊這一發有撞到敵人
     if (post) skillPost(b, src, tgt, post, atk, K);
@@ -619,7 +621,7 @@
         // 穿透
         if (!same && rv < 0) {
           const pa = a.pierceLeft > 0 && sa > 200 ? a : c.pierceLeft > 0 && sc > 200 ? c : null;
-          if (pa) { const pv = hyp(pa.vx, pa.vy); pa.preSp = pv; pa.hitCos = pv > 1 ? (pa === a ? sa : sc) / pv : 0; pa.pierceLeft--; b.ghost[key] = 1; const t = pa === a ? c : a; onHit(b, pa, t, pa === a ? sa : sc); b.events.push({ t: 'pierce', x: t.x, y: t.y }); continue; }
+          if (pa && pa.team === b.turn) { const pv = hyp(pa.vx, pa.vy); pa.preSp = pv; pa.hitCos = pv > 1 ? (pa === a ? sa : sc) / pv : 0; pa.pierceLeft--; b.ghost[key] = 1; const t = pa === a ? c : a; onHit(b, pa, t, pa === a ? sa : sc); b.events.push({ t: 'pierce', x: t.x, y: t.y }); continue; }
         }
         const me = cfg.massExp || 1, ia = 1 / Math.pow(a.m, me), ic = 1 / Math.pow(c.m, me), ov = rr - d; // 有效質量（見 config.massExp）
         a.x -= nx * ov * ia / (ia + ic); a.y -= ny * ov * ia / (ia + ic);
@@ -642,8 +644,9 @@
             const M = a.m + c.m, vx = (a.vx * a.m + c.vx * c.m) / M, vy = (a.vy * a.m + c.vy * c.m) / M;
             a.vx = c.vx = vx * 1.1; a.vy = c.vy = vy * 1.1; b.events.push({ t: 'stick', x: px, y: py });
           }
-          if (sa > mh) onHit(b, a, c, sa);
-          if (sc > mh && c.alive && a.alive) onHit(b, c, a, sc);
+          // v1.6 照豹豹碰碰：誰的回合誰造成傷害——輪到的一方的棋子撞到（或被撞到）敵人，只有敵人受傷，不再互相扣血
+          const rel = -rv;
+          if (rel > mh) { if (a.team === b.turn) onHit(b, a, c, Math.max(sa, rel)); else if (c.team === b.turn) onHit(b, c, a, Math.max(sc, rel)); }
         } else {
           const mv = bs[b.mover], ally = mv === a ? c : mv === c ? a : null;
           if (ally && mv.ab && mv.ab.type === 'relayTouch' && !b.relayGiven && !ally.temp && !ally.boss &&

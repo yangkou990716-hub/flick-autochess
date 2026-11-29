@@ -357,7 +357,7 @@
     const U = D.units[u.id], ic = icon(u.id, u.star, 64);
     const gear = u.items.map(({ id }) => `<i title="${D.items[id].name}">${D.items[id].icon}</i>`);
     if (u.weapon) gear.push(`<i class="weapon" title="${D.weapons[u.weapon].name}">${D.weapons[u.weapon].icon}</i>`);
-    const hp = Math.round(U.hp * C.starMult[u.star - 1]), atk = Math.round(U.atk * (C.starAtk || C.starMult)[u.star - 1]);
+    const hp = Math.round(U.hp * C.starMult[u.star - 1] * (C.hpMul || 1)), atk = Math.round(U.atk * (C.starAtk || C.starMult)[u.star - 1] * (C.hitFlat || 1)); // 跟戰鬥中顯示一致：實際生命、每次碰撞傷害
     const extra = `<span class="cc">${U.cost}</span>${posIc(U.role)}<span class="st s${u.star}">${'★'.repeat(u.star)}</span>` +
       (gear.length ? `<span class="it">${gear.join('')}</span>` : '') +
       `<span class="un">${U.name}</span><span class="ns"><span title="生命">${FA.gi('heart')}${hp}</span><span title="攻擊">${FA.gi('swords')}${atk}</span></span>`;
@@ -485,7 +485,7 @@
     const tr = U.traits.map(t => `<span class="ud-tr">${tIc(t)}${D.traits[t].name}</span>`).join('') + (U.faction ? `<span class="ud-tr">${facName(id)}</span>` : '');
     let h = `<h2 class="ud-title">${U.name}</h2><div class="ud"><div class="ud-head"><div class="ud-av" style="--cc:${COST_COL[U.cost - 1]}">${art ? `<img src="${art}" alt="">` : ''}</div>` +
       `<div class="ud-id"><div class="ud-nm"><span class="ud-star">${'★'.repeat(u.star)}</span><span class="ud-cost" style="--cc:${COST_COL[U.cost - 1]}">${U.cost}費</span><span class="ud-role">${role}</span></div><div class="ud-trs">${tr}</div>` +
-      `<div class="ud-stats">${stat('heart', '生命', Math.round(U.hp * hpM))}${stat('swords', '攻擊', Math.round(U.atk * atkM))}${stat('i-hammer', '重量', U.mass)}${stat('bolt', '速度', U.speed)}</div></div></div>`;
+      `<div class="ud-stats">${stat('heart', '生命', Math.round(U.hp * hpM * (C.hpMul || 1)))}${stat('swords', '碰撞傷害', Math.round(U.atk * atkM * (C.hitFlat || 1)))}${stat('i-hammer', '重量', U.mass)}${stat('bolt', '速度', U.speed)}</div></div></div>`;
     const front = U.role !== 'back' && U.ability ? U.ability.desc : '—';
     const back = U.role !== 'front' && U.back ? backText(U) : '—';
     h += `<section class="ud-sec"><h4>角色賦能</h4><p><b>前台：</b>${boldNums(front)}</p><p><b>後台：</b>${boldNums(back)}</p></section>`;
@@ -543,7 +543,7 @@
   function consDown(e, t) {
     const ci = +t.dataset.cs; if (!(run.consumables || [])[ci]) return;
     pd = { src: { cs: ci }, el: t, x: e.clientX, y: e.clientY, id: e.pointerId, drag: false, over: null, ghost: null };
-    pd.timer = setTimeout(() => { if (pd && !pd.drag) { const s = pd.src; endDrag(); noClickUntil = performance.now() + 600; vib(10); detail(s); } }, 450);
+    pd.timer = setTimeout(() => { if (pd && !pd.drag) { const s = pd.src; endDrag(); noClickUntil = performance.now() + 600; vib(10); detail(s); } }, 320);
   }
   function consStartDrag() {
     pd.drag = true; sel = null;

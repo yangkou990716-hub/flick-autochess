@@ -875,6 +875,23 @@
     const name = o.name + (o.star > 1 ? '★'.repeat(o.star) : '');
     return labelSprite(name, o.star >= 3 ? '#ffe066' : o.star === 2 ? '#e3f2fd' : '#fff');
   }
+  const statCache = new Map(), statIc = {};
+  ['heart', 'swords'].forEach(n => { const im = new Image(); im.onload = () => { statIc[n] = im; statCache.clear(); }; im.src = 'assets/art/icons/' + n + '.png'; });
+  function statSprite(hp, atk) {
+    const k = hp + '|' + atk; let L = statCache.get(k);
+    if (!L) {
+      if (statCache.size >= 300) statCache.delete(statCache.keys().next().value);
+      // 有手繪圖示就畫圖示（♥／劍），沒載好先用文字
+      const hi = statIc.heart, si = statIc.swords, I = 11, f = `900 10px ${FONT}`, t1 = (hi ? '' : '♥') + hp, t2 = (si ? '' : '⚔') + atk;
+      const w1 = textWidth(f, t1) + (hi ? I + 1 : 0), w2 = textWidth(f, t2) + (si ? I + 1 : 0), gap = 5, w = Math.ceil(w1 + w2 + gap + 8), h = 16;
+      const c = document.createElement('canvas'); c.width = Math.ceil(w * textDpr); c.height = Math.ceil(h * textDpr);
+      const q = c.getContext('2d'); q.scale(textDpr, textDpr); q.font = f; q.textAlign = 'left'; q.textBaseline = 'alphabetic'; q.lineJoin = 'round'; q.strokeStyle = '#000d'; q.lineWidth = 3;
+      let x0 = 4; if (hi) { q.drawImage(hi, x0, 2, I, I); x0 += I + 1; } q.strokeText(t1.replace('♥', '♥'), x0, 12); q.fillStyle = '#ffb0b0'; q.fillText(t1, x0, 12);
+      x0 = 4 + w1 + gap; if (si) { q.drawImage(si, x0, 2, I, I); x0 += I + 1; } q.strokeText(t2, x0, 12); q.fillStyle = '#ffe08a'; q.fillText(t2, x0, 12);
+      statCache.set(k, L = { c, w, h });
+    }
+    return L;
+  }
   function labelSprite(txt, col) {
     const k = txt + '|' + col; let L = labelCache.get(k);
     if (!L) {
@@ -1223,8 +1240,8 @@
       ctx.fillStyle = '#fff9'; ctx.fillRect(bx, by, bw * hpLag[o.i], bh);
       const hc = o.team === 0 ? (hp > 0.3 ? '#5fe36a' : '#ffcf3a') : '#ff5a5a'; ctx.fillStyle = hc; ctx.fillRect(bx, by, bw * hp, bh);
       ctx.fillStyle = '#ffffff40'; ctx.fillRect(bx, by, bw * hp, bh / 2);
-      if (!o.boss) {
-        const lb = bodyLabel(o);
+      if (!o.boss) { // 照豹豹碰碰：血條下方顯示 ♥生命 ⚔攻擊（取代名字）
+        const lb = statSprite(Math.max(0, Math.ceil(o.hp)), Math.round((o.atk || 0) * (FA.DATA.config.hitFlat || 1)));
         const w = lb.w * PIECE_SCALE, h = lb.h * PIECE_SCALE;
         ctx.drawImage(lb.c, x - w / 2, by + bh - 1, w, h);
       }
