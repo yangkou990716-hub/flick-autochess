@@ -12,12 +12,12 @@
     ],
     // 難度等級（開局選）：敵人強化、扣血加重、開局血量；affixN 敵人詞綴數（affixSoft 只抽 soft）
     ascensions: [
-      { name: 'A0 新手', desc: '敵人生命/攻擊 -6%', threat: -0.06, lossAdd: 0, hp: 80, wrench: 'wrench' },
+      { name: 'A0 新手', desc: '敵人生命/攻擊 -6.5%', threat: -0.065, lossAdd: 0, hp: 80, wrench: 'wrench' },
       { name: 'A1', desc: '敵人生命/攻擊 -5%', threat: -0.05, lossAdd: 0, hp: 80, wrench: 'wrench' },
       { name: 'A2', desc: '敵人 -2%，敵人詞綴 1（溫和）', threat: -0.02, lossAdd: 0, hp: 80, affixN: 1, affixSoft: true, wrench: 'wrench' },
       { name: 'A3', desc: '敵人 +2%，戰敗多扣 2 血，敵人詞綴 1', threat: 0.02, lossAdd: 2, hp: 80, affixN: 1, wrench: 'wrench1' },
       { name: 'A4', desc: '敵人 +1%，戰敗多扣 2 血，敵人詞綴 2', threat: 0.01, lossAdd: 2, hp: 80, affixN: 2, wrench: 'wrench1' },
-      { name: 'A5 地獄', desc: '敵人 +1%，戰敗多扣 2 血，開局 75 血，敵人詞綴 3', threat: 0.01, lossAdd: 2, hp: 75, affixN: 3, wrench: 'wrench1' }
+      { name: 'A5 地獄', desc: '敵人 +4%，戰敗多扣 2 血，開局 75 血，敵人詞綴 3', threat: 0.04, lossAdd: 2, hp: 75, affixN: 3, wrench: 'wrench1' }
     ],
     nodeWeights: { battle: 4, encounter: 3, reward: 2, supply: 1 },
     nodeInfo: {
