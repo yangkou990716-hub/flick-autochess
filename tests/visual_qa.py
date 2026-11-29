@@ -31,6 +31,8 @@ AUDIT = r"""rootSelector => {
     const rect = el.getBoundingClientRect();
     const style = getComputedStyle(el);
     const clickable = el.matches(control);
+    if (el.matches('.choice') && style.overflowY === 'hidden' && el.scrollHeight > el.clientHeight)
+      issues.add(`clipped card ${el.scrollHeight}>${el.clientHeight} ${name(el)}`);
     if (clickable) {
       if (rect.width < 35.99 || rect.height < 35.99)
         issues.add(`target ${rect.width.toFixed(1)}×${rect.height.toFixed(1)} ${name(el)}`);
@@ -206,6 +208,13 @@ def visit(browser, base_url, size, output):
         snapshot("14-encounter", "#modalBox.pick-encounter")
         click("#modalBox [data-c]")
         page.wait_for_function("FA.debug().battle?.phase === 'aim'")
+        page.wait_for_function("""() => {
+          const canvas = document.querySelector('#cv');
+          const context = canvas.getContext('2d');
+          const x = Math.floor(canvas.width / 2);
+          const y = Math.floor(canvas.height / 2);
+          return context.getImageData(x, y, 1, 1).data[3] > 0;
+        }""")
         snapshot("15-battle", "#battle")
         for _ in range(100):
             if page.locator("#modalBox.res:visible").count():
