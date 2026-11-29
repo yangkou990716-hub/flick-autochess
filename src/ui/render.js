@@ -5,6 +5,7 @@
   const SND = (n, k) => n && FA.sound && FA.sound.play(n, k);
   const PIECE_SCALE = 1.3; // 只放大渲染，物理半徑維持 o.r。
   const TAU = Math.PI * 2, FONT = '-apple-system,"PingFang TC","Noto Sans TC",sans-serif';
+  const cutinQueue = [];
   const V = FA.view = { trails: {}, bolts: [], parts: [], texts: [], rings: [], flashes: [], decals: [], walls: [], fx: [], ripples: [], shake: 0, banner: null, cutin: null, edge: null, shrinkT: 0, chainShow: 0, chainN: 0, chainPulse: 0, screenFlash: 0 };
   let cv, ctx, W, H, RW, RH, VW, VH, dpr, S, CX, CY, bgCache = null, lastB = null, pillarCache = {}, battleArt = null;
   let aimPreview = null, fastFrames = 0, lastDraw = 0, labelWarmup = null;
@@ -81,7 +82,7 @@
     lastB = null;
     if (ctx) ctx.clearRect(0, 0, RW, RH);
     V.trails = {}; V.bolts = []; V.parts = []; V.texts = []; V.rings = []; V.flashes = []; V.decals = []; V.walls = []; V.fx = []; V.ripples = [];
-    V.shake = 0; V.hitstop = 0; V.banner = null; V.cutin = null; V.edge = null; V.shrinkT = 0; V.chainN = 0; V.chainShow = 0; V.chainPulse = 0; V.screenFlash = 0;
+    V.shake = 0; V.hitstop = 0; V.banner = null; V.cutin = null; cutinQueue.length = 0; V.edge = null; V.shrinkT = 0; V.chainN = 0; V.chainShow = 0; V.chainPulse = 0; V.screenFlash = 0;
     [dead, hpLag, spawnIn, ghosts, ripT, pHit, emitT, vis].forEach(o => { for (const k in o) delete o[k]; });
   };
   // 測試用：己方可彈棋子的螢幕座標
@@ -314,7 +315,7 @@
     const end = shotEnds.get(b.bodies);
     const boundary = end?.n === b.shotCount ? end.boundary : b.events.length;
     if (end) shotEnds.delete(b.bodies);
-    let impact = null;
+    let impact = null, firstUlt = true;
     for (let index = 0; index < b.events.length; index++) {
       const e = b.events[index], inShot = index < boundary;
       if (inShot && (e.t === 'bump' || e.t === 'pierce' || e.t === 'dodge' || (e.t === 'dmg' && e.kind === 'hit'))) impact = e;
@@ -361,9 +362,14 @@
       else if (e.t === 'ult') {
         const o = e.i == null ? caster : b.bodies[e.i], type = e.type || 'nova';
         SND('ult_' + (ULT[type] ? type : 'nova'));
-        V.cutin = { name: e.name, desc: e.desc, team: e.team, type, x: e.x, y: e.y, life: 1.45, max: 1.45,
+        const cutin = { name: e.name, desc: e.desc, team: e.team, type, x: e.x, y: e.y, life: 1.45, max: 1.45,
           portrait: o && bodyArt({ ...o, id: e.id || o.id }), unit: o && { ...o, id: e.id || o.id, hurt: 0, poison: null, stunned: false } };
-        if (fullFx()) V.hitstop = Math.max(V.hitstop, 0.14 * playbackRate());
+        if (firstUlt) {
+          firstUlt = false;
+          cutinQueue.length = 0;
+          V.cutin = cutin;
+          if (fullFx()) V.hitstop = Math.max(V.hitstop, 0.14 * playbackRate());
+        } else cutinQueue.push(cutin);
         ultBurst(b, o || { team: e.team }, type, e.x, e.y);
       }
       else if (e.t === 'ring') { sparks(e.x, e.y, '#7fd3ff', 10, 320); V.texts.push({ x: e.x, y: e.y - 22, txt: '加速！攻擊+20%', life: 0.8, max: 0.8, col: '#7fd3ff', size: 13, tier: 1, vy: 35 }); }
@@ -473,7 +479,7 @@
     for (const k in spawnIn) if ((spawnIn[k] -= dt) <= 0) delete spawnIn[k];
     for (const k in pHit) if ((pHit[k] -= dt) <= 0) delete pHit[k];
     const elapsed = dt / playbackRate();
-    if (V.cutin && (V.cutin.life -= elapsed) <= 0) V.cutin = null;
+    if (V.cutin && (V.cutin.life -= elapsed) <= 0) V.cutin = cutinQueue.shift() || null;
     if (record && (record.life -= elapsed) <= 0) record = null;
     if (fullFx() && koTime > 0) {
       // 播放迴圈既有的 hitstop 閘門交替略過畫格，模擬固定步長保持原樣。
