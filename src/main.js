@@ -640,13 +640,14 @@
     let best = null, bd = 1e9;
     av.forEach(o => { const d = Math.hypot(o.x - w.x, o.y - w.y); if (d < o.r + 36 && d < bd) { bd = d; best = o; } });
     if (!best) { const keep = av.find(o => o.i === ui.selIdx); best = keep || (av.length === 1 ? av[0] : null); if (best) tap.body = null; }
-    if (best) { drag = best.i; ui.selIdx = best.i; aimFrom = { x: w.x, y: w.y, onPiece: bd < 1e9 }; cv.setPointerCapture(e.pointerId); }
+    if (best) { drag = best.i; ui.selIdx = best.i; aimFrom = { x: w.x, y: w.y, cx: e.clientX, cy: e.clientY }; cv.setPointerCapture(e.pointerId); }
   });
   cv.addEventListener('pointermove', e => {
     if (drag == null) return;
-    const w = ptr(e), o = battle.bodies[drag], ox = aimFrom && !aimFrom.onPiece ? aimFrom.x : o.x, oy = aimFrom && !aimFrom.onPiece ? aimFrom.y : o.y, vx = ox - w.x, vy = oy - w.y, len = Math.hypot(vx, vy);
+    // 一律以「手指按下的點」為彈弓中心（不是棋子中心），力道看手指在螢幕上拉了多遠：拉約 100px 就滿力。棋子貼牆、靠螢幕邊也拉得滿
+    const w = ptr(e), vx = aimFrom.x - w.x, vy = aimFrom.y - w.y, sl = Math.hypot(e.clientX - aimFrom.cx, e.clientY - aimFrom.cy);
     const was = ui.aim && ui.aim.power >= C.fullPowerAt;
-    ui.aim = len < 12 ? null : { idx: drag, angle: Math.atan2(vy, vx), power: Math.min(1, len / 140) };
+    ui.aim = sl < 10 ? null : { idx: drag, angle: Math.atan2(vy, vx), power: Math.min(1, sl / 100) };
     if (ui.aim && ui.aim.power >= C.fullPowerAt && !was) vib(20);
   });
   // 短按＝看資訊（不彈射）；拖曳＝彈射
