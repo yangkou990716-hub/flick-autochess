@@ -18,7 +18,7 @@
   FA.DATA.traits = {
     blast: { name: '爆破', color: '#ff6b3d', tiers: [{ n: 2, mods: { blastMul: 0.1 }, lottery: LOT.blast2 }, { n: 4, mods: { blastMul: 0.24 }, lottery: LOT.blast4 }, { n: 6, mods: { blastMul: 0.45, atkPct: 0.08 }, lottery: LOT.blast6 }] },
     magnet: { name: '磁力', color: '#6b8cff', tiers: [{ n: 2, mods: { pullMul: 0.3, atkPct: 0.1 }, lottery: LOT.magnet2 }, { n: 4, mods: { pullMul: 0.6, atkPct: 0.06 }, lottery: LOT.magnet4 }] },
-    wall: { name: '鐵壁', color: '#7fbf5a', tiers: [{ n: 2, mods: { shieldPct: 0.1 } }, { n: 4, mods: { shieldPct: 0.1, hpPct: 0.02 } }, { n: 6, mods: { shieldPct: 0.2 } }] },
+    wall: { name: '鐵壁', color: '#7fbf5a', tiers: [{ n: 2, mods: { shieldPct: 0.1 } }, { n: 4, mods: { shieldPct: 0.07, hpPct: 0.02 } }, { n: 6, mods: { shieldPct: 0.12 } }] },
     swift: { name: '疾風', color: '#7fe3ff', tiers: [{ n: 2, mods: { speedPct: 0.05, atkPct: 0.06 } }, { n: 4, mods: { speedPct: 0.06, atkPct: 0.12 } }] },
     heavy: { name: '重裝', color: '#b08d57', tiers: [{ n: 2, mods: { massPct: 0.2, hpPct: 0.1 } }, { n: 4, mods: { massPct: 0.35, hpPct: 0.16 } }] },
     toxic: { name: '毒素', color: '#9ccc65', tiers: [{ n: 2, mods: { poisonMul: 1.0, hpPct: 0.17 } }, { n: 3, mods: { poisonMul: 1.1, hpPct: 0.13 } }] },
@@ -31,7 +31,7 @@
       tiers: [{ n: 2, mods: { dodge: 0.07 } }, { n: 4, mods: { dodge: 0.075 } }] },
     // ---- 第八輪擴充 ----：神技（高操作上限）：只有「技巧觸發」（甜蜜點、正中、花式、節奏 4 層、引爆、分身）時才有加成
     finesse: { name: '神技', color: '#ffd740', beats: ['heavy'], weakTo: ['shade', 'magnet'], why: '精準一擊能把重裝的大塊頭當母球打飛、連撞；但閃避會讓瞄好的那一下落空，被吸附也會打亂算好的路線',
-      tiers: [{ n: 2, mods: { skillDmg: 0.15 } }, { n: 4, mods: { skillDmg: 0.45, skillEn: 20 } }] }
+      tiers: [{ n: 2, mods: { skillDmg: 0.15 } }, { n: 4, mods: { skillDmg: 0.45, skillEn: 20, hpPct: 0.05 } }] }
   };
   // 大招：角色依第一個羈絆決定（units 可用 ult 欄位覆蓋）
   FA.DATA.traitUlt = { blast: 'nova', magnet: 'vortex', wall: 'bulwark', swift: 'phase', heavy: 'quake', toxic: 'plague', bounce: 'ricochet', mech: 'overdrive', snipe: 'deadeye', shade: 'eclipse' };
