@@ -209,7 +209,7 @@
 
   function drawCutin(c) {
     const U = ULT[c.type] || ULT0, age = c.max - c.life;
-    const foe = c.team !== 0, width = Math.min(360, W - 24), height = 62;
+    const foe = c.team !== 0, width = Math.min(360, W - 24), height = 106;
     const slide = fullFx() ? Math.pow(1 - Math.min(1, age / 0.13), 3) : 0;
     const x = W / 2 + slide * width * (foe ? 1 : -1);
     const y = V.rot ? RH * 0.27 : RH * 0.32;
@@ -233,8 +233,13 @@
       else if (FA.sprites) FA.sprites.draw(ctx, c.unit, px, 0, 19, 0, null, true);
       ctx.restore();
     } else outTextC(U.icon, px, 8, 21, U.c2, 3);
-    outTextC(foe ? '敵方大招' : '我方大招', 22, -8, 12, U.c2, 3);
-    outTextC(c.name, 22, 19, 24, '#fff', 5);
+    outTextC(foe ? '敵方大招' : '我方大招', 32, -30, 12, U.c2, 3);
+    outTextC(c.name, 32, -5, 23, '#fff', 4);
+    if (c.desc) {
+      const maxChars = Math.max(9, Math.floor((width - 80) / 12));
+      const rows = c.desc.match(new RegExp('.{1,' + maxChars + '}', 'g'));
+      rows.forEach((line, i) => outTextC(line, 32, 14 + i * 14, 12, '#fff', 3));
+    }
     ctx.restore();
   }
 
@@ -354,10 +359,10 @@
       else if (e.t === 'heal') { SND('heal'); V.texts.push({ x: e.x, y: e.y - 22, txt: '+治療', life: 0.9, max: 0.9, col: '#7f7', size: 14, tier: 1, vy: 35 }); burst(e.x, e.y, '#7f7', 10, 120, { k: 'plus', vy: -60, drag: 0.94 }); }
       else if (e.t === 'revive') { SND('revive'); V.banner = { txt: '復活！', life: 1.1, max: 1.1, col: '#fff3c4' }; burst(e.x, e.y, '#fff3c4', 30, 300, { add: true }); ring(e.x, e.y, 90, '#fff3c4', 0.6); }
       else if (e.t === 'ult') {
-        const o = caster, type = o?.ultOn || o?.ultType || 'nova';
-        SND('ult_' + type);
-        V.cutin = { name: e.name, team: e.team, type, x: e.x, y: e.y, life: 0.6, max: 0.6,
-          portrait: o && bodyArt(o), unit: o && { ...o, hurt: 0, poison: null, stunned: false } };
+        const o = e.i == null ? caster : b.bodies[e.i], type = e.type || 'nova';
+        SND('ult_' + (ULT[type] ? type : 'nova'));
+        V.cutin = { name: e.name, desc: e.desc, team: e.team, type, x: e.x, y: e.y, life: 1.45, max: 1.45,
+          portrait: o && bodyArt({ ...o, id: e.id || o.id }), unit: o && { ...o, id: e.id || o.id, hurt: 0, poison: null, stunned: false } };
         if (fullFx()) V.hitstop = Math.max(V.hitstop, 0.14 * playbackRate());
         ultBurst(b, o || { team: e.team }, type, e.x, e.y);
       }
@@ -512,7 +517,7 @@
     ['磁極女王', 'magnet-queen'], ['冰霜巨獸', 'frost-beast'],
     ['分裂巨像', 'split-colossus'], ['雷霆君王', 'thunder-king']
   ]);
-  const BOLT_ART = 'icons/bolt.png', BOSS_ICON = 'icons/skull.png';
+  const BOSS_ICON = 'icons/skull.png';
   const PILLAR_ART = { ring: 'arena/pillar-swim-ring-top.png', spike: 'arena/pillar-spikes-top.png' }; // 俯視版
   const arenaArt = boss => 'arena/' + (boss ? 'arena-boss-dusk-top' : 'arena-riviera-top') + '.png'; // 正上方俯視版：戰場轉 90° 也不會歪
   const images = new Map();
@@ -555,7 +560,7 @@
 
   function preloadBattleArt(b) {
     const boss = b.bodies.some(o => o.boss);
-    const paths = [BOLT_ART, arenaArt(boss), ...b.bodies.map(bodyArt)];
+    const paths = [arenaArt(boss), ...b.bodies.map(bodyArt)];
     if (boss) paths.push(BOSS_ICON);
     for (const p of b.pillars || []) paths.push(PILLAR_ART[p.kind]);
     // 先啟動所有請求，再檢查有沒有仍在載入的圖片。
@@ -1189,7 +1194,7 @@
         if (o.ab.type === 'rhythm' && o.stacks) outTextC('♪' + o.stacks, x - r * 0.9, y - r * 0.9, 13, o.stacks >= o.ab.boomAt ? '#ffd740' : '#fff', 3);
         if (o.ab.type === 'sweetSpot' && sel && aimO !== o) outTextC('🎯', x + r * 0.9, y - r * 0.9, 12, '#fff', 3);
       }
-      const UM = FA.DATA.config.ult.max, en = Math.min(1, (o.energy || 0) / UM), full = en >= 1 && !o.temp && !o.ultOn, foe = o.team !== 0, pul = 0.5 + 0.5 * Math.sin(t * 7 + o.i);
+      const UM = FA.DATA.config.ult.max, en = Math.min(1, (o.energy || 0) / UM), full = !o.ultOn && FA.battle.ultReady(b, o), foe = o.team !== 0, pul = 0.5 + 0.5 * Math.sin(t * 7 + o.i);
       const ecol = foe ? '255,70,90' : '255,215,80';
       if (full && !quiet) { const R2 = r * (1.8 + pul * 0.3); ctx.globalAlpha = (0.3 + pul * 0.3) / 0.6; ctx.drawImage(glowSprite(ecol), x - R2, y - R2, R2 * 2, R2 * 2); ctx.globalAlpha = 1; }
       if (!quiet && o.ultOn === 'phase') { const tr = V.trails[o.i] || []; ctx.save(); for (let j = tr.length - 3, n = 0; j >= 0 && n < 3; j -= 3, n++) { ctx.globalAlpha = 0.28 - n * 0.08; const q = upPt(x, y, CX + tr[j][0] * S, CY + tr[j][1] * S); drawPiece(o, q[0], q[1], r, t); } ctx.restore(); ctx.globalAlpha = 1; }
@@ -1205,7 +1210,12 @@
         }
         if (Math.abs(v.q) > 0.004) { ctx.rotate(v.ang + RA()); ctx.scale(1 - v.q, 1 + v.q * 0.65); ctx.rotate(-v.ang - RA()); }
         if (r !== baseR) ctx.scale(r / baseR, r / baseR); // 復活彈出：縮放畫固定半徑（sprites 依半徑快取，半徑每幀變會一直重建）
-        drawPiece(o, 0, 0, baseR, t); ctx.restore();
+        if (o.ultArrow) {
+          ctx.strokeStyle = '#ffdb8c'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0);
+          ctx.lineTo(r * 0.35, -r * 0.55); ctx.moveTo(r, 0); ctx.lineTo(r * 0.35, r * 0.55); ctx.stroke();
+        } else drawPiece(o, 0, 0, baseR, t);
+        ctx.restore();
       }
       if (si && fullFx()) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = si / 0.7; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.restore(); }
       if (!o.temp && !o.boss || o.boss) { // 能量環
@@ -1218,9 +1228,8 @@
             for (let j = 0; j < 2; j++) { const a = (sd * 0.37 + j * 3.1) % TAU, a2 = a + 0.9, R1 = r + 3; ctx.strokeStyle = `rgba(${ecol},0.6)`; ctx.lineWidth = 3; lightning(x + Math.cos(a) * R1, y + Math.sin(a) * R1, x + Math.cos(a2) * R1, y + Math.sin(a2) * R1, sd + j * 31, r * 0.5); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.stroke(); }
             ctx.restore();
           }
-          const by = y - r - 10 + Math.sin(t * 5 + o.i) * 2, bolt = images.get(BOLT_ART)?.image;
-          if (bolt) ctx.drawImage(bolt, x - (foe ? 18 : 9), by - 9, 18, 18);
-          if (foe) outTextC('大招', x + (bolt ? 8 : 0), by, 11, '#ff8a9a', 3);
+          const name = FA.battle.ultFor(o).name;
+          outTextC(name, Math.max(38, Math.min(W - 38, x)), y - r - 10, 12, fc, 3);
         } else { ctx.strokeStyle = o.ultOn ? (ULT[o.ultOn] || ULT0).col : foe ? '#ff9a7a' : '#7fd8ff'; ctx.beginPath(); ctx.arc(x, y, r + 3, -Math.PI / 2, -Math.PI / 2 + TAU * (o.ultOn ? 1 : en)); ctx.stroke(); }
       }
       if (o.shield > 0) { // 護盾泡泡

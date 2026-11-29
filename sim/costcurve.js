@@ -4,7 +4,7 @@
 // 3) 同角色升星：以同一名前台角色做 3 星對 2 星單挑，3 星方交替置於左右側
 // CFG='{...}' 暫時覆蓋 config（同 simulate.js）；ONLY=1 只跑第 1 部分、ONLY=2 只跑第 2、3 部分
 const path = require('path');
-['data/config', 'data/units', 'data/traits', 'data/items', 'data/enemies', 'data/run', 'src/core/battle', 'src/core/ai', 'src/core/run']
+['data/config', 'data/units', 'data/ults', 'data/traits', 'data/items', 'data/enemies', 'data/run', 'src/core/battle', 'src/core/ai', 'src/core/run']
   .forEach(f => require(path.join(__dirname, '..', f + '.js')));
 const FA = globalThis.FA, D = FA.DATA;
 if (process.env.CFG) { const o = JSON.parse(process.env.CFG); for (const k in o) D.config[k] = (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) ? Object.assign({}, D.config[k], o[k]) : o[k]; }
@@ -21,7 +21,7 @@ function rnd() {
 function play(A, B) {
   const b = FA.battle.create({ pFront: A.front, pBack: A.back, eFront: B.front, eBack: B.back, seed: FA.rng.int(rs, 1e9), eExt: {}, rules: [] });
   let g = 0;
-  while (b.phase !== 'over' && g++ < 40) { const ch = FA.ai.choose(b, b.turn, diff, b.rng); if (!ch) break; FA.battle.launch(b, ch.idx, ch.angle, ch.power, ch.ult, ch.tap); FA.battle.runShot(b); FA.battle.endShot(b); b.events = []; }
+  while (b.phase !== 'over' && g++ < 40) { const ch = FA.ai.choose(b, b.turn, diff, b.rng); if (!ch) break; FA.battle.launch(b, ch.idx, ch.angle, ch.power, undefined, ch.tap); FA.battle.runShot(b); FA.battle.endShot(b); b.events = []; }
   return b.winner;
 }
 // 兩邊輪流當 A，抵銷先手

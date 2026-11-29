@@ -1,8 +1,8 @@
 // 完整跑局（AI 代打雙方）：node sim/fullrun.js [每難度局數=5] [起始 seed=1]｜LV=0,1 只跑指定難度｜V=1 印每局｜STAT=1 印投資策略／環境／首領統計
 // CFG='{...}' 暫時覆蓋 config（同 simulate.js）｜OUT=x.json 輸出原始統計（給 sim/fullrun_merge.js 合併）
-// 商店：依羈絆／費用／星級估值自動買、刷新、升級、上陣、裝備武器、開武裝箱；選項隨機；戰鬥用 FA.ai 代打（launch 傳 ult）
+// 商店：依羈絆／費用／星級估值自動買、刷新、升級、上陣、裝備武器、開武裝箱；選項隨機；戰鬥用 FA.ai 代打
 const path = require('path'), N = +process.argv[2] || 5, root = path.join(__dirname, '..'), S0 = +process.argv[3] || 1;
-['data/config', 'data/units', 'data/traits', 'data/items', 'data/enemies', 'data/run', 'src/core/battle', 'src/core/ai', 'src/core/run'].forEach(f => require(path.join(root, f + '.js')));
+['data/config', 'data/units', 'data/ults', 'data/traits', 'data/items', 'data/enemies', 'data/run', 'src/core/battle', 'src/core/ai', 'src/core/run'].forEach(f => require(path.join(root, f + '.js')));
 const FA = globalThis.FA, D = FA.DATA, RUN = FA.run, B = FA.battle, C = D.config;
 if (process.env.CFG) { const o = JSON.parse(process.env.CFG); for (const k in o) C[k] = (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) ? Object.assign({}, C[k], o[k]) : o[k]; }
 const ST = { strat: {}, env: {}, boss: {}, opener: {} }, recS = (k, key, w, a) => { const o = ST[k][key] = ST[k][key] || { n: 0, w: 0, exp: 0 }; o.n++; if (w) o.w++; (o.as = o.as || []).push(a); };
@@ -69,8 +69,8 @@ function fight(r) {
     const ch = FA.ai.choose(b, b.turn, b.turn === 0 ? PLAYER : diff, b.rng);
     thinks.push(Number(process.hrtime.bigint() - t0) / 1e6);
     if (!ch) { console.error('NULL', JSON.stringify({ turn: b.turn, moves: b.moves, round: b.round, phase: b.phase, reward: r.enemy.reward, boss: r.enemy.boss, alive: b.bodies.map(o => [o.team, o.alive, o.down, o.stunned, o.acted, !!o.temp]) })); throw new Error('AI 回傳 null 但戰鬥未結束'); }
-    if (!B.launch(b, ch.idx, ch.angle, ch.power, ch.ult)) throw new Error('launch 失敗');
-    if (b.bodies[ch.idx].ultOn) ults++;
+    if (!B.launch(b, ch.idx, ch.angle, ch.power)) throw new Error('launch 失敗');
+    ults += b.events.filter(e => e.t === 'ult').length;
     shots++;
     B.runShot(b); B.endShot(b); b.events = [];
   }
