@@ -127,7 +127,7 @@
   function choiceCard(type, id) {
     if (type === 'carrier' || type === 'armory') return extraCard(type, id); // ---- 道具 ---- / ---- 補給 ----
     if (type === 'opener') { const o = RD.openers[id]; return `<b>${o.name}</b><br>${o.desc}`; }
-    if (type === 'env') { const o = RD.envs[id]; return `<div class="ce"><span class="ce-ic">🌐</span><b class="ce-n">${o.name}</b><span class="ce-d">${o.desc}</span></div>`; }
+    if (type === 'env') { const o = RD.envs[id]; return `<div class="ce"><span class="ce-ic">${FA.gi(ENV_IC[id] || 'globe')}</span><b class="ce-n">${o.name}</b><span class="ce-d">${o.desc}</span></div>`; }
     if (type === 'supply') { const o = RD.supplies[id]; return `<div class="ce"><span class="ce-ic">📦</span><b class="ce-n">${o.name}</b><span class="ce-d">${o.desc}</span></div>`; }
     if (type === 'encounter') {
       const e = RD.encounter[id], w = e.reward;
@@ -136,8 +136,8 @@
     if (type === 'path') { const o = RD.nodeInfo[id]; return `${nodeIcon(id, 'node-ic', '')}<div><b>${o.name}</b><br>${o.desc}</div>`; }
     if (type === 'strategy') {
       const o = RD.strategies[id], T = RD.tiers[o.tier];
-      return `<span class="tier">${T.name}</span><b>${o.name}</b><br>${o.desc}` +
-        (T.threat ? `<br><span class="threat">之後敵人生命/攻擊 +${pct(T.threat)}${T.extraEnemy ? `、多 ${T.extraEnemy} 隻` : ''}</span>` : '');
+      return `<div class="ce"><span class="tier">${T.name}</span><span class="ce-ic">${FA.gi('medal')}</span><b class="ce-n">${o.name}</b><span class="ce-d">${o.desc}</span>` +
+        (T.threat ? `<span class="threat">之後敵人生命/攻擊 +${pct(T.threat)}${T.extraEnemy ? `、多 ${T.extraEnemy} 隻` : ''}</span>` : '') + '</div>';
     }
   }
   // ---- 畫面 ----：節點圖示、位面地圖列、選擇卡材質

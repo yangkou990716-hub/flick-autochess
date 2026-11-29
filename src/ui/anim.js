@@ -9,7 +9,7 @@
     if (!el || reduce()) return;
     const r = el.getBoundingClientRect(); if (!r.width) return;
     const f = document.createElement('div');
-    f.className = 'fx-float ' + cls; f.textContent = txt;
+    f.className = 'fx-float ' + cls + (r.top < 70 ? ' fx-down' : ''); f.textContent = txt; // 靠頂端的（血量）往下飄，免得飄出畫面
     f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = (r.top + r.height / 2) + 'px';
     document.body.appendChild(f); setTimeout(() => f.remove(), 1100);
   }
