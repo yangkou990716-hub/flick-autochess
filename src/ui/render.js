@@ -1065,6 +1065,11 @@
     drawZones(b, t);
     drawPillars(b, t, dt);
 
+    // 已選的己方棋子（輪到我方、還沒拖）：轉動的虛線圈，提示「在哪裡拖都可以瞄準它」
+    if (!ui.aim && ui.selIdx != null && b.phase === 'aim' && b.turn === 0) {
+      const so = b.bodies[ui.selIdx];
+      if (so && so.alive && FA.battle.avail(b, 0).includes(so)) { ctx.save(); ctx.strokeStyle = "#fff6"; ctx.lineWidth = 2.5; ctx.setLineDash([6, 5]); ctx.lineDashOffset = -t * 20; ctx.beginPath(); ctx.arc(so.x, so.y, so.r * (typeof PIECE_SCALE === 'number' ? PIECE_SCALE : 1) + 8, 0, TAU); ctx.stroke(); ctx.restore(); }
+    }
     // 瞄準線
     let aimO = null;
     if (ui.aim) {

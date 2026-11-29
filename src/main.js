@@ -388,14 +388,22 @@
       if (sel && sel.cs != null) { const ci = sel.cs; sel = null; if (u) return applyCons(ci, loc); renderShop(); return; } // ---- 道具 ----
       if (sel && sel.item != null) { if (u) { const r = RUN.equip(run, sel.item, loc); sel = null; if (!r) { renderShop(); return flash('最多 3 件裝備'); } if (r === 'combine') { renderShop(); save(); return flash('合成進階裝備！'); } } }
       else if (sel && sel.wp != null) { if (u) { RUN.equipWeapon(run, sel.wp, loc); sel = null; } }
+      else if (u && lastTap && lastTap.zone === loc.zone && lastTap.i === loc.i && performance.now() - lastTap.t < 380) { // 連點兩下：備戰區→前台（滿了放後台）、場上→備戰區
+        lastTap = null; sel = null;
+        const empty = z => [...document.querySelectorAll(`#shop [data-z="${z}"]`)].map(el => +el.dataset.i).find(i => !RUN.unitAt(run, { zone: z, i }));
+        const zs = loc.zone === 'bench' ? ['front', 'back'] : ['bench'];
+        let done = false; for (const z of zs) { const i = empty(z); if (i != null && RUN.move(run, loc, { zone: z, i })) { done = true; break; } }
+        if (!done) { renderShop(); return flash(loc.zone === 'bench' ? '上場人數已滿' : '備戰區已滿'); }
+      }
       else if (sel && sel.zone) { if (!(sel.zone === loc.zone && sel.i === loc.i) && !RUN.move(run, sel, loc)) { const m = moveFail(sel, loc); sel = null; renderShop(); return flash(m); } sel = null; }
       else if (u) sel = loc;
+      if (u) lastTap = lastTap === null && !sel ? null : { zone: loc.zone, i: loc.i, t: performance.now() };
     }
     renderShop(); save();
   });
 
   // ---------- 商店拖曳／長按（pointer events；短按仍走上面的 click）----------
-  let pd = null, noClickUntil = 0;
+  let pd = null, noClickUntil = 0, lastTap = null;
   $('shop').addEventListener('contextmenu', e => e.preventDefault());
   $('shop').addEventListener('click', e => { if (performance.now() < noClickUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
   // 按下：角色／商店卡片／裝備／道具都可拖。移動超過 8px 立刻拖；角色、裝備長按 0.3 秒「拿起來」（不用移動）；商店卡片長按看詳細
@@ -618,7 +626,7 @@
   // ---------- 戰鬥 ----------
   const cv = $('cv'); V.init(cv);
   const ptr = e => V.toWorld(e.clientX, e.clientY);
-  let tap = null, binfoT = 0;
+  let tap = null, binfoT = 0, aimFrom = null;
   cv.addEventListener('pointerdown', e => {
     if (paused || !battle || tutOn) return;
     const w = ptr(e);
@@ -627,13 +635,16 @@
     if (!tap.body) hideBInfo();
     if (battle.phase === 'aim' && battle.turn === 1 && !tap.body) { if (!ai) ai = { t: 0, c: null }; ai.ff = true; } // 敵方瞄準：點空白快轉
     if (battle.phase !== 'aim' || battle.turn !== 0) return;
+    // 操作放寬：按到己方可動棋子附近（半徑＋36）就選它；沒按到但已選過一隻／只剩一隻能動，就在任何地方拖都能瞄準（彈弓相對拖曳）
+    const av = FA.battle.avail(battle, 0).filter(o => o.alive && !o.temp && o.team === 0);
     let best = null, bd = 1e9;
-    battle.bodies.forEach(o => { if (o.alive && !o.temp && o.team === 0 && FA.battle.avail(battle, 0).includes(o)) { const d = Math.hypot(o.x - w.x, o.y - w.y); if (d < o.r + 22 && d < bd) { bd = d; best = o; } } });
-    if (best) { drag = best.i; cv.setPointerCapture(e.pointerId); }
+    av.forEach(o => { const d = Math.hypot(o.x - w.x, o.y - w.y); if (d < o.r + 36 && d < bd) { bd = d; best = o; } });
+    if (!best) { const keep = av.find(o => o.i === ui.selIdx); best = keep || (av.length === 1 ? av[0] : null); if (best) tap.body = null; }
+    if (best) { drag = best.i; ui.selIdx = best.i; aimFrom = { x: w.x, y: w.y, onPiece: bd < 1e9 }; cv.setPointerCapture(e.pointerId); }
   });
   cv.addEventListener('pointermove', e => {
     if (drag == null) return;
-    const w = ptr(e), o = battle.bodies[drag], vx = o.x - w.x, vy = o.y - w.y, len = Math.hypot(vx, vy);
+    const w = ptr(e), o = battle.bodies[drag], ox = aimFrom && !aimFrom.onPiece ? aimFrom.x : o.x, oy = aimFrom && !aimFrom.onPiece ? aimFrom.y : o.y, vx = ox - w.x, vy = oy - w.y, len = Math.hypot(vx, vy);
     const was = ui.aim && ui.aim.power >= C.fullPowerAt;
     ui.aim = len < 12 ? null : { idx: drag, angle: Math.atan2(vy, vx), power: Math.min(1, len / 140) };
     if (ui.aim && ui.aim.power >= C.fullPowerAt && !was) vib(20);
@@ -656,7 +667,7 @@
   }
   function showBInfo(o) {
     const U = D.units[o.id], B = o.boss ? (mode === 'duel' ? null : RUN.bossInfo(run)) : null;
-    let h = `<b style="color:${o.team === 0 ? '#5cf' : '#f77'}">${o.team === 0 ? '我方' : '敵方'}・${o.name}${o.star > 1 ? ' ' + '★'.repeat(o.star) : ''}</b>　❤ ${Math.ceil(o.hp)}/${Math.round(o.maxHp)}　⚔ ${Math.round(o.atk)}${o.shield > 0 ? `　🛡 ${Math.round(o.shield)}` : ''}<br>`;
+    let h = `<b style="color:${o.team === 0 ? '#5cf' : '#f77'}">${o.team === 0 ? '我方' : '敵方'}・${o.name}${o.star > 1 ? ' ' + '★'.repeat(o.star) : ''}</b>　❤ ${Math.ceil(o.hp)}/${Math.round(o.maxHp)}　⚔ ${Math.round(o.atk * (C.hitFlat || 1))}${o.shield > 0 ? `　🛡 ${Math.round(o.shield)}` : ''}<br>`;
     const st = [];
     if (o.stunned) st.push('<span style="color:#8df">❄ 冰凍：這回合不能彈射</span>');
     if (o.poison) st.push(`<span style="color:#9ccc65">☠ 中毒：每回合 ${Math.round(o.poison.dmg)} 傷害，剩 ${o.poison.turns} 回合</span>`);
