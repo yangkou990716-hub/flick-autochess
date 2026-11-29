@@ -183,6 +183,80 @@ def visit(browser, base_url, size, output):
           return saved;
         }""", SAVE)
 
+        # Load a shop with one owned copy and two more available to buy.
+        unit, trait = page.evaluate("""([key, baseline]) => {
+          const {run} = baseline;
+          const {units} = FA.DATA;
+          const id = FA.run.shopIds().find(id => units[id].role !== 'back' && units[id].traits.length);
+          const trait = units[id].traits[0];
+          const match = FA.run.shopIds().find(other => other !== id && units[other].traits.includes(trait));
+          const other = FA.run.shopIds().find(other => !units[other].traits.includes(trait));
+          run.front.fill(null);
+          run.back.fill(null);
+          run.bench.fill(null);
+          run.front[0] = {id, uid: run.uid++, star: 1, items: [], weapon: null};
+          run.shop = [id, id, match, other, other];
+          run.gold = 20;
+          delete run.track;
+          FA.ui.toTitle();
+          localStorage.setItem(key, JSON.stringify(baseline));
+          return [id, trait];
+        }""", [SAVE, baseline])
+        click("#btnCont")
+        assert page.evaluate("FA.debug().run.track") == []
+        if page.locator("#shopDrawer.hidden").count():
+            click("#bShop")
+        click(f'#traits [data-track="{trait}"]')
+        assert page.locator("#traits .trait-row").first.locator("[data-tr]").get_attribute("data-tr") == trait
+        assert "到下一階" in page.locator("#traits .trait-progress").first.inner_text()
+        assert page.locator("#shopRow .tracked-card").count() == 3
+        assert page.locator('#shopRow [data-b="0"] .owned-badge').inner_text() == "已有 1/3"
+        snapshot("shop-tracked", "#shop")
+
+        click('#shopRow [data-b="0"]')
+        upgrade = page.locator('#shopRow [data-b="1"]')
+        upgrade.hover()
+        assert upgrade.locator(".star-badge").inner_text() == "★ 可升星"
+        assert page.locator(f'#shop .slot.matching-copy[data-unit="{unit}"]').count() == 2
+        snapshot("shop-upgrade", "#shop")
+        click('#shopRow [data-b="1"]')
+        assert page.evaluate("FA.debug().run.front[0].star") == 2
+
+        click(f'#traits [data-tr="{trait}"]')
+        assert page.locator("#modalBox.trait-shop-view .trait-detail").is_visible()
+        click('#modalBox [aria-label="關閉羈絆詳情"]')
+        assert page.locator("#modal").is_hidden()
+        page.wait_for_function("!history.state?.flickTraitDetail")
+        click("#bCodexIn")
+        click(f'#modalBox [data-ct="{trait}"]')
+        assert page.locator("#modalBox [data-detail-track]").get_attribute("aria-pressed") == "true"
+        snapshot("codex-traits", "#modalBox")
+
+        page.go_back()
+        assert page.locator("#modalBox .trait-detail[data-trait]").count() == 0
+        assert page.locator("#modalBox .trait-list").is_visible()
+        others = page.locator(f'#modalBox [data-ct]:not([data-ct="{trait}"])')
+        second = others.nth(0).get_attribute("data-ct")
+        others.nth(0).click()
+        click("#modalBox [data-detail-track]")
+        assert page.evaluate("FA.debug().run.track") == [trait, second]
+        others.nth(1).click()
+        assert page.locator("#modalBox [data-detail-track]").is_disabled()
+        page.locator("#modal").click(position={"x": 1, "y": 1})
+        assert page.locator("#modalBox .trait-detail[data-trait]").count() == 0
+        page.wait_for_function("!history.state?.flickTraitDetail")
+        click(f'#modalBox [data-ct="{second}"]')
+        click("#modalBox [data-detail-track]")
+        click('#modalBox [aria-label="返回"]')
+        assert page.locator("#modalBox .trait-detail[data-trait]").count() == 0
+        page.wait_for_function("!history.state?.flickTraitDetail")
+        click("#modalBox [data-close]")
+        page.reload()
+        click("#btnCont")
+        assert page.evaluate("FA.debug().run.track") == [trait]
+        click(f'#traits [data-track="{trait}"]')
+        assert page.evaluate("FA.debug().run.track") == []
+
         def enter_node(step):
             # Use a valid saved run to reach later nodes independently of battle outcomes.
             page.evaluate("""([key, baseline, step]) => {

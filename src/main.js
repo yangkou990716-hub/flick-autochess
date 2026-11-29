@@ -53,11 +53,29 @@
     } else if (!(s.run = RUN.migrate(s.run))) return null;
     const runs = s.hs ? s.hs.players.map(p => p.run) : [s.run];
     runs.forEach(r => {
+      r.track = trackedTraits(r);
       if (r.over && !r.meta) r.meta = { achievements: [], unlocks: [], legacyComplete: true };
     });
     if (s.battle && !RUN.battleOk(s.battle)) { s.battle = null; s.dropped = true; }
     if (s.bst && typeof s.bst !== 'object') s.bst = null;
     return s;
+  }
+  const TRACK_LIMIT = 2;
+  const trackedTraits = r => Array.isArray(r?.track)
+    ? [...new Set(r.track.filter(id => typeof id === 'string' && Object.hasOwn(D.traits, id)))].slice(0, TRACK_LIMIT)
+    : [];
+  const pin = '<span class="trait-pin-icon" aria-hidden="true">📌</span>';
+  const canTrackTraits = () => screen === 'shop' && !!run;
+  function toggleTrait(id) {
+    if (!canTrackTraits() || lgHost?.locked()) return;
+    const track = trackedTraits(run);
+    const index = track.indexOf(id);
+    if (index >= 0) track.splice(index, 1);
+    else if (track.length < TRACK_LIMIT) track.push(id);
+    else return;
+    run.track = track;
+    save();
+    renderShop();
   }
   const clearSave = () => { try { localStorage.removeItem(KEY); } catch (e) { } };
 
@@ -80,9 +98,8 @@
   const modsText = m => Object.entries(m || {}).map(([k, v]) => MT[k] ? MT[k](v) : '').filter(Boolean).join('、');
   const itemText = it => `${D.items[it.id].icon}${D.items[it.id].name}（${D.items[it.id].addTrait ? D.traits[D.items[it.id].addTrait].name + '羈絆 +1、' : ''}${modsText(it.rolls)}）`;
   // ---- 羈絆抽獎 ／ 陣營 ／ 徽章 ---- 文字
-  const lotText = L => { if (!L) return ''; const LR = D.lotteryRules, tot = L.pool.reduce((a, p) => a + p[1], 0); return `<span style="color:#ffd54f">🎰 每次${LR.onName[L.on]}抽獎：</span>` + L.pool.map(p => `${p[0] === 'dmg' ? LR.name.dmg + '+' + pct(p[2]) : LR.name[p[0]]} ${Math.round(p[1] / tot * 100)}%`).join('、'); };
-  const tierLine = t => `${t.n}：${modsText(t.mods)}${t.lottery ? '<br>　' + lotText(t.lottery) : ''}`;
-  const counterLine = T => (T.beats || T.weakTo) ? `<br><span class="lbl">⚔ 剋制：${(T.beats || []).map(k => D.traits[k].name).join('、') || '—'}｜被剋：${(T.weakTo || []).map(k => D.traits[k].name).join('、') || '—'}${T.why ? '（' + T.why + '）' : ''}</span>` : '';
+  const lotText = L => { if (!L) return ''; const LR = D.lotteryRules, tot = L.pool.reduce((a, p) => a + p[1], 0); return `<span class="trait-lottery">🎰 每次${LR.onName[L.on]}抽獎：</span>` + L.pool.map(p => `${p[0] === 'dmg' ? LR.name.dmg + '+' + pct(p[2]) : LR.name[p[0]]} ${Math.round(p[1] / tot * 100)}%`).join('、'); };
+  const counterLine = T => (T.beats || T.weakTo) ? `<p class="trait-counter">⚔ 剋制：${(T.beats || []).map(k => D.traits[k].name).join('、') || '—'}｜被剋：${(T.weakTo || []).map(k => D.traits[k].name).join('、') || '—'}${T.why ? '（' + T.why + '）' : ''}</p>` : '';
   const FAC = D.factions || {};
   // 色盲友善：每個羈絆配圖示，介面不只靠顏色區分（新羈絆沒列到就用 ◆）
   const TRAIT_IC = { blast: '💥', magnet: '🧲', wall: '🧱', swift: '💨', heavy: '🪨', toxic: '🦠', mech: '⚙️', bounce: '🏀', snipe: '🎯', shade: '🌑', finesse: '✨' };
@@ -267,10 +284,20 @@
     // 左側羈絆面板：啟動中在上，顯示「n/下一階」與差幾隻
     const onTeam = run.front.slice(0, lv.front).concat(run.back.slice(0, lv.back)).filter(Boolean).map(u => u.id);
     const tt = FA.battle.traitTiers(onTeam, teamEmb());
-    const trs = Object.keys(D.traits).filter(k => tt.counts[k]).sort((a, b) => (!!tt.active[b] - !!tt.active[a]) || tt.counts[b] - tt.counts[a]);
+    const track = trackedTraits(run);
+    const trs = [...track, ...Object.keys(D.traits).filter(k => tt.counts[k] && !track.includes(k))
+      .sort((a, b) => (!!tt.active[b] - !!tt.active[a]) || tt.counts[b] - tt.counts[a])];
     setHTML($('traits'), (trs.map(k => {
-      const T = D.traits[k], n = tt.counts[k], a = tt.active[k], nx2 = T.tiers.find(t => t.n > n), top = nx2 || T.tiers[T.tiers.length - 1];
-      return `<span class="tr ${a ? 'act' : ''}" style="--tc:${T.color}" data-tr="${k}"><span class="tic" aria-hidden="true">${tIc(k)}</span><span class="tn">${T.name}</span><b class="tcn">${n}/${top.n}</b></span>`;
+      const T = D.traits[k], n = tt.counts[k] || 0, tracked = track.includes(k);
+      const next = T.tiers.find(t => t.n > n);
+      const progress = tracked ? (next ? `還差 ${next.n - n} 隻到下一階` : '已達最高階') : '';
+      return `<div class="trait-row${tracked ? ' tracked' : ''}" style="--tc:${T.color}">
+        <button class="tr ${tt.active[k] ? 'act' : ''}" data-tr="${k}" aria-label="${T.name} ${n}/${(next || T.tiers.at(-1)).n} ${progress}">
+          <span class="tic" aria-hidden="true">${tIc(k)}</span><span class="tn">${T.name}</span><b class="tcn">${n}/${(next || T.tiers.at(-1)).n}</b>
+        </button>
+        <button class="trait-pin" data-track="${k}" aria-label="追蹤${T.name}" aria-pressed="${tracked}" title="${!tracked && track.length >= TRACK_LIMIT ? '最多追蹤 2 個羈絆' : tracked ? '取消追蹤' : '追蹤'}" ${!tracked && track.length >= TRACK_LIMIT ? 'disabled' : ''}>${pin}</button>
+        ${progress ? `<span class="trait-progress">${progress}</span>` : ''}
+      </div>`;
     }).join('') + factionChips(onTeam)) || '<span class="lbl tr-empty">同羈絆湊 2 隻起有加成</span>');
     $('trPanel').classList.toggle('fold', !!S2.trFold);
     $('trFold').setAttribute('aria-expanded', !S2.trFold);
@@ -280,7 +307,7 @@
       const len = z === 'bench' ? C.benchSize : run[z].length;
       setHTML($(z), run[z].slice(0, len).map((u, i) => {
         const isSel = sel && sel.zone === z && sel.i === i, lk = i >= lim, need = lk && z !== 'bench' ? lvNeed(z, i) : 0;
-        return `<div class="slot ${lk ? 'lock' : ''} ${isSel ? 'sel' : ''} ${sel && (sel.zone || sel.item != null || sel.wp != null) && !isSel && !lk ? 'tgt' : ''}" data-z="${z}" data-i="${i}">${u ? unitHTML(u) : lk ? `<span class="lk">🔒${need ? `<small>Lv${need}</small>` : ''}</span>` : ''}</div>`;
+        return `<div class="slot ${lk ? 'lock' : ''} ${isSel ? 'sel' : ''} ${sel && (sel.zone || sel.item != null || sel.wp != null) && !isSel && !lk ? 'tgt' : ''}" data-z="${z}" data-i="${i}"${u ? ` data-unit="${u.id}"` : ''}>${u ? unitHTML(u) : lk ? `<span class="lk">🔒${need ? `<small>Lv${need}</small>` : ''}</span>` : ''}</div>`;
       }).join(''));
     });
     const field = `${RUN.onField(run)}/${lv.total}`;
@@ -298,7 +325,6 @@
     else if (sel && sel.cs != null && (run.consumables || [])[sel.cs]) info = consInfo(sel.cs); // ---- 道具 ----
     else if (sel && sel.item != null) info = itemText(run.items[sel.item]) + '<br><span class="lbl">點角色裝上，或直接拖到角色身上（最多 3 件）。鐵拳＋彈簧＝爆裂彈簧；護符＋疾行靴＝吸血疾靴</span>';
     else if (sel && sel.wp != null) info = weaponText(run.weapons[sel.wp]) + '<br><span class="lbl">點角色裝上，或拖到角色身上（每隻 1 把，會替換）</span>';
-    else if (sel && sel.trait) { const T = D.traits[sel.trait]; info = `<b>${tIc(sel.trait)} ${T.name}</b>（只加給${T.name}角色）<br>` + T.tiers.map(tierLine).join('<br>') + counterLine(T); }
     else if (sel && sel.fa) info = facInfo(sel.fa);
     else if (sel && sel.st) { const S = RD.strategies[sel.st]; info = `<b>${S.name}</b>（${RD.tiers[S.tier].name}）<br>${S.desc}`; }
     else if (sel && sel.env && env) info = `<b>🌐 ${env.name}</b>（投資環境，整局生效）<br>${env.desc}`;
@@ -309,15 +335,23 @@
     $('shopHead').innerHTML = `<span class="odds">${odds.map((v, k) => v ? `<i style="--cc:${COST_COL[k]}">${k + 1}費 ${v}%</i>` : '').join('')}</span><span class="bf ${benchFree ? '' : 'full'}">備戰空位 ${benchFree}</span>`;
     setHTML($('shopRow'), run.shop.map((id, i) => {
       if (!id) return '<div class="card empty" aria-hidden="true"></div>';
-      const U = D.units[id], cost = RUN.unitCost(run, id), c = owned(id), canStar = c[0] === 2;
-      const poor = run.gold < cost, full = !benchFree && !canStar, ic = icon(id, 1, 64);
-      return `<div class="card cost-${U.cost}${poor ? ' poor' : ''}${full ? ' full' : ''}${canStar ? ' up' : ''}" data-b="${i}" aria-label="${U.name} ${cost}費" style="--cc:${COST_COL[U.cost - 1]}">` +
+      const U = D.units[id], cost = RUN.unitCost(run, id), c = owned(id), canStar = c[0] >= 2;
+      const hasCopy = c.some(Boolean), matches = track.filter(t => U.traits.includes(t));
+      const poor = run.gold < cost, full = !benchFree && !canStar, upgrades = canStar && !poor;
+      const ic = icon(id, 1, 64), matchNames = matches.map(t => D.traits[t].name).join('、');
+      const border = matches.length ? `;--track-color:${D.traits[matches[0]].color};--track-color-end:${D.traits[matches.at(-1)].color}` : '';
+      const higherStars = c.slice(1).map((n, k) => n ? `${'★'.repeat(k + 2)}×${n}` : '').filter(Boolean).join(' ');
+      return `<div class="card cost-${U.cost}${poor ? ' poor' : ''}${full ? ' full' : ''}${hasCopy ? ' owned-copy' : ''}${upgrades ? ' up' : ''}${matches.length ? ' tracked-card' : ''}" data-b="${i}" data-unit="${id}" aria-label="${U.name} ${cost}費${hasCopy ? `，已有 ${c[0]}/3 ${higherStars}` : ''}${upgrades ? '，可升星' : ''}${matches.length ? `，追蹤 ${matchNames}` : ''}" style="--cc:${COST_COL[U.cost - 1]}${border}">` +
         `<span class="cc">${cost}</span>${posIc(U.role)}` +
+        (matches.length ? `<span class="card-pin" title="${matchNames}">${pin}</span>` : '') +
         (ic ? `<img src="${ic}" alt="">` : `<div class="dot" style="background:${U.color}"></div>`) +
+        (upgrades ? '<b class="star-badge">★ 可升星</b>' : '') +
         `<div class="cbody"><div class="cn">${U.name}</div><div class="t">${U.traits.map(t => `<span title="${D.traits[t].name}">${tIc(t)}</span>`).join('')}</div>` +
-        (full ? '<span class="cx">備戰區已滿</span>' : `<div class="ux-hints">${cardHint(id, onTeam, tt)}</div>`) + '</div></div>';
+        (hasCopy ? `<b class="owned-badge" title="${higherStars}">已有 ${c[0]}/3</b>` : '') +
+        (full ? '<span class="cx">備戰區已滿</span>' : hasCopy ? '' : `<div class="ux-hints">${cardHint(id, onTeam, tt)}</div>`) + '</div></div>';
     }).join(''));
     const fold = !!S2.shopFold;
+    highlightCopies(fold ? null : $('shopRow').querySelector('.card[data-unit]:hover')?.dataset.unit);
     $('shopDrawer').classList.toggle('hidden', fold);
     $('bShop').setAttribute('aria-expanded', !fold);
     $('bReroll').innerHTML = run.freeLeft ? `<span>免費刷新</span>` : `<span>刷新 <small>${RUN.rerollCost(run)}💰</small></span>`;
@@ -339,8 +373,7 @@
   // 場上已有幾隻（升星進度）＋買了能不能湊羈絆
   function owned(id) { const c = [0, 0, 0]; ['front', 'back', 'bench'].forEach(z => run[z].forEach(u => { if (u && u.id === id) c[u.star - 1]++; })); return c; }
   function cardHint(id, onTeam, tt) {
-    const c = owned(id); let h = '';
-    if (c[0] || c[1]) h += `<div class="ux-own ${c[0] === 2 ? 'up' : ''}">${c[0] === 2 ? '再1隻升星！' : c[0] ? `已有 ${c[0]}/3` : ''}${c[1] ? `${c[0] ? ' ' : ''}★★×${c[1]}${c[1] === 2 ? '(差1)' : ''}` : ''}</div>`;
+    let h = '';
     if (!onTeam.includes(id)) D.units[id].traits.forEach(t => {
       const T = D.traits[t], n = (tt.counts[t] || 0) + 1, hit = T.tiers.find(x => x.n === n);
       if (hit) h += `<div class="ux-syn">湊${T.name}${n}</div>`;
@@ -348,6 +381,13 @@
     });
     return h;
   }
+  function highlightCopies(id) {
+    $('shop').querySelectorAll('.slot[data-unit]').forEach(slot => {
+      slot.classList.toggle('matching-copy', slot.dataset.unit === id);
+    });
+  }
+  $('shopRow').addEventListener('pointerover', e => highlightCopies(e.target.closest('.card[data-unit]')?.dataset.unit));
+  $('shopRow').addEventListener('pointerleave', () => highlightCopies());
   // 頭像：用 assets/art/units/ 的手繪圖（星級另外畫在底部）；找不到時退回程式繪製
   const ART = new Set(Object.keys(D.units));
   const icon = (id, star, px) => { if (ART.has(id)) return 'assets/art/units/s/' + id + '.png'; try { return FA.sprites && FA.sprites.icon ? FA.sprites.icon(id, star, px) : null; } catch (e) { return null; } };
@@ -365,6 +405,12 @@
   }
 
   $('shop').addEventListener('click', e => {
+    const pinButton = e.target.closest('#traits [data-track]');
+    if (pinButton) {
+      toggleTrait(pinButton.dataset.track);
+      if (e.detail === 0) $('traits').querySelector(`[data-track="${pinButton.dataset.track}"]`)?.focus();
+      return;
+    }
     const t = e.target.closest('[data-z],[data-it],[data-wp],[data-b],[data-tr],[data-fa],[data-st],[data-cs],[data-env],#bSell,#bDetail');
     if (!t) {
       // 有些按鈕會重新渲染內容，原始點擊目標可能已離開 DOM。
@@ -379,7 +425,7 @@
     else if (t.dataset.b != null) { const n0 = unitN(); if (!RUN.buy(run, +t.dataset.b)) return flash(run.gold < RUN.unitCost(run, run.shop[+t.dataset.b] || Object.keys(D.units)[0]) ? '金幣不足' : '備戰區已滿'); buySnd(n0); }
     else if (t.dataset.it != null) { const i = +t.dataset.it; sel = sel && sel.item === i ? null : { item: i }; }
     else if (t.dataset.wp != null) { const i = +t.dataset.wp; sel = sel && sel.wp === i ? null : { wp: i }; }
-    else if (t.dataset.tr) sel = { trait: t.dataset.tr };
+    else if (t.dataset.tr) return openShopTrait(t.dataset.tr);
     else if (t.dataset.fa) sel = { fa: t.dataset.fa };
     else if (t.dataset.st) sel = { st: t.dataset.st };
     else {
@@ -584,7 +630,7 @@
   $('bMenu').onclick = () => $('shopMenu').classList.toggle('hidden');
   $('bMenuX').onclick = () => $('shopMenu').classList.add('hidden');
   $('shopMenu').addEventListener('click', e => { if (e.target.closest('button')) $('shopMenu').classList.add('hidden'); });
-  $('bCodexIn').onclick = () => codex('環境');
+  $('bCodexIn').onclick = () => codex('羈絆');
   $('bSetIn').onclick = () => FA.settingsUI && FA.settingsUI.open(() => renderShop());
   $('bXp').onclick = () => { const lv = run.level; if (RUN.buyXp(run)) FA.sound.play(run.level > lv ? 'starup' : 'coin'); renderShop(); save(); };
   $('bFight').onclick = () => {
@@ -935,8 +981,77 @@
   const itemHTML = id => { const I = D.items[id]; if (I.tier === 'emblem') return itemText({ id, rolls: Object.fromEntries(Object.entries(D.emblems[id].affix).map(([m2, v]) => [m2, v[0]])) });
     return `<b>${I.icon}${I.name}</b>${I.recipe ? `（${I.recipe.map(x => D.items[x].name).join('＋')}）` : '（基礎）'}<br>${Object.entries(I.affix).map(([k, v]) => D.modText[k] ? D.modText[k](v[0]) + (v[0] !== v[1] ? '～' + D.modText[k](v[1]).replace(/^[^\d+-]*/, '') : '') : '').join('、')}`; };
   const bossHTML = (i, v) => { const B = D.enemies.bosses[i][v]; return `<b>位面${i + 1}：${B.name}</b><br>生命 ${B.hp}｜攻擊 ${B.atk}<br>${B.rules.map(r => D.enemies.ruleText[r]).join('、')}${B.split ? '、半血分裂' : ''}${B.ability ? '、' + ({ magnetStop: '停下吸附', freezeHit: '撞到冰凍', poisonHit: '撞到下毒', chainHit: '連鎖閃電' }[B.ability.type] || '') : ''}${B.zap ? '、每回合電擊' : ''}`; };
-  const traitHTML = id => { const T = D.traits[id], tier = META.state().traits[id] || 0, members = RUN.shopIds().filter(k => D.units[k].traits.includes(id));
-    return `<b>${tIc(id)} ${T.name}</b> ・ 最高 ${tier}/${T.tiers.at(-1).n}<br>${members.map(k => META.bypass || META.state().units[k] ? D.units[k].name : '？').join('、')}<br>` + T.tiers.map(tierLine).join('<br>') + counterLine(T); };
+  const traitBackKey = 'flickTraitDetail';
+  let traitOpener = null;
+  function showTraitDetail(id, opener) {
+    const view = $('modalBox').querySelector('.trait-view');
+    const panel = view.querySelector('.trait-detail');
+    const T = D.traits[id], track = canTrackTraits() ? trackedTraits(run) : [];
+    const tracked = track.includes(id), atLimit = !tracked && track.length >= TRACK_LIMIT;
+    const members = Object.keys(D.units).filter(k => D.units[k].traits.includes(id));
+    const listItem = view.querySelector(`[data-ct="${id}"]`);
+    if (opener) traitOpener = opener;
+    if (!history.state?.[traitBackKey]) history.pushState({ ...history.state, [traitBackKey]: true }, '');
+    view.querySelectorAll('[data-ct]').forEach(button => button.setAttribute('aria-pressed', button === listItem));
+    panel.dataset.trait = id;
+    panel.style.setProperty('--tc', T.color);
+    panel.innerHTML = `<header class="trait-heading"><h3>${tIc(id)} ${T.name}</h3>
+      <div class="trait-actions"><button data-detail-track aria-pressed="${tracked}" ${!canTrackTraits() || atLimit ? 'disabled' : ''}>${pin}${tracked ? '取消追蹤' : '追蹤'}</button>
+      <span>${canTrackTraits() ? `已追蹤 ${track.length}/${TRACK_LIMIT}` : '進入備戰後可追蹤'}</span></div>
+      <button data-trait-return aria-label="返回">返回</button>
+      <button data-trait-return aria-label="關閉羈絆詳情">✕</button></header>
+      <div class="trait-effects" tabindex="0" aria-label="各階效果">${T.tiers.map(t => `<div class="trait-tier"><b>${t.n} 隻</b><span>${modsText(t.mods)}${t.lottery ? '　' + lotText(t.lottery) : ''}</span></div>`).join('')}${counterLine(T)}</div>
+      <div class="trait-members" aria-label="${T.name}角色">${members.map(k => `<figure>${gem(k)}<figcaption>${D.units[k].name}</figcaption></figure>`).join('')}</div>`;
+    panel.querySelector('[aria-label="關閉羈絆詳情"]').focus({ preventScroll: true });
+  }
+  function closeTraitDetail(fromHistory = false) {
+    const panel = $('modalBox').querySelector('.trait-detail[data-trait]');
+    if (!panel || $('modal').classList.contains('hidden')) return false;
+    if (!fromHistory && history.state?.[traitBackKey]) history.back();
+    if (panel.closest('.trait-shop-view')) $('modal').classList.add('hidden');
+    else {
+      panel.closest('.trait-view').querySelector('[data-ct][aria-pressed="true"]')?.setAttribute('aria-pressed', false);
+      delete panel.dataset.trait;
+      panel.innerHTML = '<p class="trait-placeholder">選擇羈絆查看詳情</p>';
+    }
+    const opener = traitOpener?.isConnected ? traitOpener
+      : $('traits').querySelector(`[data-tr="${traitOpener?.dataset.tr}"]`);
+    opener?.focus({ preventScroll: true });
+    traitOpener = null;
+    return true;
+  }
+  function traitViewClick(e) {
+    const choice = e.target.closest('[data-ct]');
+    if (choice) { showTraitDetail(choice.dataset.ct, choice); return true; }
+    if (e.target.closest('[data-trait-return]')) return closeTraitDetail();
+    const trackButton = e.target.closest('[data-detail-track]');
+    if (trackButton) {
+      const id = trackButton.closest('.trait-detail').dataset.trait;
+      toggleTrait(id);
+      const track = trackedTraits(run), tracked = track.includes(id);
+      trackButton.setAttribute('aria-pressed', tracked);
+      trackButton.innerHTML = pin + (tracked ? '取消追蹤' : '追蹤');
+      trackButton.nextElementSibling.textContent = `已追蹤 ${track.length}/${TRACK_LIMIT}`;
+      return true;
+    }
+    if (!e.target.closest('.trait-detail,[data-tab],[data-close]')) closeTraitDetail();
+    return false;
+  }
+  function openShopTrait(id) {
+    const box = $('modalBox');
+    box.className = 'box trait-shop-view';
+    box.innerHTML = '<div class="trait-view"><section class="trait-detail" aria-label="羈絆詳情"></section></div>';
+    box.onclick = traitViewClick;
+    $('modal').classList.remove('hidden');
+    showTraitDetail(id, $('traits').querySelector(`[data-tr="${id}"]`));
+  }
+  $('modal').addEventListener('click', e => {
+    if (e.target === $('modal')) closeTraitDetail();
+  });
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && closeTraitDetail()) e.preventDefault();
+  });
+  addEventListener('popstate', () => { if (!history.state?.[traitBackKey]) closeTraitDetail(true); });
   const achHTML = () => { const m2 = META.state(); return D.meta.achievements.map(a => { const earned = m2.achievements.includes(a.id);
     return `<div class="choice"><b>${earned ? '✓' : '🔒'} ${a.name}</b><div>${a.desc}</div>${a.id === 'styles' ? '<small>' + m2.styles.length + '/' + Object.keys(D.traits).length + ' 種流派</small>' : ''}<div class="meta-reward"><i style="background:${a.color}"></i>稱號與商店卡背</div>${earned ? `<button data-equip="${a.id}" ${m2.cosmetic === a.id ? 'disabled' : ''}>${m2.cosmetic === a.id ? '使用中' : '使用獎勵'}</button>` : ''}</div>`; }).join(''); };
   const codexEntries = { env: RD.envs, opener: RD.openers, strategy: RD.strategies, affix: D.enemies.affixes };
@@ -948,18 +1063,16 @@
     if (st === 'q') return cxCard({ st: 'unknown', av: qIc(), name: type === 'affix' ? '尚未遇過' : '還沒選過', attr });
     return cxCard({ st: 'got', av: codexIcon(type, id), name: entry.name, sub: entry.desc, attr, col: RD.tiers[entry.tier]?.color });
   }).join('');
-  const GRID = { 角色: 1, 羈絆: 1, 裝備: 1, 首領: 1, 環境: 1, 開局: 1, 策略: 1, 詞綴: 1 };
+  const GRID = { 角色: 1, 裝備: 1, 首領: 1, 環境: 1, 開局: 1, 策略: 1, 詞綴: 1 };
   const TABS = {
     角色: () => RUN.shopIds().sort((a, b) => D.units[a].cost - D.units[b].cost).map(id => {
       const bits = META.state().units[id] || 0, U = D.units[id];
       if (!META.bypass && !(bits & 1)) return cxCard({ st: 'locked sil', av: gem(id), name: '？？？', sub: U.cost + '費', col: COST_COL[U.cost - 1], attr: ' data-cs="lock" data-cname="角色"' });
       return cxCard({ st: 'got', av: gem(id), name: U.name, sub: U.cost + '費', col: COST_COL[U.cost - 1], attr: ` data-cu="${id}"` });
     }).join(''),
-    羈絆: () => Object.entries(D.traits).map(([id, T]) => {
-      const tier = META.state().traits[id] || 0;
-      if (!tier && !META.bypass) return cxCard({ st: 'locked', av: lockIc(), name: '？？？', sub: '未達成', attr: ' data-cs="lock" data-cname="羈絆"' });
-      return cxCard({ st: 'got', av: tIc(id), name: T.name, sub: `最高 ${tier}/${T.tiers.at(-1).n}`, col: T.color, attr: ` data-ct="${id}"` });
-    }).join(''),
+    羈絆: () => `<div class="trait-view"><nav class="trait-list" aria-label="羈絆清單">${Object.entries(D.traits).map(([id, T]) =>
+      `<button data-ct="${id}" aria-pressed="false" style="--tc:${T.color}">${tIc(id)}<span>${T.name}</span></button>`
+    ).join('')}</nav><section class="trait-detail" aria-label="羈絆詳情"><p class="trait-placeholder">選擇羈絆查看詳情</p></section></div>`,
     裝備: () => Object.keys(D.items).map(id => {
       const I = D.items[id], got = known('items', id);
       return got ? cxCard({ st: 'got', av: `<span class="cx-em">${I.icon}</span>`, name: I.name, sub: I.tier === 'emblem' ? '徽章' : I.recipe ? '進階' : '基礎', attr: ` data-ci="${id}"` }) : cxCard({ st: 'locked', av: qIc(), name: '？？？', sub: I.tier === 'emblem' ? '徽章' : '裝備', attr: ' data-cs="lock" data-cname="裝備"' });
@@ -972,21 +1085,23 @@
   };
   function codex(tab) {
     tab = TABS[tab] ? tab : '角色';
-    const pctN = META.collection();
-    $('modalBox').className = 'box codex';
-    $('modalBox').innerHTML = `<div class="cx-top"><h2>圖鑑</h2><div class="cx-prog" title="收集 ${pctN}%"><i style="width:${pctN}%"></i><span>收集 ${pctN}%</span></div></div>` +
+    const pctN = META.collection(), isTraitTab = tab === '羈絆';
+    const close = `<button data-close="1"${isTraitTab ? ' aria-label="關閉圖鑑">✕' : '>關閉'}</button>`;
+    $('modalBox').className = 'box codex' + (isTraitTab ? ' trait-codex' : '');
+    $('modalBox').innerHTML = `<div class="cx-top"><h2>圖鑑</h2><div class="cx-prog" title="收集 ${pctN}%"><i style="width:${pctN}%"></i><span>收集 ${pctN}%</span></div>${isTraitTab ? close : ''}</div>` +
       `<div class="traits cx-tabs">${Object.keys(TABS).map(k => `<span class="tr ${k === tab ? 'act' : ''}" data-tab="${k}">${k}</span>`).join('')}</div>` +
-      `<div class="choices cx-body ${GRID[tab] ? 'cx-grid' : ''}">${TABS[tab]()}</div><button data-close="1">關閉</button>`;
+      `<div class="choices cx-body ${GRID[tab] ? 'cx-grid' : ''}">${TABS[tab]()}</div>${isTraitTab ? '' : close}`;
     $('modal').classList.remove('hidden'); const body = $('modalBox').querySelector('.cx-body'); if (body) body.scrollTop = 0;
     const act = $('modalBox').querySelector('.cx-tabs .act'); if (act && act.scrollIntoView) act.scrollIntoView({ inline: 'center', block: 'nearest' });
     $('modalBox').onclick = e => {
-      const t = e.target.closest('[data-tab],[data-close],[data-cu],[data-ct],[data-ci],[data-cw],[data-cb],[data-cs],[data-equip]'); if (!t) return;
+      if (isTraitTab && traitViewClick(e)) return;
+      const t = e.target.closest('[data-tab],[data-close],[data-cu],[data-ci],[data-cw],[data-cb],[data-cs],[data-equip]'); if (!t) return;
+      if (t.dataset.tab || t.dataset.close) closeTraitDetail();
       if (t.dataset.tab) return codex(t.dataset.tab);
       if (t.dataset.close) return $('modal').classList.add('hidden');
       if (t.dataset.equip) { META.equip(t.dataset.equip); refreshMetaTitle(); const sc = body.scrollTop; codex(tab); $('modalBox').querySelector('.cx-body').scrollTop = sc; return; }
       const back = [{ t: '返回圖鑑', cls: 'go', f: () => codex(tab) }];
       if (t.dataset.cu) return modal(unitDetailHTML({ id: t.dataset.cu, star: 1, items: [], weapon: null }, ''), back, 'ud-modal');
-      if (t.dataset.ct) return modal(`<div class="cx-info">${traitHTML(t.dataset.ct)}</div>`, back, 'cx-info-modal');
       if (t.dataset.ci) return modal(`<div class="cx-info">${itemHTML(t.dataset.ci)}</div>`, back, 'cx-info-modal');
       if (t.dataset.cw) return modal(`<div class="cx-info">${weaponText(t.dataset.cw)}</div>`, back, 'cx-info-modal');
       if (t.dataset.cb) { const [i, v] = t.dataset.cb.split(':'); return modal(`<div class="cx-info">${bossHTML(+i, +v)}</div>`, back, 'cx-info-modal'); }
@@ -1343,6 +1458,7 @@
   };
   function newMetaRun(s) {
     const r = RUN.newRun(s, asc(), META.unlocked);
+    r.track = [];
     r.meta = { achievements: [], unlocks: [], saved: false, fromStart: true };
     return r;
   }
@@ -1378,7 +1494,7 @@
   FA.ui = { modal, toTitle, clearSave, tutor, tutMenu, guide: () => guideStart(null), resetTut: () => { tutSeen = {}; saveTut(); obReset(); }, setBtns };
   // ---- 連線自走棋 ----：src/league.js 借用商店畫面。host = { save(run), ready(), quit(), title(), fightText(), locked(), decorate() }
   FA.shopHost = {
-    open(r, host) { lgHost = host; hs = null; mode = 'league'; run = r; battle = null; sel = null; $('modal').classList.add('hidden'); show('shop'); renderShop(); flow(); },
+    open(r, host) { lgHost = host; hs = null; mode = 'league'; run = r; run.track = trackedTraits(r); battle = null; sel = null; $('modal').classList.add('hidden'); show('shop'); renderShop(); flow(); },
     close() { if (!lgHost) return; lgHost = null; run = null; mode = 'run'; sel = null; endDrag(); $('modal').classList.add('hidden'); $('uxTut').classList.add('hidden'); tutOn = false; ['shop', 'battle'].forEach(s => $(s).classList.add('hidden')); screen = 'league'; },
     render() { if (lgHost && screen === 'shop') renderShop(); },
     active: () => !!lgHost, run: () => (lgHost ? run : null)

@@ -657,3 +657,226 @@ body.fa-rm #modal .box.ud-modal{animation:none}
 /* 連線畫布也要禁止瀏覽器手勢：沒有這行時 iPhone 會把拖曳當成捲動／縮放而送 pointercancel，第二發起常常拉不動 */
 #netcv,#lgcv{touch-action:none;-webkit-user-select:none;user-select:none}
 #netb,#lgb,#netcv,#lgcv{overscroll-behavior:none}
+
+/* 羈絆追蹤與商店同名棋子提示 */
+#shop .trait-row {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  align-items: center;
+  border-radius: 8px;
+}
+#shop .trait-row.tracked {
+  background: color-mix(in srgb, var(--tc) 30%, #4e2a2e);
+  box-shadow: inset 2px 0 var(--tc);
+}
+#shop .trpanel .trait-row .tr {
+  grid-template-columns: 23px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 0 3px;
+  justify-items: start;
+  text-align: left;
+  line-height: 1.1;
+  padding: 2px 3px;
+}
+#shop .trpanel .trait-row .tic { grid-row: 1 / 3; }
+#shop .trpanel .trait-row .tn { min-width: 0; }
+#shop .trait-pin {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.trait-pin-icon { display: inline-block; line-height: 1; }
+#shop .trait-pin[aria-pressed="false"] .trait-pin-icon { filter: grayscale(1); }
+#shop .trait-pin[aria-pressed="true"] { background: #fff3dc; color: #4e2a2e; }
+#shop .trait-progress {
+  grid-column: 1 / -1;
+  padding: 1px 4px 3px;
+  color: #fff3dc;
+  font: 700 10px/1.25 system-ui;
+}
+#shop .trpanel.fold .trait-row { grid-template-columns: 1fr; }
+#shop .trpanel.fold .trait-row .tr { grid-template-columns: 23px auto; grid-template-rows: auto; }
+#shop .trpanel.fold .trait-pin, #shop .trpanel.fold .trait-progress { display: none; }
+
+#shop .card.owned-copy {
+  --copy-glow: #ffd36f;
+  box-shadow: inset 0 0 0 2px #ad7427, 0 0 8px var(--copy-glow);
+  animation: copy-glow 1.8s ease-in-out infinite alternate;
+}
+@keyframes copy-glow { to { box-shadow: inset 0 0 0 2px #ad7427, 0 0 14px 2px var(--copy-glow); } }
+#shop .card.tracked-card, #shop .card.up { border: 2px solid transparent !important; }
+#shop .card.tracked-card:not(.up) {
+  background: linear-gradient(#fff3dc, #fff3dc) padding-box,
+    linear-gradient(135deg, var(--track-color), var(--track-color-end)) border-box !important;
+}
+#shop .card.up {
+  background: linear-gradient(#fff3dc, #fff3dc) padding-box,
+    linear-gradient(125deg, #e25b53, #ffd360, #49cdaf, #528ce9, #c969e4) border-box !important;
+}
+#shop .card.tracked-card .cc { left: 19px; }
+#shop .card-pin {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--track-color);
+  font-size: 11px;
+  z-index: 2;
+}
+#shop .card .owned-badge, #shop .card .star-badge {
+  align-self: center;
+  border-radius: 4px;
+  font: 900 10px/1.15 system-ui;
+  color: #4e2a2e;
+  background: #f9d586;
+  padding: 1px 3px;
+}
+#shop .card .star-badge {
+  position: absolute;
+  top: 36%;
+  max-width: 100%;
+  padding: 2px 3px;
+  background: #4e2a2e;
+  color: #fff3dc;
+  font-size: clamp(11px, 1.5vw, 14px);
+  box-shadow: 0 0 0 1px #ffd360;
+}
+#shop .slot.matching-copy .u {
+  outline: 2px solid #ffda72;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 12px #ffe098, 0 0 8px #ffe098;
+}
+body.fa-rm #shop .card.owned-copy { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  #shop .card.owned-copy { animation: none; }
+}
+
+/* 圖鑑與商店共用的羈絆詳情 */
+#modal .box.trait-shop-view,
+#modal .box.trait-codex {
+  color: #4e2a2e;
+  background: #fff3dc;
+}
+#modal .box.trait-shop-view {
+  width: min(92vw, 600px);
+  padding: 8px;
+  text-align: left;
+}
+#modal .box.trait-codex { height: min(368px, calc(100dvh - 20px)); }
+.trait-codex > .cx-body { padding: 0; overflow: hidden; }
+#modal .trait-codex .cx-top button, #modal .trait-detail button { width: auto; margin: 0; }
+#modal .trait-codex .cx-top button {
+  padding: 0;
+  border-radius: 7px;
+  box-shadow: none;
+  font-size: 15px;
+}
+.trait-view {
+  display: grid;
+  grid-template-columns: minmax(112px, 26%) minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+}
+.trait-shop-view .trait-view {
+  grid-template-columns: minmax(0, 1fr);
+  height: auto;
+  max-height: calc(100dvh - 42px);
+}
+.trait-list, .trait-detail { min-height: 0; overflow: auto; }
+.trait-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 2px 4px 2px 2px;
+}
+#modal .trait-list button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  margin: 0;
+  padding: 3px 7px;
+  border: 1px solid #ae8a75;
+  border-left: 4px solid var(--tc);
+  border-radius: 7px;
+  box-shadow: none;
+  background: #fff9ee;
+  color: #4e2a2e;
+  font-size: 13px;
+}
+#modal .trait-list button[aria-pressed="true"] { background: #4e2a2e; color: #fff3dc; }
+.trait-list .gi, .trait-heading .gi { width: 22px; height: 22px; flex: none; }
+.trait-detail {
+  background: #fff9ee;
+  border: 1px solid #ae8a75;
+  border-radius: 9px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.trait-placeholder { margin: 16px; font-size: 13px; }
+.trait-heading {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  background: #fff3dc;
+  border-bottom: 2px solid var(--tc);
+}
+.trait-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  margin: 0;
+  font-size: 17px;
+}
+#modal .trait-heading button, #modal .trait-actions button {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid #4e2a2e;
+  background: #fff3dc;
+  color: #4e2a2e;
+  box-shadow: none;
+  font-size: 12px;
+}
+#modal .trait-heading button:last-child, #modal .trait-actions button[aria-pressed="true"] {
+  background: #4e2a2e;
+  color: #fff3dc;
+}
+.trait-effects { overflow: auto; min-height: 0; padding: 2px 8px; font-size: 12px; line-height: 1.35; }
+.trait-counter { margin: 4px 0; font-size: 11px; }
+.trait-lottery { color: #815315; }
+.trait-tier {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: start;
+  padding: 4px 0;
+  border-bottom: 1px solid #e8d3b8;
+}
+.trait-members {
+  flex: none;
+  border-top: 1px solid #e8d3b8;
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 5px 8px;
+}
+.trait-members figure { flex: 0 0 45px; margin: 0; text-align: center; font-size: 10px; line-height: 1.2; }
+.trait-members img { width: 34px; height: 34px; object-fit: contain; border-radius: 50%; background: #fff3dc; border: 1px solid var(--tc); }
+.trait-actions { flex: none; display: flex; align-items: center; gap: 6px; padding-right: 4px; font-size: 11px; }
+.trait-actions .trait-pin-icon { margin-right: 4px; }
