@@ -85,6 +85,18 @@
       { duration: 620, easing: 'cubic-bezier(.4,0,.7,1)', fill: 'forwards' }).onfinish = () => g.remove();
   }, true);
 
+  // 買角色：卡片縮小飛向備戰欄第一個空位
+  document.addEventListener('click', e => {
+    const c = e.target.closest('#shopRow .card:not(.empty)'); if (!c || reduce()) return;
+    const slot = [...document.querySelectorAll('[data-z=bench]')].find(el => !el.querySelector('img,.unit,canvas')) || document.querySelector('[data-z=bench]');
+    if (!slot) return;
+    const r = c.getBoundingClientRect(), d = slot.getBoundingClientRect(), g = c.cloneNode(true);
+    g.className += ' fx-buy'; Object.assign(g.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    document.body.appendChild(g);
+    g.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${d.left + d.width / 2 - r.left - r.width / 2}px,${d.top + d.height / 2 - r.top - r.height / 2}px) scale(${Math.max(.35, d.width / r.width)})`, opacity: .3 }],
+      { duration: 380, easing: 'cubic-bezier(.3,0,.5,1)', fill: 'forwards' }).onfinish = () => { g.remove(); pulse(slot, 'fx-land'); };
+  }, true);
+
   // 撲滿／遭遇等金幣獎勵從畫面中央飛入：給其他程式呼叫
   FA.fx = { floatText, pulse, coinsTo };
 })();
