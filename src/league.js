@@ -37,7 +37,7 @@
   const R = { code: null, ref: null, hostId: null, players: {}, state: null, lg: null, pairs: {}, res: {}, snaps: {}, results: {}, offs: [], ld: {} };
   let restored = null, takeOpen = false, run = null, view = -1, scr = 'title', err = '', busy = false, menu = false, overT = 0, lastRes = null;
   const BS = {}; // 每一對：{ pv, r, B, applied, mv:{}, building, writing, turnT, aiT, aiBusy, key }
-  const ui = { aim: null, msg: '', ultArmed: false };
+  const ui = { aim: null, msg: '' };
   const isHost = () => R.hostId === pid;
   const me = () => R.players[pid];
   const round = () => (R.lg && R.lg.round) || 0;
@@ -56,7 +56,6 @@
     <canvas id="lgcv"></canvas>
     <div id="lgHud" class="bhud nethud"></div>
     <button id="lgMenu" class="pausebtn" aria-label="選單">${FA.gi('menu')}</button>
-    <button id="lgUlt" class="ultbtn hidden">${FA.gi('bolt')} 大招</button>
     <div id="lgOver" class="netover hidden"></div>
     <div id="lgSpec" class="lgspec hidden"></div>
   </section>`);
@@ -446,7 +445,7 @@
       if (mine && !p.done) break;
       const instant = mine || FAST || i !== view || scr !== 'lgb' || !!mvAt(x, x.applied + 1) || document.hidden;
       if (mine) x.pre = null;
-      if (!BT.launch(B, m.idx, m.angle, m.power, !!m.ult, m.tap)) { console.warn('[lg] 無效的一發', m); x.applied++; afterShot(i); continue; }
+      if (!BT.launch(B, m.idx, m.angle, m.power, undefined, m.tap)) { console.warn('[lg] 無效的一發', m); x.applied++; afterShot(i); continue; }
       if (!instant) break;
       BT.runShot(B); BT.endShot(B); B.events = []; x.applied++; afterShot(i, true);
     }
@@ -477,24 +476,24 @@
   const mySeat = x => !x || !x.pv ? -1 : x.pv.a === pid ? 0 : x.pv.b === pid ? 1 : -1;
   const myTurn = () => { const x = BS[view]; return !!(x && x.B && !x.building && x.r === round() && x.B.phase === 'aim' && mySeat(x) >= 0 && x.B.turn === mySeat(x) && !mvAt(x, x.applied) && !x.writing && !x.pre); };
   const withTap = (m, tap) => { if (tap) m.tap = { t: tap.t, x: tap.x, y: tap.y }; return m; };
-  function shoot(idx, angle, power, ult, tap) {
+  function shoot(idx, angle, power, _useUlt, tap) {
     if (!myTurn()) return false;
     const x = BS[view], i = view; x.writing = true; ui.aim = null;
-    writeMove(i, withTap({ r: x.r, n: x.applied, by: pid, idx, angle, power, ult: !!ult }, tap)).catch(e => console.warn('[lg] 送出失敗', e)).then(() => { x.writing = false; });
+    writeMove(i, withTap({ r: x.r, n: x.applied, by: pid, idx, angle, power, ult: false, useUlt: false }, tap)).catch(e => console.warn('[lg] 送出失敗', e)).then(() => { x.writing = false; });
     return true;
   }
   // ---- 二次操作 ----：可點的角色先本機預演，點擊（或飛完）才送出 move（帶 tap）
-  function aimRelease(idx, angle, power, ult) {
+  function aimRelease(idx, angle, power) {
     if (!myTurn()) return false;
-    const x = BS[view]; if (!BT.tapAbility(x.B.bodies[idx])) return shoot(idx, angle, power, ult);
+    const x = BS[view]; if (!BT.tapAbility(x.B.bodies[idx])) return shoot(idx, angle, power);
     const P = JSON.parse(JSON.stringify(x.B)); P.events = [];
-    if (!BT.launch(P, idx, angle, power, !!ult)) return false;
-    x.pre = { P, i: view, r: x.r, n: x.applied, idx, angle, power, ult: !!ult, sent: false, done: false }; ui.aim = null;
+    if (!BT.launch(P, idx, angle, power)) return false;
+    x.pre = { P, i: view, r: x.r, n: x.applied, idx, angle, power, sent: false, done: false }; ui.aim = null;
     return true;
   }
   function sendPre(x, tap) {
     const p = x.pre; if (!p || p.sent) return; p.sent = true; x.writing = true;
-    writeMove(p.i, withTap({ r: p.r, n: p.n, by: pid, idx: p.idx, angle: p.angle, power: p.power, ult: p.ult }, tap)).catch(e => console.warn('[lg] 送出失敗', e)).then(() => { x.writing = false; });
+    writeMove(p.i, withTap({ r: p.r, n: p.n, by: pid, idx: p.idx, angle: p.angle, power: p.power, ult: false, useUlt: false }, tap)).catch(e => console.warn('[lg] 送出失敗', e)).then(() => { x.writing = false; });
   }
   function tapAt(wx, wy) {
     const x = BS[view], p = x && x.pre; if (!p || p.sent || !BT.canTap(p.P)) return false;
@@ -521,7 +520,7 @@
     const ch = x.aiJob.work.result; x.aiJob = null;
     if (!ch) return;
     x.aiBusy = true;
-    writeMove(i, withTap({ r: x.r, n, by: 'ai:' + (c === GH ? 'ghost' : c), idx: ch.idx, angle: ch.angle, power: ch.power, ult: !!ch.ult }, ch.tap)).catch(() => { }).then(() => { x.aiBusy = false; });
+    writeMove(i, withTap({ r: x.r, n, by: 'ai:' + (c === GH ? 'ghost' : c), idx: ch.idx, angle: ch.angle, power: ch.power, ult: false, useUlt: false }, ch.tap)).catch(() => { }).then(() => { x.aiBusy = false; });
   }
 
   // ---------- 畫面：自己在紅方（seat1）時上下翻轉 ----------
@@ -546,11 +545,10 @@
     ui.aim = len < 12 ? null : { idx: drag, angle: Math.atan2(vy, vx), power: Math.min(1, len / 140) };
   });
   cv.addEventListener('pointerup', () => {
-    if (drag != null && ui.aim && ui.aim.power > 0.1 && myTurn()) { aimRelease(ui.aim.idx, ui.aim.angle + (flip() ? Math.PI : 0), ui.aim.power, ui.ultArmed); ui.ultArmed = false; }
+    if (drag != null && ui.aim && ui.aim.power > 0.1 && myTurn()) { aimRelease(ui.aim.idx, ui.aim.angle + (flip() ? Math.PI : 0), ui.aim.power); }
     ui.aim = null; drag = null;
   });
   cv.addEventListener('pointercancel', () => { ui.aim = null; drag = null; });
-  $('lgUlt').onclick = () => { ui.ultArmed = !ui.ultArmed; };
   $('lgMenu').onclick = () => { menu = true; show('lg'); };
 
   function hud() {
@@ -572,11 +570,7 @@
       b.turn === s ? (x.writing || mvAt(x, x.applied) ? '傳送中…' : '輪到你：按住棋子往後拉' + (left < 10 ? `（${Math.max(0, Math.ceil(left))} 秒後自動出手）` : '')) :
         (c === GH || !online(c)) ? `${turnName} AI 出手中…` : `輪到 ${turnName}…`;
     ui.msgCol = b.turn === s ? '#ffe066' : '#f99';
-    const ready = myTurn() && BT.avail(b, s).some(o => o.energy >= C.ult.max);
-    if (!ready) ui.ultArmed = false;
-    $('lgUlt').classList.toggle('hidden', !ready); $('lgUlt').classList.toggle('on', !!ui.ultArmed);
-    const ult = $('lgUlt'), label = ui.ultArmed ? '大招就緒（彈發光的棋子）' : '大招';
-    if (ult.textContent.trim() !== label) ult.innerHTML = FA.gi('bolt') + ' ' + label;
+
   }
   // 對戰結束（或淘汰觀戰）時的面板：等待其他對戰、觀戰切換
   function renderOver() {
@@ -685,7 +679,7 @@
       pairs: Object.keys(BS).map(i => { const x = BS[i]; return { i: +i, r: x.r, a: x.pv && x.pv.a, b: x.pv && x.pv.b, src: x.pv && x.pv.src, phase: x.B && x.B.phase, applied: x.applied, winner: x.B && x.B.winner, hash: x.B && U.hashB(x.B), building: x.building, resyncs: x.resyncs || 0 }; }),
       run: run && runSum(run), restored }),
     autoShop() { if (!run) return false; LG.autoShop(run); saveRun(run); FA.shopHost.render(); return true; },
-    ready: () => submit(true), autoShoot() { if (!myTurn()) return false; const x = BS[view], c = FA.ai.choose(x.B, mySeat(x), D.enemies.difficulty(AI_LV), { s: (x.applied * 131 + 7) | 0 }); return c ? shoot(c.idx, c.angle, c.power, c.ult, c.tap) : false; }, aimRelease, tapAt,
+    ready: () => submit(true), autoShoot() { if (!myTurn()) return false; const x = BS[view], c = FA.ai.choose(x.B, mySeat(x), D.enemies.difficulty(AI_LV), { s: (x.applied * 131 + 7) | 0 }); return c ? shoot(c.idx, c.angle, c.power, undefined, c.tap) : false; }, aimRelease, tapAt,
     create: createRoom, join: joinRoom, start: startGame, leave: leaveRoom, setName: n => { mem.name = n; U.saveMem(); }
   };
 })();

@@ -33,21 +33,6 @@
     finesse: { name: '神技', color: '#ffd740', beats: ['heavy'], weakTo: ['shade', 'magnet'], why: '精準一擊能把重裝的大塊頭當母球打飛、連撞；但閃避會讓瞄好的那一下落空，被吸附也會打亂算好的路線',
       tiers: [{ n: 2, mods: { skillDmg: 0.15 } }, { n: 4, mods: { skillDmg: 0.45, skillEn: 20 } }] }
   };
-  // 大招：角色依第一個羈絆決定（units 可用 ult 欄位覆蓋）
-  FA.DATA.traitUlt = { blast: 'nova', magnet: 'vortex', wall: 'bulwark', swift: 'phase', heavy: 'quake', toxic: 'plague', bounce: 'ricochet', mech: 'overdrive', snipe: 'deadeye', shade: 'eclipse' };
-  FA.DATA.ults = {
-    nova: { name: '核爆衝擊', desc: '第一次撞到敵人時引發大爆炸（1.6 倍攻擊）' },
-    vortex: { name: '黑洞漩渦', desc: '停下時把大範圍敵人吸過來並造成傷害' },
-    bulwark: { name: '鐵壁號令', desc: '全隊獲得 20% 生命護盾，本發自己重量 ×3' },
-    phase: { name: '疾影穿梭', desc: '速度 ×1.35，穿過所有敵人並造成傷害' },
-    quake: { name: '震天撼地', desc: '撞到的敵人被大力震飛並冰凍' },
-    plague: { name: '瘟疫', desc: '停下時讓周圍所有敵人中毒' },
-    ricochet: { name: '無限反彈', desc: '本發每次撞牆加成 +50%，可多疊 6 層' },
-    overdrive: { name: '超載', desc: '停下後自動高速衝向最近的敵人' },
-    heal: { name: '聖光衝刺', desc: '速度 ×1.2，碰到的隊友回復 40% 生命' },
-    deadeye: { name: '致命狙擊', desc: '速度 ×1.2；第一次撞到敵人額外造成 1.2 倍攻擊的穿甲傷害，並破甲 +25%（2 回合）' },
-    eclipse: { name: '影換', desc: '停下時和生命比例最低的敵人互換位置，對它造成 0.9 倍攻擊傷害並使它恐懼' }
-  };
   // ---- 陣營 ----（C6-2 第二條軸：經濟／規則加成，和流派的戰鬥數值分開；計數同流派：前台＋後台、同角色算一次）
   // fx：drop 戰後掉基礎裝備機率 / gold 戰後金幣 / shots 每場多幾發（1 發＝2 動） / firstMul 每場第一發沒先撞牆時的碰撞傷害倍率
   //     rerollOff 商店刷新費 -值 / nodeReroll 每節點免費刷新 / lossRed 戰敗扣血 -值 / winHeal 勝利多回血

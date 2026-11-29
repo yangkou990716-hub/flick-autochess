@@ -1,7 +1,7 @@
 // 連線自走棋模式的無畫面模擬：node sim/league_sim.js [局數=20] [人數=4] [seed=1]
 // 每位玩家用簡易 AI 經營商店，對戰雙方由 AI 出手；檢查配對（不連續打同一人、奇數幽靈）、扣血、淘汰、名次
 const path = require('path');
-['data/config', 'data/units', 'data/traits', 'data/items', 'data/enemies', 'data/run', 'data/league', 'src/core/battle', 'src/core/ai', 'src/core/run', 'src/core/league']
+['data/config', 'data/units', 'data/ults', 'data/traits', 'data/items', 'data/enemies', 'data/run', 'data/league', 'src/core/battle', 'src/core/ai', 'src/core/run', 'src/core/league']
   .forEach(f => require(path.join(__dirname, '..', f + '.js')));
 const FA = globalThis.FA, D = FA.DATA, LG = FA.league, RUN = FA.run, BT = FA.battle;
 if (process.env.LOSS) Object.assign(FA.DATA.league.loss, JSON.parse(process.env.LOSS)); // LOSS='{"perLeft":3}' 暫時試扣血數值
@@ -11,7 +11,7 @@ function fight(c0, c1, seed) {
   const t = [c0, c1].map(c => RUN.importTeam(c));
   const b = BT.create({ pFront: t[0].front, pBack: t[0].back, eFront: t[1].front, eBack: t[1].back, rules: [], env: {}, pExt: ext(t[0].strats), eExt: ext(t[1].strats), seed, goldBoth: true });
   const ar = { s: seed ^ 0x1234 }; let n = 0;
-  while (b.phase !== 'over' && n++ < 400) { const c = FA.ai.choose(b, b.turn, D.enemies.difficulty(15), ar); if (!c || !BT.launch(b, c.idx, c.angle, c.power, !!c.ult, c.tap)) break; BT.runShot(b); BT.endShot(b); b.events = []; }
+  while (b.phase !== 'over' && n++ < 400) { const c = FA.ai.choose(b, b.turn, D.enemies.difficulty(15), ar); if (!c || !BT.launch(b, c.idx, c.angle, c.power, undefined, c.tap)) break; BT.runShot(b); BT.endShot(b); b.events = []; }
   if (b.phase !== 'over') throw new Error('戰鬥沒結束');
   return { winner: b.winner, left: Math.max(0, b.moves[b.winner]), st: [LG.battleStats(b, 0), LG.battleStats(b, 1)] };
 }
@@ -62,7 +62,7 @@ console.log(`戰鬥中打出的金幣：爆破得金 ${tot.gold[0]}、羈絆抽�
     const go = both => {
       const b = BT.create({ pFront: plain, pBack: [], eFront: blast, eBack: [], rules: [], env: {}, eExt: { blastGold: 2 }, seed: s, goldBoth: both });
       const ar = { s }; let n = 0;
-      while (b.phase !== 'over' && n++ < 400) { const c = FA.ai.choose(b, b.turn, D.enemies.difficulty(15), ar); if (!c || !BT.launch(b, c.idx, c.angle, c.power, !!c.ult)) break; BT.runShot(b); BT.endShot(b); b.events = []; }
+      while (b.phase !== 'over' && n++ < 400) { const c = FA.ai.choose(b, b.turn, D.enemies.difficulty(15), ar); if (!c || !BT.launch(b, c.idx, c.angle, c.power)) break; BT.runShot(b); BT.endShot(b); b.events = []; }
       return LG.battleStats(b, 1);
     };
     const y = go(true), n0 = go(false);

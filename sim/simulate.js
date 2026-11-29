@@ -2,7 +2,7 @@
 // AI 互打，統計各角色、羈絆、裝備勝率（目標 45%～55%）
 // 環境變數：THINK=1 量 AI 思考時間｜CAND=40 AI 思考深度（預設 10）｜CFG='{"hpMul":1.4}' 暫時覆蓋 config｜EXPERT=1 雙方都用「高手 AI」（會用甜蜜點、多次反彈、撞球連撞、二次操作最佳時機）
 const path = require('path');
-['data/config', 'data/units', 'data/traits', 'data/items', 'data/enemies', 'data/run', 'src/core/battle', 'src/core/ai', 'src/core/run']
+['data/config', 'data/units', 'data/ults', 'data/traits', 'data/items', 'data/enemies', 'data/run', 'src/core/battle', 'src/core/ai', 'src/core/run']
   .forEach(f => require(path.join(__dirname, '..', f + '.js')));
 const FA = globalThis.FA, D = FA.DATA;
 // CFG='{"deathCost":2,"ult":{"gainLaunch":30}}'：暫時覆蓋 config 試數值（不寫檔）
@@ -44,12 +44,12 @@ for (let n = 0; n < N; n++) {
     const ch = FA.ai.choose(b, b.turn, diff, b.rng);
     if (TH) thinks.push(Number(process.hrtime.bigint() - tt0) / 1e6);
     if (!ch) break;
-    FA.battle.launch(b, ch.idx, ch.angle, ch.power, ch.ult, ch.tap);
-    if (b.bodies[ch.idx].ultOn) ultT++;
+    FA.battle.launch(b, ch.idx, ch.angle, ch.power, undefined, ch.tap);
+    ultT += b.events.filter(e => e.t === 'ult').length;
     b.events = []; shotsT++;
     FA.battle.runShot(b); simT += b.simT; FA.battle.endShot(b); b.events = [];
   }
-  longest = Math.max(longest, guard); unitsT += A.front.length + B.front.length; deathsT += b.deaths[0] + b.deaths[1];
+  longest = Math.max(longest, guard); unitsT += A.front.length + B.front.length + b.sides.reduce((sum, side) => sum + side.supportUlts.length, 0); deathsT += b.deaths[0] + b.deaths[1];
   if (b.phase === 'over') wipes++; if (b.winner === 0) aWin++;
   [A, B].forEach((T, side) => {
     const hp = t => b.bodies.filter(o => o.team === t).reduce((s, o) => s + o.hp / o.maxHp, 0);

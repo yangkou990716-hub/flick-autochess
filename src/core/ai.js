@@ -1,13 +1,13 @@
 // AI：用幾何產生候選射擊（直打／反彈球／泳圈柱反彈／推隊友撞敵／聯動）→ 依類別配額取 diff.candidates 發
 //     → 用同一套物理預演打分（擊殺／陣亡以動數計、勝負、聯動、狀態、尖刺自傷、泳圈加攻）→ 選最高
-//     → 能量滿的棋子再預演「放大招」版本，分數夠高才放 → 加瞄準誤差
+//     → 預演會依棋子的能量自動施放大招 → 加瞄準誤差
 // diff: {aimNoise 瞄準誤差（弧度）, candidates 預演次數＝思考深度}
 (function (g) {
   const FA = g.FA = g.FA || {};
   const clone = b => { const c = JSON.parse(JSON.stringify(b)); c.events = []; return c; };
   const EVAL_STEPS = 1000; // 預演最多約 8 秒（固定步長 1/120），大部分傷害都在前段，換取效能
   // 總動數制：擊倒對手＝對方動數 -deathCost，自己被打倒同理，所以擊殺／陣亡以「動數價值」move 計分
-  const W = { own: 0.9, move: 60, killHp: 0.15, dieHp: 0.15, combo: 35, freeze: 45, poison: 0.7, spike: 1.6, zone: 0.4, expose: 20, ring: 12, win: 2000, lose: 2000, ultHold: 15, fear: 30, rhythm: 35, beat: 30 };
+  const W = { own: 0.9, move: 60, killHp: 0.15, dieHp: 0.15, combo: 35, freeze: 45, poison: 0.7, spike: 1.6, zone: 0.4, expose: 20, ring: 12, win: 2000, lose: 2000, fear: 30, rhythm: 35, beat: 30 };
 
   const CHUNK = 16; // 每批固定物理步數；批次之間才檢查畫面預算
   function* evalShotWork(b, team, idx, ang, pw, ult, tap, expert, sliced) {
@@ -234,22 +234,10 @@
     let bi = -1, bs = -1e9;
     sc.forEach((v, k) => { if (v > bs) { bs = v; bi = k; } });
     if (bi < 0) return null;
-    let best = list[bi], useUlt = false, bestTap = taps[bi];
-    // 大招：能量滿的棋子取前幾名候選，再各預演一次「放大招」；放大招要比不放多出 ultHold 分才放（快沒動數時不留）
-    const UM = FA.DATA.config.ult.max, full = new Set(mine.filter(m => m.energy >= UM).map(m => m.i));
-    if (full.size) {
-      const hold = b.moves[team] <= 3 ? 0 : W.ultHold;
-      const top = list.map((c, k) => k).filter(k => full.has(list[k][0])).sort((x, y) => sc[y] - sc[x]).slice(0, Math.max(2, Math.min(4, N >> 3)));
-      for (const k of top) {
-        const c = list[k];
-        const v = (yield* evalShotWork(b, team, c[0], c[1], c[2], true, taps[k], EX, sliced)) - hold;
-        if (v > bs) { bs = v; best = c; useUlt = true; bestTap = taps[k]; }
-        if (sliced) yield;
-      }
-    }
+    const best = list[bi], bestTap = taps[bi];
     const bm = b.bodies[best[0]], an = EX && isSkill(bm) ? diff.aimNoise * 0.35 : diff.aimNoise; // 高手玩神技角色瞄得更準
     const noise = (FA.rng.next(r) + FA.rng.next(r) - 1) * an;
-    const res = { idx: best[0], angle: best[1] + noise, power: best[2], score: bs, ult: useUlt };
+    const res = { idx: best[0], angle: best[1] + noise, power: best[2], score: bs };
     if (bestTap) res.tap = bestTap;
     return res;
   }

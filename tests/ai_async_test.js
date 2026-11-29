@@ -1,7 +1,7 @@
 // 驗證不同幀預算、高手二次操作與亂數來源下，分幀和同步選招完全一致。
 const assert = require('node:assert/strict');
 const path = require('node:path');
-for (const file of ['data/config', 'data/units', 'data/traits', 'data/items', 'data/enemies', 'data/run', 'src/core/battle', 'src/core/ai', 'src/core/run']) {
+for (const file of ['data/config', 'data/units', 'data/ults', 'data/traits', 'data/items', 'data/enemies', 'data/run', 'src/core/battle', 'src/core/ai', 'src/core/run']) {
   require(path.join(__dirname, '..', file + '.js'));
 }
 const { DATA: D, rng, battle: BT, ai } = FA;
@@ -55,7 +55,7 @@ for (let n = 0; n < 200; n++) {
     assert.deepEqual(preview.result, BT.predict(battle, idx, angle, power), `瞄準路線 ${n + 1}`);
   }
   if (expected?.tap) taps++;
-  if (expected?.ult) ults++;
+  if (expected && BT.ultReady(battle, battle.bodies[expected.idx])) ults++;
   if (!expected) unavailable++;
 }
 assert(split > 0 && taps > 0 && ults > 0 && unavailable > 0);

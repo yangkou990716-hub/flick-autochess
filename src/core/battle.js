@@ -31,7 +31,7 @@
       hp: 1, maxHp: 1, atk: 0, baseAtk: 0, shield: 0, speed: 1, bounces: 0, wallAdd: 0, wallHits: 0, stunned: false, acted: false, chained: false, hitCount: 0, hurt: 0,
       lifesteal: 0, blastR: 0, blastMult: 0, blastMul: 0, pullMul: 0, poisonMul: 0, zapMult: 0, link: null, weapon: null, ab: null, split: null, poison: null,
       pierceLeft: 0, boomUsed: false, burnUsed: false, splitDone: false, healed: false, relaunched: false, fricMul: 1, exposed: 0, exposeAmp: 0, fx: {},
-      down: false, sx: 0, sy: 0, ringBuff: 0, energy: 0, ultType: '', ultOn: '', ultUsed: 0, ultStop: 0, ultMassMul: 1,
+      down: false, sx: 0, sy: 0, ringBuff: 0, energy: 0, ultOn: '', ultUsed: 0, ultStop: 0, ultRestore: null,
       farDmg: 0, dodge: 0, trav: 0, ox: 0, oy: 0, homed: false, tether: -1, fear: 0, veil: 0, decoyUsed: false,
       baseItem: null, itemMuted: false, hitCos: 1, preSp: 0, hitShot: false, sweet: 0, cueNext: 0, caromBy: -1, caromDmg: 0, stacks: 0, tapUsed: false, skillDmg: 0, skillEn: 0 }; // ---- 神技 ----
   }
@@ -43,7 +43,7 @@
       const B = D().enemies.bosses[inst.plane - 1][inst.variant || 0], sc = 1 + (inst.threat || 0), HM = cfg.hpMul || 1;
       return Object.assign(base, { id: 'boss', name: B.name, boss: true, star: 1, traits: [], color: B.color, r: B.r * rm, m: B.mass,
         hp: B.hp * sc * HM, maxHp: B.hp * sc * HM, atk: B.atk * sc, baseAtk: B.atk * sc, bounces: cfg.baseBounces, speed: 0.9,
-        ultType: 'nova', zapMult: B.zap || 0, ab: B.ability ? Object.assign({}, B.ability) : null, split: B.split ? Object.assign({}, B.split) : null });
+        zapMult: B.zap || 0, ab: B.ability ? Object.assign({}, B.ability) : null, split: B.split ? Object.assign({}, B.split) : null });
     }
     const U = D().units[inst.id], star = inst.star - 1;
     const hpMult = cfg.starMult[star], atkMult = (cfg.starAtk || cfg.starMult)[star];
@@ -57,7 +57,7 @@
       speed: U.speed * (1 + (mods.speedPct || 0)), bounces: cfg.baseBounces + (mods.bounces || 0), wallAdd: mods.wallAdd || 0,
       farDmg: mods.farDmg || 0, skillDmg: mods.skillDmg || 0, skillEn: mods.skillEn || 0, dodge: Math.min(cfg.dodgeCap || 0.5, mods.dodge || 0),
       lifesteal: mods.lifesteal || 0, blastR: mods.blastR || 0, blastMult: mods.blastMult || 0, blastMul: mods.blastMul || 0, pullMul: mods.pullMul || 0, poisonMul: mods.poisonMul || 0,
-      link: U.link ? U.link.with : null, weapon: inst.weapon || null, ultType: U.ult || (D().traitUlt || {})[U.traits[0]] || 'nova' });
+      link: U.link ? U.link.with : null, weapon: inst.weapon || null });
     b.shield = hp * (mods.shieldPct || 0);
     if (inst.weapon) b.fx = Object.assign({}, D().weapons[inst.weapon].fx);
     if (b.fx.glide) b.fricMul *= b.fx.glide;
@@ -90,7 +90,7 @@
     const bodies = front.filter(Boolean).map(u => makeBody(u.boss ? Object.assign({}, u, { threat: ext.threat }) : u, team, sideMods, tt.active, env));
     const side = { traits: tt.active, counts: tt.counts, turnHeal: 0, turnShield: 0, zap: 0, gravity: 0,
       shotsAdd: ext.shots || 0, chainAll: !!ext.chainAll, echo: ext.echo || null, blastGold: ext.blastGold || 0,
-      cannon: [], dmgTaken: ext.dmgTaken || 0, lowStarDmg: ext.lowStarDmg || 0, mark: 0, markAmp: 0, revive: ext.revive || 0, revivePct: 0.4, openFreeze: ext.openFreeze || 0, stormZap: ext.stormZap || 0, stormDmg: 0, snipe: [], veil: 0, veilTick: 0 };
+      cannon: [], dmgTaken: ext.dmgTaken || 0, lowStarDmg: ext.lowStarDmg || 0, mark: 0, markAmp: 0, revive: ext.revive || 0, revivePct: 0.4, openFreeze: ext.openFreeze || 0, stormZap: ext.stormZap || 0, stormDmg: 0, supportUlts: [], snipe: [], veil: 0, veilTick: 0 };
     bodies.forEach(b => { if (b.zapMult) side.zap += b.atk * b.zapMult; });
     if (bodies.length) side.stormDmg = bodies.reduce((s, b) => s + b.atk, 0) / bodies.length * 0.8;
     bondSide(side, all, tt);
@@ -98,6 +98,7 @@
       const U = D().units[u.id]; if (!U || !U.back || U.role === 'front') return;
       const star = u.star - 1, bk = U.back;
       const hpMult = cfg.starMult[star], atkMult = (cfg.starAtk || cfg.starMult)[star];
+      if (U.role === 'back') side.supportUlts.push({ id: u.id, atk: U.atk * atkMult, energy: cfg.ult.start });
       if (bk.type === 'atkPct') { const v = bk.val * (1 + 0.5 * (u.star - 1)); bodies.forEach(b => { if (!bk.trait || b.traits.includes(bk.trait)) { b.atk *= 1 + v; b.baseAtk = b.atk; } }); }
       if (bk.type === 'shield') side.turnShield += bk.val * hpMult;
       if (bk.type === 'heal') side.turnHeal += bk.val * hpMult;
@@ -241,7 +242,7 @@
   }
   function canMove(b, team) { return avail(b, team).length > 0; }
 
-  function launch(b, idx, angle, power, ult, tap) {
+  function launch(b, idx, angle, power, _useUlt, tap) {
     const x = b.bodies[idx], cfg = C();
     if (!x || !x.alive || x.temp || x.team !== b.turn || b.phase !== 'aim' || !avail(b, b.turn).includes(x)) return false;
     power = Math.max(0, Math.min(1, power));
@@ -253,9 +254,13 @@
     if (full) b.events.push({ t: 'fullpower', x: x.x, y: x.y });
     const U = cfg.ult;
     x.ultOn = ''; x.ultUsed = 0; x.ultStop = 0;
-    let spd = sp;
-    if (ult && x.energy >= U.max) { x.energy = 0; x.ultOn = x.ultType; b.events.push({ t: 'ult', x: x.x, y: x.y, name: ((D().ults || {})[x.ultType] || {}).name || '大招', team: x.team }); spd *= ultLaunch(b, x); }
-    else x.energy = Math.min(U.max, x.energy + U.gainLaunch);
+    const u = ultReady(b, x) ? ultFor(x) : null;
+    if (u) {
+      x.energy = 0;
+      x.ultOn = u.type;
+      x.ultRestore = {};
+    } else x.energy = Math.min(U.max, x.energy + U.gainLaunch);
+    let spd = sp * (u?.launchSpeed || 1);
     if (sweet) { spd *= x.ab.speed; b.events.push({ t: 'sweet', x: x.x, y: x.y }); }
     x.vx = Math.cos(angle) * spd; x.vy = Math.sin(angle) * spd;
     b.bodies.forEach(y => { y.ringBuff = 0; y.wallHits = 0; y.boomUsed = false; y.burnUsed = false; y.splitDone = false; y.healed = false; y.relaunched = false; y.trav = 0; y.homed = false; y.tether = -1; y.hitShot = false; y.caromBy = -1; y.cueNext = 0; y.tapUsed = false; y.sweet = 0; if (y.ab && y.ab.type === 'pierce') y.pierceLeft = y.ab.n; });
@@ -268,6 +273,8 @@
     if (x.ab && x.ab.type === 'ropeDrop') b.ropeAngle = angle;
     b.phase = 'moving'; b.mover = idx; b.simT = 0; b.chain = 0; b.hits = 0; b.pending = []; b.ghost = {}; b.echoUsed = false; b.stopDone = false;
     b.events.push({ t: 'launch', i: idx });
+    if (u) { announceUlt(b, x, u); ultLaunch(b, x, u, angle); }
+    supportUlts(b, x);
     bondLaunch(b, x);
     return true;
   }
@@ -530,6 +537,7 @@
       const angle = b.ropeAngle || 0;
       line.ux = -Math.sin(angle); line.uy = Math.cos(angle);
     }
+    if (mv.ultOn === line.kind && b.zones.some(z => z.kind === line.kind && z.team === mv.team && z.placed >= b.shotCount && z.left)) return;
     b.zones = b.zones.filter(z => z.kind !== line.kind);
     b.zones.push(line);
     b.events.push({ t: line.kind + 'Placed', x: line.x, y: line.y });
@@ -734,42 +742,300 @@
 
   // 勝負：對方「總動數」先歸零就贏；不能復活的一方（撲滿）全倒也算輸
   // ---- 大招 ----
-  function ultLaunch(b, x) {
-    const t = x.ultOn; let k = 1;
-    if (t === 'bulwark') { b.bodies.forEach(o => { if (o.alive && !o.temp && o.team === x.team) o.shield += o.maxHp * 0.2; }); x.ultMassMul = 3; x.m *= 3; }
-    if (t === 'phase') { x.pierceLeft = 99; k = 1.35; }
-    if (t === 'ricochet') { x.wallAdd += 0.5; x.bounces += 6; }
-    if (t === 'heal') k = 1.2;
-    if (t === 'deadeye') k = 1.2;
-    return k;
+  const ultFor = o => o.boss ? D().bossUlt : D().ults[o.id];
+  const ultReady = (b, o) => !!(b.shotCount > 0 && o.alive && !o.temp && o.energy >= C().ult.max && ultFor(o));
+  const dist = (a, c) => hyp(a.x - c.x, a.y - c.y);
+  const weakest = list => list.reduce((a, c) => !a || c.hp / c.maxHp < a.hp / a.maxHp ? c : a, null);
+  const closest = (list, origin) => list.reduce((a, c) => !a || dist(c, origin) < dist(a, origin) ? c : a, null);
+  function announceUlt(b, x, u, id = x.id) {
+    b.events.push({ t: 'ult', x: x.x, y: x.y, id, i: x.i, name: u.name, desc: u.desc, type: u.type, team: x.team });
+  }
+  function ultHeal(b, o, amount) {
+    if (o.hp >= o.maxHp) return;
+    o.hp = Math.min(o.maxHp, o.hp + amount);
+    b.events.push({ t: 'heal', x: o.x, y: o.y });
+  }
+  function ultFear(b, o, amount) {
+    if (!o.alive || o.temp || o.boss) return;
+    o.fear = Math.max(o.fear, amount);
+    b.events.push({ t: 'fear', x: o.x, y: o.y });
+  }
+  function ultPush(src, tgt, force) {
+    const k = force / ((dist(src, tgt) || 1) * Math.sqrt(tgt.m));
+    tgt.vx += (tgt.x - src.x) * k;
+    tgt.vy += (tgt.y - src.y) * k;
+  }
+  function ultVolley(b, x, u, angle, speed) {
+    u.angles.forEach(offset => {
+      const a = angle + offset, r = x.r * 0.32, gap = x.r + r + 5;
+      const side = angle + Math.sign(offset || 1) * Math.PI / 2;
+      const px = x.x + Math.cos(side) * gap + (offset === 0 ? Math.cos(angle) * gap : 0);
+      const py = x.y + Math.sin(side) * gap + (offset === 0 ? Math.sin(angle) * gap : 0);
+      b.bodies.push(Object.assign(blankBody(x.team), {
+        i: b.bodies.length, id: x.id, color: x.color, temp: true, acted: true, r, m: 0.25,
+        x: Math.max(-b.hw + r, Math.min(b.hw - r, px)), y: Math.max(-b.hh + r, Math.min(b.hh - r, py)),
+        vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, atk: atkOf(x) * u.mult, pierceLeft: 1, ultArrow: x.id === 'archer'
+      }));
+    });
+    b.events.push({ t: 'split', x: x.x, y: x.y });
+  }
+  function supportUlts(b, x) {
+    const cfg = C().ult;
+    for (const s of b.sides[x.team].supportUlts || []) {
+      const u = D().ults[s.id];
+      if (b.shotCount === 0 || s.energy < cfg.max) {
+        s.energy = Math.min(cfg.max, s.energy + cfg.gainSupport);
+        continue;
+      }
+      s.energy = 0;
+      announceUlt(b, x, u, s.id);
+      const foes = alive(b, 1 - x.team), target = closest(foes, x);
+      const dmg = s.atk * (u.mult || 0);
+      switch (u.type) {
+        case 'triage': {
+          const ally = weakest(alive(b, x.team));
+          ultHeal(b, ally, ally.maxHp * u.pct);
+          break;
+        }
+        case 'chain':
+          if (target) {
+            bolt(b, target, u.n, dmg, u.r, x);
+            dealDamage(b, target, dmg, x, 'zap');
+          }
+          break;
+        case 'barrage':
+          if (target) explode(b, target.x, target.y, u.r, dmg, x.team, x, false);
+          break;
+        case 'execute': {
+          const foe = weakest(foes);
+          if (foe) dealDamage(b, foe, dmg, x, 'snipe');
+          break;
+        }
+      }
+    }
+  }
+  function ultLaunch(b, x, u, angle) {
+    const allies = alive(b, x.team), foes = alive(b, 1 - x.team);
+    const ax = Math.cos(angle), ay = Math.sin(angle), atk = atkOf(x);
+    const save = (key, value) => { x.ultRestore[key] = x[key]; x[key] = value; };
+    switch (u.type) {
+      case 'bulwark':
+        allies.forEach(o => { o.shield += o.maxHp * u.pct; });
+        break;
+      case 'tailwind':
+        allies.filter(o => o !== x && Math.abs((o.x - x.x) * ay - (o.y - x.y) * ax) <= u.r).forEach(o => {
+          o.vx += ax * u.force; o.vy += ay * u.force;
+        });
+        break;
+      case 'quake':
+        save('m', x.m * u.mass);
+        break;
+      case 'thorns':
+        x.shield += x.maxHp * u.pct;
+        break;
+      case 'rage':
+        x.shield += (x.maxHp - x.hp) * u.pct;
+        break;
+      case 'ricochet':
+      case 'bank':
+        save('wallAdd', x.wallAdd + u.wall);
+        save('bounces', x.bounces + u.bounces);
+        if (u.type === 'bank') save('fx', { ...x.fx, noWallLoss: true });
+        break;
+      case 'phase':
+        x.pierceLeft += u.n;
+        break;
+      case 'reserve': {
+        x.shield += x.maxHp * u.pct;
+        const ally = weakest(allies.filter(o => o !== x));
+        if (ally) ally.shield += ally.maxHp * u.pct;
+        break;
+      }
+      case 'mine':
+        b.zones.push({ kind: 'mine', x: x.x, y: x.y, r: 18, br: u.r, dmg: atk * u.mult, team: x.team, left: u.turns, hit: {} });
+        break;
+      case 'drain':
+        save('lifesteal', x.lifesteal + u.val);
+        ultHeal(b, x, (x.maxHp - x.hp) * u.pct);
+        break;
+      case 'cleanse':
+        allies.forEach(o => { o.poison = null; ultHeal(b, o, o.maxHp * u.pct); });
+        break;
+      case 'glide':
+        save('fricMul', x.fricMul * u.friction);
+        save('fx', { ...x.fx, noWallLoss: true });
+        break;
+      case 'track': {
+        const target = closest(foes.filter(o => (o.x - x.x) * ax + (o.y - x.y) * ay > 0 &&
+          Math.abs((o.x - x.x) * ay - (o.y - x.y) * ax) < o.r + x.r), x);
+        if (target) expose(b, target, u.turns, u.amp);
+        break;
+      }
+      case 'mirror':
+        x.veil = 1;
+        // fall through
+      case 'volley':
+        ultVolley(b, x, u, angle, hyp(x.vx, x.vy));
+        break;
+      case 'web': {
+        const pd = atk * u.mult;
+        b.zones.push({ kind: 'web', x: x.x, y: x.y, r: u.r, pDmg: pd, dmg: pd * u.turns, turns: u.turns, slow: u.slow, team: x.team, left: 4, hit: {} });
+        break;
+      }
+      case 'rhythm':
+        allies.forEach(o => { if (o.ab?.type === 'rhythm') o.stacks = o.ab.max; });
+        b.teamHit = true;
+        break;
+      case 'ramp':
+      case 'rope': {
+        const isRamp = u.type === 'ramp';
+        const cx = x.x + ax * u.offset, cy = x.y + ay * u.offset;
+        const line = { kind: u.type, x: Math.max(-b.hw, Math.min(b.hw, cx)), y: Math.max(-b.hh, Math.min(b.hh, cy)),
+          team: x.team, placed: b.shotCount, len: u.len, left: 1,
+          ux: isRamp ? Math.cos(angle + Math.PI / 4) : -ay, uy: isRamp ? Math.sin(angle + Math.PI / 4) : ax };
+        b.zones.push(line);
+        b.events.push({ t: u.type + 'Placed', x: line.x, y: line.y });
+        break;
+      }
+      case 'relay': {
+        const max = C().ult.max;
+        const target = allies.reduce((a, o) => o !== x && o.energy < max && (!a || o.energy > a.energy) ? o : a, null);
+        if (target) {
+          const amount = Math.min(u.amount, max - target.energy);
+          target.energy += amount;
+          b.events.push({ t: 'relayEnergy', x: target.x, y: target.y, amount });
+        }
+        break;
+      }
+    }
   }
   function ultHit(b, src, tgt, atk) {
-    const t = src.ultOn;
-    if (t === 'nova' && !src.ultUsed) { src.ultUsed = 1; explode(b, tgt.x, tgt.y, 150, atk * 1.6, src.team, src, false); }
-    if (t === 'deadeye' && !src.ultUsed && tgt.alive) { src.ultUsed = 1; b.events.push({ t: 'crit', x: tgt.x, y: tgt.y }); dealDamage(b, tgt, atk * 1.2, src, 'snipe'); expose(b, tgt, 2, 0.25); }
-    if (t === 'quake' && tgt.alive) { const dx = tgt.x - src.x, dy = tgt.y - src.y, d = hyp(dx, dy) || 1, k = 700 / Math.sqrt(tgt.m); tgt.vx += dx / d * k; tgt.vy += dy / d * k; if (!tgt.boss) { tgt.stunned = true; b.events.push({ t: 'freeze', x: tgt.x, y: tgt.y }); } }
+    if (!src.ultRestore) return;
+    const u = ultFor(src);
+    if (u.type === 'quake') { if (tgt.alive) ultPush(src, tgt, u.force); return; }
+    if (u.type === 'sticky') {
+      ultFear(b, tgt, u.pct);
+      if (!src.ultUsed) { src.ultUsed = 1; expose(b, tgt, u.turns, u.amp); }
+      return;
+    }
+    if (src.ultUsed) return;
+    src.ultUsed = 1;
+    const dmg = atk * u.mult;
+    switch (u.type) {
+      case 'fire':
+        b.zones.push({ x: tgt.x, y: tgt.y, r: u.r, dmg, team: src.team, left: u.turns, hit: {} });
+        break;
+      case 'nova':
+      case 'barrel': {
+        const center = u.type === 'barrel' ? src : tgt;
+        explode(b, center.x, center.y, u.r, dmg, src.team, src, false);
+        break;
+      }
+      case 'thorns':
+        dealDamage(b, tgt, src.shield * u.val, src, 'blast');
+        break;
+      case 'fuse':
+        b.pending.push({ x: tgt.x, y: tgt.y, at: b.simT + u.delay, dmg, r: u.r, team: src.team, src: src.i });
+        break;
+      case 'frost':
+        dealDamage(b, tgt, atk * u.direct, src, 'blast');
+        alive(b, tgt.team).filter(o => o !== tgt && dist(o, tgt) <= u.r).forEach(o => {
+          ultPush(tgt, o, u.force);
+          dealDamage(b, o, dmg, src, 'blast');
+        });
+        break;
+      case 'lightning':
+        bolt(b, tgt, u.n, dmg, u.r, src);
+        break;
+      case 'breach':
+        if (tgt.shield > 0) dealDamage(b, tgt, dmg, src, 'blast');
+        expose(b, tgt, u.turns, u.amp);
+        break;
+      case 'impale':
+        dealDamage(b, tgt, dmg, src, 'snipe');
+        ultFear(b, tgt, u.pct);
+        break;
+      case 'afterimage':
+        explode(b, src.ox, src.oy, u.r, dmg, src.team, src, false);
+        src.shield += src.maxHp * u.pct;
+        break;
+      case 'leech':
+        transferEnergy(b, tgt, src, u.amount);
+        dealDamage(b, tgt, dmg, src, 'zap');
+        break;
+      case 'carom':
+        if (tgt.alive && !tgt.boss && !tgt.temp) { tgt.caromBy = src.i; tgt.caromDmg = dmg; }
+        break;
+      case 'blink': {
+        dealDamage(b, tgt, dmg, src, 'snipe');
+        const dx = tgt.x - src.x, dy = tgt.y - src.y, d = dist(src, tgt) || 1;
+        src.x = tgt.x + dx / d * (src.r + tgt.r + 6);
+        src.y = tgt.y + dy / d * (src.r + tgt.r + 6);
+        b.events.push({ t: 'blink', x: tgt.x, y: tgt.y, x2: src.x, y2: src.y });
+        relax(b);
+        break;
+      }
+      case 'recycle': {
+        const shield = tgt.shield * u.pct;
+        tgt.shield -= shield;
+        src.shield += shield;
+        dealDamage(b, tgt, dmg, src, 'blast');
+        break;
+      }
+    }
   }
   function ultStop(b, mv) {
-    const t = mv.ultOn, atk = atkOf(mv); mv.ultStop = 1;
-    if (t === 'vortex') { pull(b, mv.x, mv.y, 330, 650 * (1 + mv.pullMul), mv.team, null, atk * 0.6, mv); return true; }
-    if (t === 'plague') { b.events.push({ t: 'pull', x: mv.x, y: mv.y, r: 260 }); b.bodies.forEach(o => { if (o.alive && !o.temp && o.team !== mv.team && hyp(o.x - mv.x, o.y - mv.y) < 260 + o.r) poison(b, o, atk * 0.7 * (1 + (mv.poisonMul || 0)), 3); }); return false; }
-    if (t === 'overdrive') { let best = null, bd = 1e9; b.bodies.forEach(o => { if (o.alive && !o.temp && o.team !== mv.team) { const d = hyp(o.x - mv.x, o.y - mv.y); if (d < bd) { bd = d; best = o; } } }); if (best) { const a = Math.atan2(best.y - mv.y, best.x - mv.x); mv.vx = Math.cos(a) * 1100; mv.vy = Math.sin(a) * 1100; b.events.push({ t: 'boost', x: mv.x, y: mv.y }); return true; } }
-    if (t === 'eclipse') { // 影換：和生命比例最低的敵人互換位置
-      let best = null, bv = 9; b.bodies.forEach(o => { if (o.alive && !o.temp && o.team !== mv.team && o.hp / o.maxHp < bv) { bv = o.hp / o.maxHp; best = o; } });
-      if (best) {
-        const x0 = mv.x, y0 = mv.y; mv.x = best.x; mv.y = best.y; best.x = x0; best.y = y0; best.vx = best.vy = 0;
-        b.events.push({ t: 'swap', x1: x0, y1: y0, x2: mv.x, y2: mv.y });
-        dealDamage(b, best, atk * 0.9, mv, 'blast'); if (best.alive && !best.boss) { best.fear = Math.max(best.fear, 0.4); b.events.push({ t: 'fear', x: best.x, y: best.y }); }
-        relax(b);
+    mv.ultStop = 1;
+    if (!mv.ultRestore) return false;
+    const u = ultFor(mv), atk = atkOf(mv);
+    const foes = alive(b, 1 - mv.team);
+    const nearby = () => foes.filter(o => dist(o, mv) < u.r + o.r);
+    switch (u.type) {
+      case 'collapse':
+        nearby().forEach(o => { o.shield *= 1 - u.pct; });
+        // fall through
+      case 'vortex':
+        pull(b, mv.x, mv.y, u.r, u.force * (1 + mv.pullMul), mv.team, null, atk * u.mult, mv);
+        return true;
+      case 'plague':
+        nearby().forEach(o => poison(b, o, atk * u.mult * (1 + mv.poisonMul), u.turns));
+        break;
+      case 'overdrive': {
+        const target = closest(foes, mv);
+        if (target) {
+          const a = Math.atan2(target.y - mv.y, target.x - mv.x);
+          mv.vx = Math.cos(a) * u.speed; mv.vy = Math.sin(a) * u.speed;
+          b.events.push({ t: 'boost', x: mv.x, y: mv.y });
+          return true;
+        }
+        break;
       }
+      case 'shockwave':
+        nearby().forEach(o => { ultPush(mv, o, u.force); dealDamage(b, o, atk * u.mult, mv, 'blast'); });
+        return true;
+      case 'meteor':
+        ultVolley(b, mv, u, Math.atan2(mv.y - mv.oy, mv.x - mv.ox), u.speed);
+        return true;
+      case 'dread':
+        nearby().forEach(o => ultFear(b, o, u.pct));
+        break;
+      case 'crossfire':
+        explode(b, mv.ox, mv.oy, u.r, atk * u.mult, mv.team, mv, false);
+        explode(b, mv.x, mv.y, u.r, atk * u.mult, mv.team, mv, false);
+        break;
     }
     return false;
   }
   function ultEnd(x) {
     if (!x.ultOn) return;
-    if (x.ultOn === 'bulwark') { x.m /= x.ultMassMul; x.ultMassMul = 1; }
-    if (x.ultOn === 'phase') x.pierceLeft = x.ab && x.ab.type === 'pierce' ? x.ab.n : 0;
-    if (x.ultOn === 'ricochet') { x.wallAdd -= 0.5; x.bounces -= 6; }
+    if (x.ultRestore) Object.assign(x, x.ultRestore);
+    else {
+      // 舊版戰鬥存檔可能還在大招動作中。
+      if (x.ultOn === 'bulwark') { x.m /= x.ultMassMul || 1; x.ultMassMul = 1; }
+      if (x.ultOn === 'ricochet') { x.wallAdd -= 0.5; x.bounces -= 6; }
+    }
+    if (x.ultOn === 'phase') x.pierceLeft = x.ab?.type === 'pierce' ? x.ab.n : 0;
+    x.ultRestore = null;
     x.ultOn = '';
   }
 
@@ -1049,6 +1315,6 @@
 
   function runShot(b) { let k = 0; while (!step(b) && k++ < 2500); }
 
-  FA.battle = { avail, create, launch, step, endShot, runShot, predict, startTurn, alive, hpSum, traitTiers, dealDamage, canMove, addMods, atkOf, expose,
+  FA.battle = { ultFor, ultReady, avail, create, launch, step, endShot, runShot, predict, startTurn, alive, hpSum, traitTiers, dealDamage, canMove, addMods, atkOf, expose,
     factionTiers, emblemMap, unitTraits, tap, canTap, tapAbility };
 })(globalThis);

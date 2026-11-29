@@ -98,12 +98,11 @@
       snipe: `每回合狙擊生命最低的敵人（${pct(b.mult)}攻擊）`, veil: `每 2 回合讓 ${b.n} 名前台隊友隱身：下次被撞必定閃避（3 星 +1 名）`,
       relayReserve: `每場一次：我方第一隻被打倒的前台棋子，將至多 ${b.amount} 點能量轉給存活隊友中能量最高且未滿的人` }[b.type];
   }
-  // ---- 大招 ----：角色的大招（units.ult 覆蓋，否則看第一個羈絆）
-  const UC = C.ult || { max: 100, gainLaunch: 25, gainHit: 15, gainHurt: 10 };
-  const ultKey = id => { const U = D.units[id]; return (U && U.ult) || (D.traitUlt || {})[U && U.traits[0]] || 'nova'; };
-  const ultCharge = `開場 ${UC.start || 0}、彈射 +${UC.gainLaunch}、撞到敵人 +${UC.gainHit}、被撞 +${UC.gainHurt}，滿 ${UC.max} 可發動`;
-  function ultLine(key, energy) {
-    const X = (D.ults || {})[key] || { name: '大招', desc: '' }, bar = energy == null ? '' : `　<span style="color:${energy >= UC.max ? '#ffd54f' : '#9df'}">能量 ${Math.floor(Math.min(UC.max, energy))}/${UC.max}${energy >= UC.max ? '（已滿，發光中）' : ''}</span>`;
+  // ---- 大招 ----：角色專屬大招
+  const UC = C.ult;
+  const ultCharge = `開場 ${UC.start || 0}、彈射 +${UC.gainLaunch}、撞到敵人 +${UC.gainHit}、被撞 +${UC.gainHurt}，滿 ${UC.max} 後下一次彈出時自動發動`;
+  function ultLine(X, energy) {
+    const bar = energy == null ? '' : `　<span style="color:${energy >= UC.max ? '#ffd54f' : '#9df'}">能量 ${Math.floor(Math.min(UC.max, energy))}/${UC.max}${energy >= UC.max ? '（已滿，發光中）' : ''}</span>`;
     return `<span class="k">⚡大招「${X.name}」：</span>${X.desc}${bar}<br>`;
   }
   const starTip = U => U.ability && ['sweetSpot', 'cueBall', 'trickShot', 'rhythm', 'remoteBomb', 'phantom'].includes(U.ability.type) ? '<span class="lbl">（技巧加成部分 2 星 +12%、3 星 +24%）</span>' : '';
@@ -116,7 +115,7 @@
     if (U.ability && U.role !== 'back') s += `<span class="k">${U.role === 'both' ? '前台' : '能力'}：</span>${U.ability.desc}<br>`;
     if (U.tip) s += `<span class="k" style="color:#ffd740">🎯 怎麼玩好：</span>${U.tip}${starTip(U)}<br>`; // ---- 神技 ----
     if (U.back && U.role !== 'front') s += `<span class="k">後台：</span>${backText(U)}<br>`;
-    if (U.role !== 'back') s += ultLine(ultKey(u.id), u.energy);
+    s += ultLine(D.ults[u.id], u.energy);
     if (U.link) s += `<span class="k">聯動：</span>撞到${D.units[U.link.with].name} →「${U.link.combo.name}」<br>`;
     if (u.weapon) s += weaponText(u.weapon) + '<br>';
     if (u.items.length) s += u.items.map(itemText).join('<br>') + '<br>';
@@ -497,7 +496,7 @@
     const front = U.role !== 'back' && U.ability ? U.ability.desc : '—';
     const back = U.role !== 'front' && U.back ? backText(U) : '—';
     h += `<section class="ud-sec"><h4>角色賦能</h4><p><b>前台：</b>${boldNums(front)}</p><p><b>後台：</b>${boldNums(back)}</p></section>`;
-    if (U.role !== 'back') { const X = (D.ults || {})[ultKey(id)] || { name: '大招', desc: '' }; h += `<div class="ud-sec"><h4>⚡ 大招「${X.name}」</h4>${paras(X.desc)}</div>`; }
+    { const X = D.ults[id]; h += `<div class="ud-sec"><h4>⚡ 大招「${X.name}」</h4>${paras(X.desc)}</div>`; }
     if (U.link) h += `<div class="ud-sec"><h4>聯動</h4><p>撞到${D.units[U.link.with].name} →「${U.link.combo.name}」</p></div>`;
     h += `<div class="ud-sec ud-eq"><h4>裝備</h4>` + ((u.items || []).length || u.weapon ? (u.items || []).map(i => `<div class="ud-e">${itemText(i)}</div>`).join('') + (u.weapon ? `<div class="ud-e">${weaponText(u.weapon)}</div>` : '') : '<p class="lbl">沒有裝備（從背包把裝備拖到角色身上）</p>') + '</div>';
     if (U.tip) h += `<details class="ud-fold ud-tip"><summary>🎯 怎麼玩好</summary>${paras(U.tip + (starTip(U) ? '' : ''))}${starTip(U)}</details>`;
@@ -610,7 +609,6 @@
       } }, { t: '取消' }]);
   };
   $('bQuit').onclick = () => { save(); if (lgHost) return lgHost.quit(); toTitle(); };
-  $('bUlt').onclick = () => { ui.ultArmed = !ui.ultArmed; vib(ui.ultArmed ? 25 : 8); if (ui.ultArmed) V.banner = { txt: '⚡ 彈發光的棋子放大招', life: 1, max: 1, col: '#ffd54f' }; };
   function startFight() {
     if (guideWanted()) return guideOffer(startFight);
     mode = 'run';
@@ -655,7 +653,7 @@
     const tp = tap; tap = null;
     const isTap = tp && Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 12 && performance.now() - tp.t < 500;
     if (drag != null) {
-      if (!isTap && ui.aim && ui.aim.power > 0.1) { const bo = battle.bodies[ui.aim.idx], useUlt = !!ui.ultArmed && bo && bo.energy >= UC.max; FA.battle.launch(battle, ui.aim.idx, ui.aim.angle, ui.aim.power, useUlt); if (useUlt) ui.ultArmed = false; hideBInfo(); }
+      if (!isTap && ui.aim && ui.aim.power > 0.1) { FA.battle.launch(battle, ui.aim.idx, ui.aim.angle, ui.aim.power); hideBInfo(); }
       ui.aim = null; drag = null;
     }
     if (isTap && tp.body && battle) showBInfo(tp.body);
@@ -676,7 +674,8 @@
     if (o.veil) st.push('<span style="color:#d1c4e9">👻 隱身：下次被撞閃避</span>');
     if (st.length) h += st.join('　') + '<br>';
     if (U && U.ability && U.role !== 'back') h += `<span class="k">能力：</span>${U.ability.desc}<br>`;
-    if (o.ultType) h += ultLine(o.ultType, o.energy || 0);
+    const ultimate = FA.battle.ultFor(o);
+    if (ultimate) h += ultLine(ultimate, o.energy || 0);
     if (U && U.traits.length) h += `<span class="k">羈絆：</span>${U.traits.map(t => D.traits[t].name).join('・')}　速度 ${U.speed}｜重量 ${U.mass}<br>`;
     if (B) h += `<span class="k">首領：</span>${B.rules.map(r => D.enemies.ruleText[r]).join('、')}${B.split ? '、半血分裂' : ''}${B.zap ? '、每回合電擊' : ''}<br>`;
     if (o.weapon && D.weapons[o.weapon]) h += weaponText(o.weapon);
@@ -685,22 +684,19 @@
   }
   function hideBInfo() { $('uxBinfo').classList.add('hidden'); binfoT = 0; }
 
-  const ultButton = FA.gi('bolt') + ' 大招';
   const setBattleHTML = (el, html) => {
     if (el._h !== html) { el._h = html; el.innerHTML = html; }
   };
   function hud() {
     const b = battle;
     setBattleHTML($('bhud'), movesHUD(b));
-    if (mode === 'guide') { $('bUlt').classList.add('hidden'); ui.msg = ''; return; } // 練習關的說明在下方提示列（coach）
+    if (mode === 'guide') { ui.msg = ''; return; } // 練習關的說明在下方提示列（coach）
     if (mode === 'duel') run.enemy = { name: '對戰：' + duelName };
-    const ready = b.phase === 'aim' && b.turn === 0 && FA.battle.avail(b, 0).some(o => o.energy >= UC.max);
-    if (!ready) ui.ultArmed = false; else if (bst && mode === 'run') bst.ultReady = 1;
+    const ready = b.phase === 'aim' && b.turn === 0 && FA.battle.avail(b, 0).some(o => FA.battle.ultReady(b, o));
+    if (ready && bst && mode === 'run') bst.ultReady = 1;
     ui.msg = run.enemy && run.enemy.reward && b.phase !== 'over' ? `打破撲滿！剩 ${Math.max(0, b.moves[0])} 動` : b.phase === 'over' ? (b.winner === 0 ? '勝利！' : '落敗…')
       : b.phase === 'moving' && b.turn === 0 && FA.battle.canTap(b) ? FA.view.tapHint(b)
-      : b.phase === 'aim' ? (b.turn === 0 ? (ui.ultArmed ? '⚡ 拉射發光的棋子放大招（再按大招取消）' : '你的回合：按住棋子往後拉') : ai && (ai.job || ai.preview) ? '敵方思考中…' : '敵方瞄準中…（點空白快轉）') : '';
-    const bu = $('bUlt'); bu.classList.toggle('hidden', !ready); bu.classList.toggle('on', !!ui.ultArmed);
-    setBattleHTML(bu, ultButton + (ui.ultArmed ? '待命<small>彈發光的棋子・再按取消</small>' : '<small>能量滿的棋子會發光</small>'));
+      : b.phase === 'aim' ? (b.turn === 0 ? (ready ? '⚡ 彈出發光的棋子會自動放大招' : '你的回合：按住棋子往後拉') : ai && (ai.job || ai.preview) ? '敵方思考中…' : '敵方瞄準中…（點空白快轉）') : '';
     ui.msgCol = b.turn === 0 ? '#ffe066' : '#f99';
     FA.sound.edge('turn', b.phase === 'aim' && b.turn === 0 && !tutOn && !paused);
   }
@@ -740,7 +736,7 @@
       ui.aim = ui.pred ? { idx, angle, power, enemy: true } : null;
       ai.preview = null;
     }
-    if (ai.c && (ai.t > 1.25 || ai.ff)) { FA.battle.launch(battle, ai.c.idx, ai.c.angle, ai.c.power, ai.c.ult, ai.c.tap); ui.aim = null; ai = null; }
+    if (ai.c && (ai.t > 1.25 || ai.ff)) { FA.battle.launch(battle, ai.c.idx, ai.c.angle, ai.c.power, undefined, ai.c.tap); ui.aim = null; ai = null; }
   }
 
   function afterShot() {
@@ -929,9 +925,8 @@
     節點: () => `<div class="choice"><b>⚔ 戰鬥規則</b><br>・直式場地，雙方輪流：每場隨機決定先手，一輪內交替出手，每隻都動過一次才換下一輪<br>・雙方各 ${C.movesEach} 動（首領戰 ${C.movesEach + C.bossMovesAdd}），每彈一次 -1<br>・被打倒在出生點滿血復活，但該方動數再 -${C.deathCost}<br>・<b>對方動數先歸零就贏</b>；擊倒首領直接獲勝<br>・🛟泳圈柱：加速且本發攻擊 +20%；🌵尖刺柱：撞到受傷<br>・⚡大招：${ultCharge}（見「大招」分頁）<br>・落敗扣小隊血：基礎 ${C.lossDamage.base}＋敵方每剩 ${C.deathCost} 動 +${C.lossDamage.perEnemy}＋關卡加成（首領 +4）</div>` + Object.values(RD.nodeInfo).map(N => `<div class="choice"><b>${N.icon} ${N.name}</b><br>${N.desc}</div>`).join('') + '<div class="lbl">投資策略：在 1-3、2-2、3-2 選擇，部分策略會延後再給（期貨）。</div>' +
       '<h3>補給內容</h3>' + Object.values(RD.supplies).map(E => `<div class="choice"><b>${E.name}</b>：${E.desc}</div>`).join('')
   };
-  CODEX.大招 = () => `<div class="lbl">能量：${ultCharge}。能量滿的棋子會發光，按「⚡大招」再彈它發動；再按一次取消。大招依角色第一個羈絆決定（少數角色專屬）。</div>` +
-    Object.keys(D.ults || {}).map(k => { const X = D.ults[k], tr = Object.keys(D.traitUlt || {}).filter(t => D.traitUlt[t] === k).map(t => D.traits[t].name), us = Object.keys(D.units).filter(id => D.units[id].role !== 'back' && !D.units[id].noShop && ultKey(id) === k).map(id => D.units[id].name);
-      return `<div class="choice"><b>⚡ ${X.name}</b>${tr.length ? `<span class="tier">${tr.join('・')}羈絆</span>` : '<span class="tier">專屬</span>'}<br>${X.desc}${us.length ? `<br><span class="lbl">角色：${us.join('、')}</span>` : ''}</div>`; }).join('');
+  CODEX.大招 = () => `<div class="lbl">${ultCharge}。能量滿的棋子會發光，頭上會顯示大招名。只能站後台的角色隨隊友出手充能 +${UC.gainSupport}，能量滿後在下一次隊友出手時支援。</div>` +
+    Object.entries(D.ults).map(([id, X]) => `<div class="choice"><b>${D.units[id].name}・⚡ ${X.name}</b><br>${X.desc}</div>`).join('');
   CODEX.道具 = () => Object.values(CS).map(X => `<div class="choice"><b>${X.icon}${X.name}</b>${X.reusable ? '（可重複使用）' : ''}<br>${X.desc}</div>`).join('') + '<div class="lbl">取得：補給、遭遇、撲滿全破、首領、戰鬥掉落；開局送扳手（A0–A2 精密、A3 起普通）；第二位面開頭送冶金爐</div>'; // ---- 道具 ----
   // ---- 圖鑑（格狀卡片＋膠囊分頁＋收集進度）----
   const lockIc = () => FA.gi('lock'), qIc = () => FA.gi('question');
@@ -1036,7 +1031,7 @@
       .concat([{ el: '#cv', t: '🛟 <b>泳圈柱</b>：撞到加速、攻擊 +20%。🌵 <b>尖刺柱</b>：撞到受傷（敵我都會）。' },
         { el: '#uxSpeed', t: '切 1x／2x 播放速度。<b>短按</b>任何棋子看能力、血量、狀態。' }]) },
     down: { n: '被打倒', s: [{ el: '#bhud', t: `有棋子被打倒了：它會在出生點滿血復活，但那一方動數 <b>-${C.deathCost}</b>。自己別亂送。` }] },
-    ult: { n: '大招 ⚡', s: [{ el: '#bUlt', t: `<b>⚡大招</b>：能量滿的棋子會發光。先按「⚡大招」，再拉射發光的棋子；再按一次取消。<br><span class="lbl">${ultCharge}</span>` }] },
+    ult: { n: '大招 ⚡', s: [{ el: '#bhud', t: `<b>⚡大招</b>：能量滿的棋子會發光。彈出發光的棋子時會自動發動它的專屬大招。<br><span class="lbl">${ultCharge}</span>` }] },
     sweet: { n: '甜蜜點 🎯', s: () => { const o = abUnit(a => a.type === 'sweetSpot'), a = o ? o.ab : { lo: 0.6, hi: 0.7 };
       return [{ el: abOf(a => a.type === 'sweetSpot'), t: `<b>🎯 甜蜜點</b>：${o ? o.name : '拉弓手'}的力道停在 <b>${pct(a.lo)}～${pct(a.hi)}</b> 最強，不是越大力越好。力道條上的綠色區塊就是甜蜜點。` }]; } },
     tap: { n: '飛行中點擊 👆', s: () => { const o = abUnit(a => !!a.tap), k = o && o.ab.tap;
@@ -1097,7 +1092,7 @@
     if (mode === 'run' && !tutSeen.battle) key = 'battle';
     else if (mode === 'run' && !tutSeen.turns) key = 'turns';
     else if (!tutSeen.down && battle.deaths && battle.deaths[0] + battle.deaths[1] > 0) key = 'down';
-    else if (!tutSeen.ult && !$('bUlt').classList.contains('hidden')) key = 'ult';
+    else if (!tutSeen.ult && FA.battle.avail(battle, 0).some(o => FA.battle.ultReady(battle, o))) key = 'ult';
     else if (!tutSeen.sweet && abUnit(a => a.type === 'sweetSpot')) key = 'sweet';
     else if (!tutSeen.tap && abUnit(a => !!a.tap)) key = 'tap';
     if (key && tutor(key)) { tutAimBattle = battle; tutAimShot = shot; }
@@ -1132,7 +1127,7 @@
     } else if (d0 >= 2 || (d0 >= 1 && d0 > d1)) { why = `你有 ${d0} 隻被擊倒，每隻扣 ${dc} 動（共 -${d0 * dc}）`; tip = `把血少的放後台，或拉射時先撞倒敵人再讓自己人吃傷害`; }
     else if (fieldN < lv.total && run.bench.some(Boolean)) { why = `只上場 ${fieldN}／${lv.total} 隻，出手的棋子太少`; tip = '把備戰區的角色拖上前台或後台'; }
     else if (noTrait) { why = '沒有啟動任何羈絆，少了戰力加成'; tip = near ? `再補 1 隻「${D.traits[near.k].name}」角色就能啟動羈絆` : '前台＋後台湊 2 隻同羈絆的角色就會啟動（列會亮起）'; }
-    else if (ultMissed) { why = '有棋子能量滿了，但整場沒用大招'; tip = '發光的棋子可以按「⚡大招」再拉射，單發傷害大很多'; }
+    else if (ultMissed) { why = '有棋子能量滿了，但整場沒用大招'; tip = '挑好角度彈出發光的棋子，就能發動專屬大招'; }
     else if (topName && share >= 65 && by.length > 1) { why = `輸出幾乎都靠${topName}（約佔 ${share}%），其他棋子沒打到什麼`; tip = '拉射時讓其他棋子也去撞敵人，別只靠一隻'; }
     else { why = `動數差 ${diff}：敵方還剩 ${Math.max(0, b.moves[1])} 動`; tip = `一發撞到多隻敵人最划算（你的單發最高總傷 ${Math.round(s.maxShot || 0)}）；瞄準時留意白線預演`; }
     return `<div class="ob-why"><b>${win ? '🔑 為什麼贏' : '🔎 為什麼輸'}：</b>${why}<br><b>💡 建議：</b>${tip}</div>`;

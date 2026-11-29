@@ -68,23 +68,22 @@ PLACE = '''() => { const r = FA.debug().run, R = FA.run, U = FA.DATA.units, lv =
   if (!r.front.slice(0, lv.front).some(Boolean)) { const k = r.bench.findIndex(Boolean); if (k >= 0) { r.front[0] = r.bench[k]; r.bench[k] = null; } }
   return true; }'''
 
-# 我方出手：AI 選角度；一半用真的滑鼠拖曳（含大招鍵），一半直接呼叫（快）
+# 我方出手：AI 選角度；一半用真的滑鼠拖曳，一半直接呼叫（快）
 AIM = '''() => { const b = FA.debug().battle; if (!b || b.phase !== 'aim' || b.turn !== 0) return null;
   const c = FA.ai.choose(b, 0, FA.DATA.enemies.difficulty(8), { s: (b.round * 977 + b.moves[0] * 31) | 0 }); if (!c) return null;
   const o = b.bodies[c.idx], V = FA.view, L = c.power * 140, p0 = V.toScreen(o.x, o.y), p1 = V.toScreen(o.x - Math.cos(c.angle) * L, o.y - Math.sin(c.angle) * L); // 橫向時場地轉 90°
-  return { idx: c.idx, angle: c.angle, power: c.power, ult: !!c.ult, tap: c.tap || null, sx: p0.x, sy: p0.y, ex: p1.x, ey: p1.y }; }'''
+  return { idx: c.idx, angle: c.angle, power: c.power, tap: c.tap || null, sx: p0.x, sy: p0.y, ex: p1.x, ey: p1.y }; }'''
 
 def my_shot(p, real):
     c = p.evaluate(AIM)
     if not c: return False
     if real:
-        if c['ult'] and p.is_visible('#bUlt'): p.click('#bUlt', force=True)
         p.mouse.move(c['sx'], c['sy']); p.mouse.down()
         for i in range(1, 7): p.mouse.move(c['sx'] + (c['ex'] - c['sx']) * i / 6, c['sy'] + (c['ey'] - c['sy']) * i / 6)
         p.mouse.up()
         ok = p.evaluate('() => { const b = FA.debug().battle; return !b || b.phase !== "aim" || b.turn !== 0; }')
         if ok: return True
-    p.evaluate('c => FA.battle.launch(FA.debug().battle, c.idx, c.angle, c.power, c.ult, c.tap)', c)
+    p.evaluate('c => FA.battle.launch(FA.debug().battle, c.idx, c.angle, c.power, undefined, c.tap)', c)
     return True
 
 def play_until(p, done, max_steps=4000, label='', shots=None):

@@ -111,7 +111,6 @@ def duel(p, code, ult=True, shots=None):
         if s['battle'] and s['phase'] == 'aim' and s['turn'] == 0:
             c = p.evaluate(AIM) if ult else p.evaluate(AIM.replace('o.energy = 100', '0'))
             if c:
-                if ult and p.is_visible('#bUlt'): p.click('#bUlt', force=True)
                 p.mouse.move(c['sx'], c['sy']); p.mouse.down()
                 for i in range(1, 7): p.mouse.move(c['sx'] + (c['ex'] - c['sx']) * i / 6, c['sy'] + (c['ey'] - c['sy']) * i / 6)
                 p.mouse.up()
@@ -213,7 +212,6 @@ with sync_playwright() as pw:
         if s['battle'] and s['phase'] == 'aim' and s['turn'] == 0:
             c = p.evaluate(AIM)
             if c:
-                if p.is_visible('#bUlt'): p.click('#bUlt', force=True)
                 p.mouse.move(c['sx'], c['sy']); p.mouse.down()
                 for i in range(1, 7): p.mouse.move(c['sx'] + (c['ex'] - c['sx']) * i / 6, c['sy'] + (c['ey'] - c['sy']) * i / 6)
                 p.mouse.up()
