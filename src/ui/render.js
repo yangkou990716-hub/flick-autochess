@@ -846,13 +846,13 @@
     if (!dt) return v;
     const dvx = vx - v.pvx, dvy = vy - v.pvy, dv = Math.hypot(dvx, dvy), ps = Math.hypot(v.pvx, v.pvy);
     if (dv > 140) {
-      if (ps < 40 && sp > 150) { v.ang = Math.atan2(vy, vx); v.q = -0.24; v.qv = 0; v.zv = Math.min(160, 40 + sp * 0.12); } // 起步：拉長＋小跳
-      else { v.ang = Math.atan2(dvy, dvx); v.q = Math.min(0.32, Math.max(v.q, dv / 1600)); v.qv = 0; } // 撞擊：沿法線壓扁
+      if (ps < 40 && sp > 150) { v.ang = Math.atan2(vy, vx); v.q = -0.34; v.qv = 0; v.zv = Math.min(160, 40 + sp * 0.12); } // 起步：拉長＋小跳
+      else { v.ang = Math.atan2(dvy, dvx); v.q = Math.min(0.44, Math.max(v.q, 0.1 + dv / 1300)); v.qv = 0; } // 撞擊：沿法線壓扁
     }
-    if (sp > 60) v.mv = true; else if (sp < 8 && v.mv) { v.mv = false; if (Math.abs(v.q) < 0.06) { v.ang = Math.atan2(v.pvy, v.pvx) || 0; v.q = 0.08; v.qv = 0; } } // 停下微彈
-    const h = Math.min(dt, 1 / 30), w = 26, zeta = 0.3;
+    if (sp > 60) v.mv = true; else if (sp < 8 && v.mv) { v.mv = false; if (Math.abs(v.q) < 0.06) { v.ang = Math.atan2(v.pvy, v.pvx) || 0; v.q = 0.14; v.qv = 0; } } // 停下微彈
+    const h = Math.min(dt, 1 / 30), w = 17, zeta = 0.15; // 軟彈：頻率低、阻尼小，壓扁後會晃 2～3 下（像豹豹碰碰的果凍感）
     v.qv += (-w * w * v.q - 2 * zeta * w * v.qv) * h; v.q += v.qv * h; if (Math.abs(v.q) < 0.002 && Math.abs(v.qv) < 0.05) v.q = v.qv = 0;
-    if (v.z > 0 || v.zv > 0) { v.zv -= 1100 * h; v.z += v.zv * h; if (v.z <= 0) { v.z = 0; if (v.zv < -120) { v.zv = -v.zv * 0.28; v.q = Math.max(v.q, 0.08); v.ang = Math.PI / 2; } else v.zv = 0; } }
+    if (v.z > 0 || v.zv > 0) { v.zv -= 1100 * h; v.z += v.zv * h; if (v.z <= 0) { v.z = 0; if (v.zv < -120) { v.zv = -v.zv * 0.28; v.q = Math.max(v.q, 0.14); v.ang = Math.PI / 2; } else v.zv = 0; } }
     v.pvx = vx; v.pvy = vy; return v;
   }
 
@@ -1198,7 +1198,11 @@
       { // 2.5D：跳起位移＋速度拉伸＋碰撞壓扁回彈（只是畫面，碰撞判定不變）
         const v = vis[o.i] || { q: 0, z: 0, ang: 0 }, lift = Math.min(r * 0.3, v.z * S);
         ctx.save(); ctx.translate(x, y - lift);
-        if (sp0 > 60) { const a = Math.atan2(o.vy, o.vx) + RA(), k = Math.min(0.09, sp0 / 10000); ctx.rotate(a); ctx.scale(1 + k, 1 - k * 0.7); ctx.rotate(-a); }
+        if (sp0 > 60) { const a = Math.atan2(o.vy, o.vx) + RA(), k = Math.min(0.15, sp0 / 7000); ctx.rotate(a); ctx.scale(1 + k, 1 - k * 0.7); ctx.rotate(-a); }
+        if (ui && ui.aim && ui.aim.idx === o.i && sp0 < 5) { // 拉弓：沿拉的方向被扯長、往後退一點，力道越大越長，還會微微抖
+          const p = ui.aim.power, a = ui.aim.angle + RA(), jig = Math.sin(t * 22) * 0.025 * p;
+          ctx.rotate(a); ctx.translate(-r * 0.16 * p, 0); ctx.scale(1 + 0.3 * p + jig, 1 - 0.17 * p - jig); ctx.rotate(-a);
+        }
         if (Math.abs(v.q) > 0.004) { ctx.rotate(v.ang + RA()); ctx.scale(1 - v.q, 1 + v.q * 0.65); ctx.rotate(-v.ang - RA()); }
         if (r !== baseR) ctx.scale(r / baseR, r / baseR); // 復活彈出：縮放畫固定半徑（sprites 依半徑快取，半徑每幀變會一直重建）
         drawPiece(o, 0, 0, baseR, t); ctx.restore();
