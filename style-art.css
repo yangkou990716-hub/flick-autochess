@@ -880,3 +880,6 @@ body.fa-rm #shop .card.owned-copy { animation: none; }
 .trait-members img { width: 34px; height: 34px; object-fit: contain; border-radius: 50%; background: #fff3dc; border: 1px solid var(--tc); }
 .trait-actions { flex: none; display: flex; align-items: center; gap: 6px; padding-right: 4px; font-size: 11px; }
 .trait-actions .trait-pin-icon { margin-right: 4px; }
+/* 窄螢幕（iPhone SE 類）：棋子下方生命／攻擊小字不得超出格子 */
+#shop .u .ns{max-width:100%;overflow:hidden;white-space:nowrap}
+@media (max-width:600px){#shop .u .ns{font-size:10px;gap:3px;letter-spacing:-.6px}#shop .u .ns img{display:none}#shop .u .ns span:last-child{color:#B9541F}}
