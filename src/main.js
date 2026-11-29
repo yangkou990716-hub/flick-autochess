@@ -72,7 +72,7 @@
     $('modalBox').className = 'box' + (cls ? ' ' + cls : '');
     $('modalBox').innerHTML = html + `<div class="mbtns${btns.length > 3 ? ' many' : ''}">` + btns.map((b, i) => `<button data-m="${i}" class="${b.cls || ''}">${b.t}</button>`).join('') + '</div>';
     $('modal').classList.remove('hidden');
-    $('modalBox').onclick = e => { const t = e.target.closest('[data-m]'); if (!t) return; $('modal').classList.add('hidden'); btns[+t.dataset.m].f && btns[+t.dataset.m].f(); };
+    $('modalBox').onclick = e => { const t = e.target.closest('[data-m]'); if (!t) return; if (!btns[+t.dataset.m].keep) $('modal').classList.add('hidden'); btns[+t.dataset.m].f && btns[+t.dataset.m].f(); };
   }
 
   // ---------- 文字 ----------

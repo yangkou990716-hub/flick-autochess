@@ -47,7 +47,7 @@
       row('💡 新手提示', tog('onboard', S.onboard !== false), '結算原因、前後台標籤、被擊倒泡泡、手指示範（連線模式不顯示）') +
       row('🌀 減少動態效果', tog('reduceMotion', !!S.reduceMotion), '關掉震動畫面、閃光與裝飾動畫') +
       row('🌐 語言', `<select id="setLang" aria-label="語言">${Object.entries(LANGS).map(([k, n]) => `<option value="${k}" ${S.lang === k ? 'selected' : ''}>${n}</option>`).join('')}</select>`) +
-      `<button data-act="log">📝 更新紀錄</button><button data-act="wipe" class="danger">🗑 清除存檔</button>` +
+      `<button data-act="fb">💬 建議／Bug 回報</button><button data-act="log">📝 更新紀錄</button><button data-act="wipe" class="danger">🗑 清除存檔</button>` +
       `<div class="lbl ver">彈射自走棋 v${VERSION}</div></div><footer class="setfooter"><button data-act="close" class="go">完成</button></footer>`;
     $('modal').classList.remove('hidden');
     const body = $('modalBox').querySelector('.setbody');
@@ -61,6 +61,7 @@
         else if (k === 'sound') { FA.sound.init && FA.sound.init(); FA.sound.toggle(); }
         else { S[k] = !S[k]; save(); if (k === 'vibrate' && S.vibrate) try { navigator.vibrate && navigator.vibrate(30); } catch (er) { } }
       } else if (t.dataset.sk) { const k = t.dataset.sk, v = t.dataset.sv; S[k] = k === 'speed' ? +v : v; save(); }
+      else if (t.dataset.act === 'fb') return feedback(() => settings(back));
       else if (t.dataset.act === 'log') return changelog(() => settings(back));
       else if (t.dataset.act === 'wipe') return wipe(() => settings(back));
       else if (t.dataset.act === 'close') { $('modal').classList.add('hidden'); if (back) back(); return; }
@@ -78,6 +79,43 @@
   function changelog(back) {
     modal(`<h2>📝 更新紀錄</h2><div class="clog">${LOG.map(L => `<div class="choice"><b>v${L.v}</b><span class="tier">${L.d}</span><ul>${L.items.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}</div>`, [{ t: back ? '返回' : '關閉', cls: 'go', f: back }]);
     $('modalBox').scrollTop = 0;
+  }
+
+  // ---------- 建議欄：寫進 Firebase feedback/（只能新增、不能讀；開發者在 Firebase 主控台看）----------
+  const FB_CATS = [['bug', '🐞 Bug'], ['bal', '⚖ 平衡'], ['art', '🎨 美術'], ['idea', '💡 點子'], ['other', '其他']];
+  const FB_MAX = 500;
+  // Bug 回報自動附：裝置、畫面、最近 5 筆錯誤
+  const ERRS = [];
+  const logErr = m => { ERRS.push(new Date().toISOString().slice(11, 19) + ' ' + String(m).slice(0, 300)); if (ERRS.length > 5) ERRS.shift(); };
+  addEventListener('error', e => logErr((e.message || 'error') + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : '')));
+  addEventListener('unhandledrejection', e => logErr('promise: ' + (e.reason && (e.reason.message || e.reason))));
+  const devInfo = () => { const sc = [...document.querySelectorAll('.screen')].find(x => x.offsetParent); return `${navigator.userAgent.slice(0, 200)} | ${innerWidth}x${innerHeight}@${devicePixelRatio} | ${standalone() ? 'PWA' : '瀏覽器'} | ${sc ? sc.id : '?'}`; };
+  function feedback(back) {
+    let draft = ''; try { draft = localStorage.getItem('fa_fbdraft') || ''; } catch (e) { }
+    let cat = 'bug', busy = false;
+    modal(`<h2>💬 建議／Bug 回報</h2><div class="seg fbcat" role="radiogroup">${FB_CATS.map(([v, t]) => `<button role="radio" data-fc="${v}">${t}</button>`).join('')}</div>` +
+      `<div class="lbl" id="fbHint"></div><textarea id="fbText" maxlength="${FB_MAX}" placeholder="匿名送出。Bug 請寫：在哪個畫面、做了什麼、發生什麼事"></textarea><div class="lbl" id="fbMsg"></div>`,
+      [{ t: '送出', cls: 'go', keep: 1, f: send }, { t: back ? '返回' : '關閉', f: back }]);
+    const ta = $('fbText'), msg = $('fbMsg');
+    ta.value = draft;
+    const cnt = () => { msg.textContent = `${ta.value.length} / ${FB_MAX}`; msg.className = 'lbl'; };
+    const pick = v => { cat = v; $('modalBox').querySelectorAll('[data-fc]').forEach(b => { const on = b.dataset.fc === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); $('fbHint').textContent = v === 'bug' ? '會自動附上機型、螢幕大小、目前畫面與最近的錯誤訊息' : ''; };
+    $('modalBox').querySelectorAll('[data-fc]').forEach(b => b.onclick = () => pick(b.dataset.fc));
+    ta.oninput = () => { cnt(); try { localStorage.setItem('fa_fbdraft', ta.value); } catch (e) { } };
+    pick(cat); cnt();
+    function send() {
+      const t = ta.value.trim();
+      if (busy) return;
+      if (!t) { msg.textContent = '先寫點內容再送出'; msg.className = 'lbl netwarn'; return; }
+      const U = FA.online && FA.online.util, x = U && U.configured() && U.ensureDb();
+      if (!x) { msg.textContent = '連線元件沒載入，請確認網路後再試（內容已保留）'; msg.className = 'lbl netwarn'; return; }
+      busy = true; msg.textContent = '送出中…'; msg.className = 'lbl';
+      const to = new Promise((_, rj) => setTimeout(() => rj(new Error('timeout')), 10000));
+      Promise.race([x.db.ref('feedback').push().set(Object.assign({ t: t.slice(0, FB_MAX), c: cat, v: VERSION, at: x.TS }, cat === 'bug' ? { d: devInfo().slice(0, 400), e: ERRS.join('\n').slice(0, 1600) } : {})), to]).then(() => {
+        try { localStorage.removeItem('fa_fbdraft'); } catch (e) { }
+        modal('<h2>✅ 收到了</h2><p>謝謝你的建議！</p>', [{ t: back ? '返回' : '關閉', cls: 'go', f: back }]);
+      }).catch(() => { busy = false; msg.textContent = '送出失敗：請確認網路後再試（內容已保留）'; msg.className = 'lbl netwarn'; });
+    }
   }
 
   // ---------- 加到主畫面：手機瀏覽器、非全螢幕、只提示一次 ----------
@@ -105,6 +143,7 @@
   }
   if ($('btnSet')) $('btnSet').onclick = () => settings();
   if ($('btnLog')) $('btnLog').onclick = () => changelog();
-  FA.settingsUI = { open: settings, changelog, refresh: applyBody };
+  if ($('btnFb')) $('btnFb').onclick = () => feedback();
+  FA.settingsUI = { open: settings, changelog, feedback, refresh: applyBody };
   applyBody();
 })(globalThis);

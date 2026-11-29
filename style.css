@@ -484,3 +484,7 @@ button:disabled{filter:grayscale(.8) brightness(.85);opacity:.6}
   #uxRotate span{font-size:14px;color:#b9d3e6}
 }
 @keyframes uxRot2{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+/* 建議／Bug 回報 */
+.box #fbText{height:110px;font-size:16px;padding:6px;box-sizing:border-box;margin-top:6px}
+.box .fbcat{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+.box .fbcat button{width:auto;margin:0;padding:6px 10px}
