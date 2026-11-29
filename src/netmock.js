@@ -92,6 +92,8 @@
     transaction(fn, onComplete, applyLocally) {
       return locked(() => {
         const d = readDb(), cur = clone(getAt(d, this.path)), nv = fn(arrayify(clone(cur)));
+        // 模擬 Firebase 規則：moves 只收固定欄位（見 docs/firebase-setup.md），多帶欄位整筆拒絕——避免測試過了、正式版卻送不出
+        if (nv && /\/moves\//.test('/' + this.path + '/')) { const ok = ['g', 'r', 'n', 'by', 'idx', 'angle', 'power', 'ult', 'tap'], bad = Object.keys(nv).filter(k => !ok.includes(k)); if (bad.length) throw new Error('PERMISSION_DENIED: moves 多餘欄位 ' + bad.join(',')); }
         if (nv === undefined) { const s = new Snap(this.key, cur); onComplete && onComplete(null, false, s); return { committed: false, snapshot: s }; }
         const d2 = setAt(d, this.path, nv); writeDb(d2); changed();
         const s = new Snap(this.key, clone(getAt(d2, this.path))); onComplete && onComplete(null, true, s); return { committed: true, snapshot: s };
