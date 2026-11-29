@@ -530,19 +530,21 @@
     if (!B || !B.events.length) return;
     if (flip()) { V.consume(Object.assign({}, B, { events: B.events.map(U.flipEv), pillars: (B.pillars || []).map(U.flipEv) })); B.events = []; } else V.consume(B);
   }
-  const cv = $('lgcv'); let drag = null;
+  const cv = $('lgcv'); let drag = null, aimFrom = null;
   cv.addEventListener('pointerdown', e => {
     { const x = BS[view]; if (x && x.pre && !x.pre.sent) { const w = V.toWorld(e.clientX, e.clientY); tapAt(w.x, w.y); return; } } // 飛行中點畫面
     if (!myTurn() || !vb) return;
     const w = V.toWorld(e.clientX, e.clientY);
     let best = null, bd = 1e9;
-    vb.bodies.forEach(o => { if (o.alive && !o.temp && o.team === 0 && BT.avail(vb, 0).includes(o)) { const d = Math.hypot(o.x - w.x, o.y - w.y); if (d < o.r + 22 && d < bd) { bd = d; best = o; } } });
-    if (best) { drag = best.i; try { cv.setPointerCapture(e.pointerId); } catch (x) { } }
+    const av = BT.avail(vb, 0).filter(o => o.alive && !o.temp && o.team === 0); // 跟單人同一套：按到附近（半徑＋36）就選；選過或只剩一隻時哪裡都能拖
+    av.forEach(o => { const d = Math.hypot(o.x - w.x, o.y - w.y); if (d < o.r + 36 && d < bd) { bd = d; best = o; } });
+    if (!best) best = av.find(o => o.i === ui.selIdx) || (av.length === 1 ? av[0] : null);
+    if (best) { drag = best.i; ui.selIdx = best.i; aimFrom = { x: w.x, y: w.y, cx: e.clientX, cy: e.clientY }; try { cv.setPointerCapture(e.pointerId); } catch (x) { } }
   });
   cv.addEventListener('pointermove', e => {
     if (drag == null || !vb) return;
-    const w = V.toWorld(e.clientX, e.clientY), o = vb.bodies[drag], vx = o.x - w.x, vy = o.y - w.y, len = Math.hypot(vx, vy);
-    ui.aim = len < 12 ? null : { idx: drag, angle: Math.atan2(vy, vx), power: Math.min(1, len / 140) };
+    const w = V.toWorld(e.clientX, e.clientY), vx = aimFrom.x - w.x, vy = aimFrom.y - w.y, sl = Math.hypot(e.clientX - aimFrom.cx, e.clientY - aimFrom.cy);
+    ui.aim = sl < 10 ? null : { idx: drag, angle: Math.atan2(vy, vx), power: Math.min(1, sl / 100) };
   });
   cv.addEventListener('pointerup', () => {
     if (drag != null && ui.aim && ui.aim.power > 0.1 && myTurn()) { aimRelease(ui.aim.idx, ui.aim.angle + (flip() ? Math.PI : 0), ui.aim.power); }
