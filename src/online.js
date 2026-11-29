@@ -320,7 +320,7 @@
   function shoot(idx, angle, power, _useUlt, tap) {
     if (!myTurn()) return false;
     writing = true; ui.aim = null;
-    writeMove(withTap({ g: gen, n: applied, by: pid, idx, angle, power, ult: false, useUlt: false }, tap)).catch(e => console.warn('[net] 送出失敗', e)).then(() => { writing = false; });
+    writeMove(withTap({ g: gen, n: applied, by: pid, idx, angle, power, ult: false }, tap)).catch(e => console.warn('[net] 送出失敗', e)).then(() => { writing = false; });
     return true;
   }
   // ---- 二次操作 ----：可點的角色先本機預演；點擊（或飛完）才送出
@@ -334,7 +334,7 @@
   }
   function sendPre(tap) {
     if (!pre || pre.sent) return; pre.sent = true; writing = true;
-    writeMove(withTap({ g: pre.g, n: pre.n, by: pid, idx: pre.idx, angle: pre.angle, power: pre.power, ult: false, useUlt: false }, tap)).catch(e => console.warn('[net] 送出失敗', e)).then(() => { writing = false; });
+    writeMove(withTap({ g: pre.g, n: pre.n, by: pid, idx: pre.idx, angle: pre.angle, power: pre.power, ult: false }, tap)).catch(e => console.warn('[net] 送出失敗', e)).then(() => { writing = false; });
   }
   function tapAt(wx, wy) { // 畫面座標（翻轉後）→ 真實座標
     if (!pre || pre.sent || !BT.canTap(pre.P)) return false;
@@ -362,7 +362,7 @@
     const ch = aiJob.work.result; aiJob = null;
     if (!ch) return;
     aiBusy = true;
-    writeMove(withTap({ g: gen, n, by: 'ai:' + c, idx: ch.idx, angle: ch.angle, power: ch.power, ult: false, useUlt: false }, ch.tap)).catch(() => { }).then(() => { aiBusy = false; });
+    writeMove(withTap({ g: gen, n, by: 'ai:' + c, idx: ch.idx, angle: ch.angle, power: ch.power, ult: false }, ch.tap)).catch(() => { }).then(() => { aiBusy = false; });
   }
 
   // ---------- 畫面：客人（seat1）上下翻轉，讓自己永遠在下方 ----------

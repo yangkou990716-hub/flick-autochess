@@ -479,7 +479,7 @@
   function shoot(idx, angle, power, _useUlt, tap) {
     if (!myTurn()) return false;
     const x = BS[view], i = view; x.writing = true; ui.aim = null;
-    writeMove(i, withTap({ r: x.r, n: x.applied, by: pid, idx, angle, power, ult: false, useUlt: false }, tap)).catch(e => console.warn('[lg] 送出失敗', e)).then(() => { x.writing = false; });
+    writeMove(i, withTap({ r: x.r, n: x.applied, by: pid, idx, angle, power, ult: false }, tap)).catch(e => console.warn('[lg] 送出失敗', e)).then(() => { x.writing = false; });
     return true;
   }
   // ---- 二次操作 ----：可點的角色先本機預演，點擊（或飛完）才送出 move（帶 tap）
@@ -493,7 +493,7 @@
   }
   function sendPre(x, tap) {
     const p = x.pre; if (!p || p.sent) return; p.sent = true; x.writing = true;
-    writeMove(p.i, withTap({ r: p.r, n: p.n, by: pid, idx: p.idx, angle: p.angle, power: p.power, ult: false, useUlt: false }, tap)).catch(e => console.warn('[lg] 送出失敗', e)).then(() => { x.writing = false; });
+    writeMove(p.i, withTap({ r: p.r, n: p.n, by: pid, idx: p.idx, angle: p.angle, power: p.power, ult: false }, tap)).catch(e => console.warn('[lg] 送出失敗', e)).then(() => { x.writing = false; });
   }
   function tapAt(wx, wy) {
     const x = BS[view], p = x && x.pre; if (!p || p.sent || !BT.canTap(p.P)) return false;
@@ -520,7 +520,7 @@
     const ch = x.aiJob.work.result; x.aiJob = null;
     if (!ch) return;
     x.aiBusy = true;
-    writeMove(i, withTap({ r: x.r, n, by: 'ai:' + (c === GH ? 'ghost' : c), idx: ch.idx, angle: ch.angle, power: ch.power, ult: false, useUlt: false }, ch.tap)).catch(() => { }).then(() => { x.aiBusy = false; });
+    writeMove(i, withTap({ r: x.r, n, by: 'ai:' + (c === GH ? 'ghost' : c), idx: ch.idx, angle: ch.angle, power: ch.power, ult: false }, ch.tap)).catch(() => { }).then(() => { x.aiBusy = false; });
   }
 
   // ---------- 畫面：自己在紅方（seat1）時上下翻轉 ----------
