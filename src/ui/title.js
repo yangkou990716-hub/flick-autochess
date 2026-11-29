@@ -1,3 +1,17 @@
+// 原生選單保留觸控和鍵盤操作，收合時顯示可換行的難度說明。
+(function () {
+  const select = document.getElementById('selAsc');
+  const value = document.getElementById('ascValue');
+  if (!select || !value) return;
+  function showDifficulty() {
+    value.textContent = select.selectedOptions[0]?.textContent || '';
+  }
+  select.addEventListener('change', showDifficulty);
+  new MutationObserver(showDifficulty).observe(select, { childList: true });
+  showDifficulty();
+  select.parentElement.classList.add('has-readout');
+})();
+
 // 標題畫面背景：幾隻棋子在泳池裡互相彈撞（壓扁回彈＋水波），只在標題畫面顯示時跑，離開就停
 (function (g) {
   const FA = g.FA, D = FA && FA.DATA, SP = FA && FA.sprites;

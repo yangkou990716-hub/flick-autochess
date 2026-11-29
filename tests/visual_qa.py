@@ -72,7 +72,9 @@ AUDIT = r"""rootSelector => {
     Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
   const independent = (a, b) => !a.contains(b) && !b.contains(a) &&
     // The shop drawer is an intentional overlay above the board.
-    a.closest('#shopDrawer') === b.closest('#shopDrawer');
+    a.closest('#shopDrawer') === b.closest('#shopDrawer') &&
+    // The wrapping difficulty readout is drawn on its native select.
+    !(a.id === 'selAsc' && b.id === 'ascValue');
   for (let i = 0; i < visibleControls.length; i++) {
     const a = visibleControls[i];
     for (const b of visibleControls.slice(i + 1)) {
