@@ -188,8 +188,15 @@
     const d = (on(a) ? (y ? 1 : 0) - (x ? 1 : 0) : 0) + (on(b) ? (x ? 1 : 0) - (y ? 1 : 0) : 0);
     return d > 0 && onField(r) + d > lv(r).total;
   }
+  // 同名角色不得同時上場兩隻（前台＋後台合計）
+  function dupOnField(r, a, b) {
+    const x = unitAt(r, a), y = unitAt(r, b), on = l => l.zone !== 'bench';
+    const ids = []; ['front', 'back'].forEach(z => r[z].forEach((u, i) => { if (!u) return; if ((z === a.zone && i === a.i) || (z === b.zone && i === b.i)) return; ids.push(u.id); }));
+    if (on(b) && x) ids.push(x.id); if (on(a) && y) ids.push(y.id);
+    return new Set(ids).size !== ids.length;
+  }
   function move(r, a, b) {
-    if (!slotOk(r, b) || !slotOk(r, a) || fieldOver(r, a, b)) return false;
+    if (!slotOk(r, b) || !slotOk(r, a) || fieldOver(r, a, b) || dupOnField(r, a, b)) return false;
     const x = unitAt(r, a), y = unitAt(r, b);
     r[a.zone][a.i] = y; r[b.zone][b.i] = x; return true;
   }
@@ -828,7 +835,7 @@
   }
 
   FA.run = { newRun, rollShop, reroll, buyXp, buy, sell, move, equip, equipWeapon, merge, makeItem, startBattle, endBattle, enemyTeam,
-    bossInfo: r => D().enemies.bosses[r.plane - 1][r.bossVar || 0], sellPrice, unitCost, lv, isBoss, isInvest, openInvest, fieldOver, onField, rerollEncounter, steps, unitAt, choose, advance, sfx, efx, nodeOptions,
+    bossInfo: r => D().enemies.bosses[r.plane - 1][r.bossVar || 0], sellPrice, unitCost, lv, isBoss, isInvest, openInvest, fieldOver, dupOnField, onField, rerollEncounter, steps, unitAt, choose, advance, sfx, efx, nodeOptions,
     exportTeam, importTeam, duelBattle, shopIds,
     cons, giveCons, useCons, consNeeds, carrierPending, rerollCarrier, carrierRerollCost }; // ---- 道具 ---- / ---- 補給 ----
   Object.assign(FA.run, { rollAffixes, rerollAffixes, affixExt, affixEnemy }); // ---- 敵人詞綴 ----

@@ -392,7 +392,7 @@
         const empty = z => [...document.querySelectorAll(`#shop [data-z="${z}"]`)].map(el => +el.dataset.i).find(i => !RUN.unitAt(run, { zone: z, i }));
         const zs = loc.zone === 'bench' ? ['front', 'back'] : ['bench'];
         let done = false; for (const z of zs) { const i = empty(z); if (i != null && RUN.move(run, loc, { zone: z, i })) { done = true; break; } }
-        if (!done) { renderShop(); return flash(loc.zone === 'bench' ? '上場人數已滿' : '備戰區已滿'); }
+        if (!done) { renderShop(); const u0 = RUN.unitAt(run, loc), dup = loc.zone === 'bench' && u0 && ['front', 'back'].some(z => run[z].some(v => v && v.id === u0.id)); return flash(dup ? '同名角色不能同時上場兩隻' : loc.zone === 'bench' ? '上場人數已滿' : '備戰區已滿'); }
       }
       else if (sel && sel.zone) { if (!(sel.zone === loc.zone && sel.i === loc.i) && !RUN.move(run, sel, loc)) { const m = moveFail(sel, loc); sel = null; renderShop(); return flash(m); } sel = null; }
       else if (u) sel = loc;
@@ -475,11 +475,11 @@
       if (!RUN.buy(run, src.buy)) { renderShop(); return flash(run.gold < RUN.unitCost(run, run.shop[src.buy]) ? '金幣不足' : '備戰區已滿'); }
       buySnd(n0);
       let from = null; ['front', 'back', 'bench'].forEach(z => run[z].forEach((u, i) => { if (u && u.uid === uid) from = { zone: z, i }; }));
-      if (from && !(from.zone === tg.loc.zone && from.i === tg.loc.i) && !RUN.move(run, from, tg.loc)) { renderShop(); save(); return flash(`已達上場上限 ${RUN.lv(run).total}`); }
+      if (from && !(from.zone === tg.loc.zone && from.i === tg.loc.i) && !RUN.move(run, from, tg.loc)) { renderShop(); save(); return flash(moveFail(from, tg.loc)); }
       renderShop(); save(); if (!from) flash('升星！'); return;
     }
     if (tg.sell) { RUN.sell(run, src); FA.sound.play('sell'); vib(20); }
-    else if (!(src.zone === tg.loc.zone && src.i === tg.loc.i) && !RUN.move(run, src, tg.loc)) { renderShop(); return flash(RUN.fieldOver(run, src, tg.loc) ? `已達上場上限 ${RUN.lv(run).total}` : '該格尚未解鎖'); }
+    else if (!(src.zone === tg.loc.zone && src.i === tg.loc.i) && !RUN.move(run, src, tg.loc)) { renderShop(); return flash(moveFail(src, tg.loc)); }
     renderShop(); save();
   }
   // 長按／「詳細」：精簡角色詳情（頭像＋名字＋費用＋羈絆／數值一列／能力一句話／怎麼玩好摺疊）
@@ -618,7 +618,7 @@
     else if (run.enemy.reward) V.banner = { txt: '次元撲滿會逃跑！每掉 1/4 血 +' + (RD.piggy.goldPerQuarter || 1) + ' 金', life: 1.6 };
     else if (run.node === 'encounter') V.banner = { txt: '遭遇・' + RD.encounter[run.encLv].name, life: 1.2 };
   }
-  const moveFail = (a, b) => RUN.fieldOver(run, a, b) ? `已達上場上限 ${RUN.lv(run).total}` : '該格尚未解鎖';
+  const moveFail = (a, b) => RUN.fieldOver(run, a, b) ? `已達上場上限 ${RUN.lv(run).total}` : RUN.dupOnField(run, a, b) ? '同名角色不能同時上場兩隻（3 隻同名會自動升星）' : '該格尚未解鎖';
   function flash(t) { $('info').innerHTML = `<b style="color:#f88">${t}</b>`; }
 
   // ---------- 戰鬥 ----------
