@@ -599,3 +599,9 @@ body.fa-rm #shop .drawer:not(.hidden),body.fa-rm #shop .drawer:not(.hidden) .sho
 .fx-land{animation:fxLand .35s ease}
 @keyframes fxLand{0%{transform:scale(.9)}50%{transform:scale(1.12);filter:brightness(1.2)}100%{transform:none}}
 body.fa-rm .fx-buy{display:none}body.fa-rm .fx-land{animation:none!important}
+/* 進度條：目前節點呼吸光，剛完成的節點打勾彈一下 */
+#tStage .pm-node.now{animation:fxNow 1.6s ease-in-out infinite}
+@keyframes fxNow{0%,100%{transform:scale(1);filter:none}50%{transform:scale(1.22);filter:drop-shadow(0 0 5px #F2B93B) brightness(1.15)}}
+#tStage .pm-node.done:last-of-type,#tStage .pm-node.done:has(+ .now){animation:fxDone .5s ease 1}
+@keyframes fxDone{0%{transform:scale(1.5)}100%{transform:none}}
+body.fa-rm #tStage .pm-node{animation:none!important}
