@@ -271,6 +271,7 @@
       }
     },
     "feedback": {
+      ".read": "query.orderByKey == true && query.endAt == '~<讀取金鑰>'",
       "$id": {
         ".write": "!data.exists() && newData.exists()",
         ".validate": "newData.hasChildren(['t', 'c', 'v', 'at'])",
@@ -313,7 +314,7 @@
 - `lgrun/` 是連線自走棋的商店進度備份（換手機接續用）：路徑最後一段是只存在自己手機與「換手機接續」連結裡的金鑰，
   規則不開放列出底下有哪些鍵，所以只有本人讀得到、寫得了；只能寫給房間裡存在的玩家，內容限 2 萬字。
 
-- `feedback/` 是遊戲裡的「💬 建議／Bug 回報」：只能新增、不能改、**任何人都讀不到**（規則沒開 .read）；開發者到 Firebase 主控台 → Realtime Database → 資料 → `feedback` 看。Bug 會附機型、螢幕、目前畫面、最近錯誤。
+- `feedback/` 是遊戲裡的「💬 建議／Bug 回報」：只能新增、不能改、**任何人都讀不到**（只有帶讀取金鑰的查詢讀得到，金鑰只在主控台規則與晨報排程裡，不進 repo）；開發者到 Firebase 主控台 → Realtime Database → 資料 → `feedback` 看。Bug 會附機型、螢幕、目前畫面、最近錯誤。
 
 ## 4. 新增 Web 應用，取得 firebaseConfig
 
