@@ -19,7 +19,7 @@ html,body{margin:0;height:100%;color:var(--text);font-family:var(--font);overflo
 .ti{width:1em;height:1em;vertical-align:-.14em;flex:none}
 
 /* ---------- 按鈕：塑膠浮板，下緣有厚度 ---------- */
-button{font:inherit;color:#fff;border:0;border-radius:12px;padding:9px 10px;touch-action:manipulation;position:relative;
+button{min-width:36px;min-height:36px;font:inherit;color:#fff;border:0;border-radius:12px;padding:9px 10px;touch-action:manipulation;position:relative;
   background:linear-gradient(180deg,#2f6399 0%,#1d4573 100%);
   box-shadow:inset 0 1px 0 #ffffff40,inset 0 -2px 0 #00000030,0 3px 0 #0b2443,0 5px 8px #0007;
   text-shadow:0 1px 0 #0006;transition:transform .07s ease-out,box-shadow .07s ease-out,filter .15s}
@@ -28,7 +28,7 @@ button:disabled{filter:grayscale(.75) brightness(.8);opacity:.55}
 button.big{width:230px;padding:13px 14px;font-size:19px;font-weight:800;border-radius:16px;letter-spacing:.5px}
 button.go{background:linear-gradient(180deg,#ff9066 0%,#ff6a4d 45%,#d8361f 100%);box-shadow:inset 0 1px 0 #ffffff70,inset 0 -2px 0 #0000002a,0 3px 0 #8a1c10,0 5px 12px #ff4a2a55;font-weight:800;text-shadow:0 1px 0 #8a1c10}
 button.go:active{box-shadow:inset 0 1px 0 #ffffff50,0 0 0 #8a1c10,0 1px 4px #ff4a2a55}
-button.go::after{content:"";position:absolute;inset:-3px;border-radius:inherit;box-shadow:0 0 18px 2px #ff6a4d;opacity:0;animation:goGlow 1.8s ease-in-out infinite;pointer-events:none}
+button.go::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 18px 2px #ff6a4d;opacity:0;animation:goGlow 1.8s ease-in-out infinite;pointer-events:none}
 @keyframes goGlow{50%{opacity:.55}}
 button.on{background:linear-gradient(180deg,#ffe27a,#f2b522 60%,#c88a00);color:#3a2600;text-shadow:0 1px 0 #fff6;box-shadow:inset 0 1px 0 #fff9,0 3px 0 #7a5200,0 0 12px #ffd54f66}
 
@@ -434,7 +434,7 @@ button:disabled{filter:grayscale(.8) brightness(.85);opacity:.6}
 .ux-res{background:#072a4599;border:1px solid #ffffff22}
 /* ---------- 標題：橫向兩欄 ---------- */
 @media (orientation:landscape){
-  #title{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,320px);grid-auto-flow:row dense;column-gap:28px;row-gap:7px;align-content:center;justify-content:center;overflow-y:auto}
+  #title{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,320px);grid-auto-flow:row dense;column-gap:28px;row-gap:7px;align-content:safe center;justify-content:center;overflow-y:auto}
   #title h1,#title .sub,#title .hint{grid-column:1;justify-self:center}
   #title h1{grid-row:1/span 3;align-self:end;font-size:54px}
   #title .sub{grid-row:4/span 1}
@@ -442,7 +442,7 @@ button:disabled{filter:grayscale(.8) brightness(.85);opacity:.6}
   #title>button:not(.vertag),#title>.asc,#title>.row{grid-column:2;width:100%}
   #title>button.big{width:100%;padding:7px 12px;font-size:17px;min-height:44px}
   #title .asc select{min-height:40px}
-  #title .trow{max-width:none;flex-wrap:nowrap;gap:6px}#title .trow button{flex:1 1 0;padding:6px 4px;font-size:13px}
+  #title .trow{max-width:none;flex-wrap:nowrap;gap:6px}#title .trow button{flex:1 0 auto;padding:6px 4px;font-size:13px}
   #title .vertag{position:absolute!important;bottom:calc(env(safe-area-inset-bottom) + 8px);left:calc(env(safe-area-inset-left) + 8px);right:auto}
   #title .row button{background:linear-gradient(180deg,#fffaf0,#f3e2c2);color:#0f3d5e;white-space:nowrap;font-size:12.5px}
   .box.codex{width:min(94vw,760px)}

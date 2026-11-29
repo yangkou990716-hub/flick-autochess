@@ -49,15 +49,16 @@
 <style id="net-style">
 /* 連線對戰（src/online.js）：和主畫面同一套泳池浮板語言 */
 #net{align-items:center;justify-content:center}
-.netbox{width:min(92vw,360px);display:flex;flex-direction:column;gap:11px;text-align:center;padding:18px 16px;border-radius:20px;background:linear-gradient(180deg,#17355c 0%,#0f2443 45%,#0b1b34 100%);border:1px solid #3d74ad;box-shadow:0 14px 34px #000c,inset 0 1px 0 #ffffff30;animation:boxIn .26s cubic-bezier(.2,1.4,.5,1)}
+.netbox{width:min(92vw,360px);max-height:100%;overflow:auto;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:11px;text-align:center;padding:18px 16px;border-radius:20px;background:linear-gradient(180deg,#17355c 0%,#0f2443 45%,#0b1b34 100%);border:1px solid #3d74ad;box-shadow:0 14px 34px #000c,inset 0 1px 0 #ffffff30;animation:boxIn .26s cubic-bezier(.2,1.4,.5,1)}
 .netbox h2{margin:0;font-weight:900;text-shadow:0 2px 0 #0008}
 .netcode{display:inline-block;font-size:32px;letter-spacing:6px;padding:0 10px;border-radius:12px;color:#3a2600;background:linear-gradient(180deg,#fff3a8,#ffc531 60%,#d68a00);box-shadow:inset 0 1px 0 #fff,0 3px 0 #7a5200;font-variant-numeric:tabular-nums;text-shadow:0 1px 0 #fff8}
 .nethint{font-size:13px;color:#a9c4dc;line-height:1.55;margin:0}
 .netwarn{color:#ff8a7a;font-weight:bold;margin:0}
 .netrow{display:flex;gap:8px;align-items:center;justify-content:center;color:#bfeaff;font-weight:700}
-.netrow input,#netName{font:inherit;flex:1;min-width:0;padding:10px;border-radius:12px;border:1px solid #2f5f92;background:#081428;color:#fff;box-shadow:inset 0 2px 4px #0008;user-select:text;-webkit-user-select:text}
+.netrow input,#netName{min-height:36px;font:inherit;flex:1;min-width:0;padding:10px;border-radius:12px;border:1px solid #2f5f92;background:#081428;color:#fff;box-shadow:inset 0 2px 4px #0008;user-select:text;-webkit-user-select:text}
 .netrow input:focus,#netName:focus{outline:2px solid #39c6ff;outline-offset:1px}
 #netCode{font-size:20px;letter-spacing:4px;text-align:center}
+.netbox > *{flex-shrink:0}
 .netbox button.big{width:100%}
 .netplayers{display:flex;flex-direction:column;gap:7px}
 .netp{border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;gap:8px;font-size:15px;font-weight:700;background:linear-gradient(180deg,#1b3c66,#132c4f);border:2px solid #2f5f92;box-shadow:inset 0 1px 0 #fff2,0 3px 0 #06142a}
