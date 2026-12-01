@@ -75,7 +75,7 @@
   // 選項卡（投資環境／策略／補給…）選中：複製一張飛向右上徽章列並縮小
   document.addEventListener('click', e => {
     const c = e.target.closest('#modal .choice[data-c]'); if (!c || reduce()) return;
-    const r = c.getBoundingClientRect(), dst = document.getElementById('badges') || document.getElementById('bBrief');
+    const r = c.getBoundingClientRect(), dst = document.getElementById('bBrief');
     const g = c.cloneNode(true); g.className += ' fx-ghost'; g.removeAttribute('data-c');
     Object.assign(g.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
     document.body.appendChild(g);

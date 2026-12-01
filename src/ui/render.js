@@ -642,6 +642,9 @@
       // 素材的池面約佔 x=8%–92%、y=18%–87%，其餘是池畔。
       const aw = hw0 * 2 / 0.84, ah = hh0 * 2 / 0.69;
       x.drawImage(art, CX - aw / 2, T0 - ah * 0.18, aw, ah);
+      // 淡化池畔裝飾，讓視線集中在池面
+      x.save(); x.beginPath(); x.rect(-P, -P, VW + P * 2, VH + P * 2); rr(L0 - 6, T0 - 6, hw0 * 2 + 12, hh0 * 2 + 12, rad + 4); x.clip('evenodd');
+      x.fillStyle = boss ? 'rgba(53,34,50,.62)' : 'rgba(246,230,204,.62)'; x.fillRect(-P, -P, VW + P * 2, VH + P * 2); x.restore();
     } else {
       rr(L0, T0, hw0 * 2, hh0 * 2, rad);
       x.fillStyle = boss ? '#553854' : '#56b5cb';

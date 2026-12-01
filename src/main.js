@@ -273,7 +273,6 @@
     const env = run.env ? RD.envs[run.env] : null, chips = [];
     if (boss) chips.push(`<span class="chip boss">👑${RUN.bossInfo(run).name}</span>`);
     if (run.streak) chips.push(`<span class="chip ${run.streak > 0 ? 'win' : 'lose'}">${run.streak > 0 ? '連勝' : '連敗'} ${Math.abs(run.streak)}</span>`);
-    if (run.threat && mode !== 'league') chips.push(`<span class="chip threat">敵強化 ${run.threat > 0 ? '+' : ''}${pct(run.threat)}</span>`);
     $('enemyInfo').innerHTML = chips.join('');
     // 頂部資訊列右側：投資環境＋已選策略＋敵人詞綴，各一顆小徽章，點了展開清單
     const bdg = [];
@@ -298,7 +297,7 @@
         <button class="trait-pin" data-track="${k}" aria-label="追蹤${T.name}" aria-pressed="${tracked}" title="${!tracked && track.length >= TRACK_LIMIT ? '最多追蹤 2 個羈絆' : tracked ? '取消追蹤' : '追蹤'}" ${!tracked && track.length >= TRACK_LIMIT ? 'disabled' : ''}>${pin}</button>
         ${progress ? `<span class="trait-progress">${progress}</span>` : ''}
       </div>`;
-    }).join('') + factionChips(onTeam)) || '<span class="lbl tr-empty">同羈絆湊 2 隻起有加成</span>');
+    }).join('') + factionChips(onTeam)) || '');
     $('trPanel').classList.toggle('fold', !!S2.trFold);
     $('trFold').setAttribute('aria-expanded', !S2.trFold);
     // 前台／後台／備戰區：格子，鎖住的標示幾級解鎖
@@ -629,6 +628,7 @@
   };
   $('bMenu').onclick = () => $('shopMenu').classList.toggle('hidden');
   $('bMenuX').onclick = () => $('shopMenu').classList.add('hidden');
+  $('bSetM').onclick = () => { $('shopMenu').classList.add('hidden'); FA.settingsUI && FA.settingsUI.open(() => renderShop()); };
   $('shopMenu').addEventListener('click', e => { if (e.target.closest('button')) $('shopMenu').classList.add('hidden'); });
   $('bCodexIn').onclick = () => codex('羈絆');
   $('bSetIn').onclick = () => FA.settingsUI && FA.settingsUI.open(() => renderShop());
@@ -958,6 +958,7 @@
     const sts = run.strats.map(id => { const S = RD.strategies[id], T = RD.tiers[S.tier]; return row('策略', `<span style="color:${T.color === '#c9d1d9' ? '#6b7a8a' : T.color}">${T.name}</span>・${S.name}`, S.desc); }).join('');
     modal(`<h2>📜 本局詞條</h2><div class="brief">` + row('難度', A.name, A.desc) + (op ? row('開局', op.name, op.desc) : '') +
       (run.affixes && run.affixes.length ? run.affixes.map(id => row('敵人', '☠ ' + D.enemies.affixes[id].name, D.enemies.affixes[id].desc, 'foe')).join('') : (A.affixN ? '' : row('敵人', '無詞綴', 'A2 起才會出現敵人詞綴'))) +
+      (run.threat ? row('敵強化', `生命/攻擊 ${run.threat > 0 ? '+' : ''}${pct(run.threat)}`, '來自遭遇節點的難度選擇', 'foe') : '') +
       (env ? row('環境', '🌐 ' + env.name, env.desc) : '') + (sts || row('策略', '尚未選擇', `投資節點：${inv}（到達時三選一）`)) + '</div>',
       [{ t: intro ? '開始 ▶' : '關閉', cls: 'go', f: () => { if (intro) { run.briefSeen = true; save(); flow(); } } }], 'brief-box');
   }
