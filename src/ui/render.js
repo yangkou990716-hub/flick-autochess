@@ -3,7 +3,7 @@
 (function (g) {
   const FA = g.FA = g.FA || {};
   const SND = (n, k) => n && FA.sound && FA.sound.play(n, k);
-  const PIECE_SCALE = 1.3; // 只放大渲染，物理半徑維持 o.r。
+  const PIECE_SCALE = 1.5; // 只放大渲染，物理半徑維持 o.r。
   const TAU = Math.PI * 2, FONT = '-apple-system,"PingFang TC","Noto Sans TC",sans-serif';
   const V = FA.view = { trails: {}, bolts: [], parts: [], texts: [], rings: [], flashes: [], decals: [], walls: [], fx: [], ripples: [], shake: 0, banner: null, cutin: null, edge: null, shrinkT: 0, chainShow: 0, chainN: 0, chainPulse: 0, screenFlash: 0 };
   let cv, ctx, W, H, RW, RH, VW, VH, dpr, S, CX, CY, bgCache = null, lastB = null, pillarCache = {}, battleArt = null;

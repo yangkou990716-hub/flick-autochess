@@ -883,3 +883,16 @@ body.fa-rm #shop .card.owned-copy { animation: none; }
 /* 窄螢幕（iPhone SE 類）：棋子下方生命／攻擊小字不得超出格子 */
 #shop .u .ns{max-width:100%;overflow:hidden;white-space:nowrap}
 @media (max-width:600px){#shop .u .ns{font-size:10px;gap:3px;letter-spacing:-.6px}#shop .u .ns img{display:none}#shop .u .ns span:last-child{color:#B9541F}}
+/* ===== v1.10 美術統一：備戰底欄與商店抽屜改成跟卡片、按鈕同一套奶油面板，不再用大片深棕色塊壓畫面 ===== */
+#shop .dock{background:#fff6e4f0;border:2px solid var(--ink);box-shadow:0 3px 0 #4e2a2e40}
+#shop .drawer{background:#fff6e4f7;border:2px solid var(--ink);box-shadow:0 4px 0 #4e2a2e40,0 6px 18px #4e2a2e33}
+#shop .dock .zl,#shop .dock .zt,#shop .zbench .zl b,#shop .drawer .dr-h,#shop .drawer .dr-h *{color:var(--ink)!important;text-shadow:none!important}
+#shop .zbench .row>*{background:#4e2a2e14;border-color:#4e2a2e40}
+#shop .drawer .dr-h span{background:#4e2a2e14;border-radius:6px}
+.stage-track{background:#fff6e4f0;border:2px solid var(--ink);box-shadow:0 3px 0 #4e2a2e40}
+#shop .stage-track .pill{color:var(--ink)}
+#shop .stage-track #tHp{border-left-color:#4e2a2e40;color:#C8432F}
+#shop .zbench .row>*{background:#4e2a2e0d;border:2px dashed #4e2a2e38}
+#shop .chip{background:#fff6e4f0!important;color:var(--ink)!important;border:1.5px solid #4e2a2e80!important;text-shadow:none!important}
+#shop .stage-track #tHp,#shop .stage-track #tHp b{color:#C8432F!important;text-shadow:none!important}
+#shop #bench .slot{background:#4e2a2e0f!important;border:2px dashed #4e2a2e45!important;border-radius:8px}
