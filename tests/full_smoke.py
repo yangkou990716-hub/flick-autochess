@@ -138,7 +138,7 @@ with sync_playwright() as pw:
         if not want(key): continue
         ctx = new_ctx(br); p = hook(ctx.new_page(), key)
         t0 = time.time(); start_single(p, asc); shots = []
-        s = play_until(p, lambda s: s['modal'] and ('通關' in s['head'] or '歸零' in s['head']), 6000, key, shots)
+        s = play_until(p, lambda s: s['modal'] and ('通關' in s['head'] or '歸零' in s['head'] or '挑戰結束' in s['head']), 6000, key, shots)
         p.screenshot(path=f'{OUT}/{key}_end.png')
         r = p.evaluate('FA.debug().run')
         print(f'{key}: {s["head"].strip()}｜位面 {r["plane"]} 節點 {r["stage"]}｜我方出手 {len(shots)}｜{time.time() - t0:.0f}s')

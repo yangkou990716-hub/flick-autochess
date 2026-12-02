@@ -172,6 +172,17 @@
   const choiceCls = (type, id) => 'm-' + (type === 'strategy' ? RD.strategies[id].tier : type);
   const choiceTitle = { opener: '選擇開局詞綴', env: '投資環境（持續整局）', path: '選擇路線', supply: '補給 3 選 1', encounter: '遭遇：一易一難 2 選 1', strategy: '投資策略' };
   Object.assign(choiceTitle, { carrier: '補給：選 1 隻（連裝備）', armory: '武裝箱：3 選 1' }); // ---- 道具 ---- / ---- 補給 ----
+  // 一局結束畫面：大標題＋難度／進度＋最終陣容頭像＋本局數據＋新解鎖
+  function runEndHTML(r, won) {
+    const A = RD.ascensions[r.asc || 0], team = [...r.front, ...r.back].filter(Boolean);
+    const heads = team.map(u => { const src = icon(u.id, u.star, 64), U = D.units[u.id] || {}; return `<span class="re-u">${src ? `<img src="${src}" alt="">` : ''}<i>${'★'.repeat(u.star || 1)}</i><b>${U.name || ''}</b></span>`; }).join('');
+    const stat = (k, v) => `<div><b>${v}</b><span>${k}</span></div>`;
+    return `<div class="run-end ${won ? 'win' : 'lose'}"><h2 class="re-t">${won ? '通關！' : '挑戰結束'}</h2>
+      <div class="re-sub">${A.name}・到達 ${r.plane}-${(r.step || 0) + 1}</div>
+      ${heads ? `<div class="re-team">${heads}</div>` : ''}
+      <div class="re-stats">${stat('投資策略', r.strats.length)}${stat('等級', 'Lv ' + (r.level || 1))}${stat('金幣', r.gold || 0)}</div>
+      ${metaSummary(r)}</div>`;
+  }
   function metaSummary(r) {
     const achievements = D.meta.achievements.filter(a => r.meta?.achievements?.includes(a.id));
     const unlocks = META.unlockNames(r.meta?.unlocks);
@@ -206,7 +217,7 @@
       }
     } else if (run.over) {
       const won = run.over === 'win'; META.finish(run);
-      return modal(`<h2 class="res-h ${won ? 'win' : 'lose'}">${won ? '🏆 通關！' : '☠ 小隊血量歸零'}</h2>難度 ${RD.ascensions[run.asc || 0].name}・打到第 ${run.plane} 位面・第 ${run.stage} 個節點<br>投資策略 ${run.strats.length} 張${metaSummary(run)}`, [{ t: '回標題', f: () => { clearSave(); run = null; toTitle(); } }]);
+      return modal(runEndHTML(run, won), [{ t: '回標題', f: () => { clearSave(); run = null; toTitle(); } }]);
     }
     const p = run.pending;
     if (p && p.type === 'env' && run.affixSeen === false && run.affixes && run.affixes.length && affixIntro()) return; // 開局詞綴 → 敵人詞綴 → 投資環境
@@ -818,6 +829,7 @@
       dt.onclick = () => { const o = box.querySelector('.res-detail'); o.classList.toggle('hidden'); dt.textContent = o.classList.contains('hidden') ? '詳情 ▾' : '詳情 ▴'; };
       const hb = box.querySelector('.res-hp');
       if (hb && d) setTimeout(() => { // 血量動畫：血條縮短／回升、數字跳動、扣血時紅閃
+        if (!run || !box.contains(hb)) return; // 已離開結算（例如直接回標題）
         const cur = hb.querySelector('.cur'), hn = hb.querySelector('.hn'), t0 = performance.now(), DUR = 900;
         cur.style.width = Math.round(run.hp / mx * 100) + '%'; hb.classList.add('go');
         (function tick(t) { const k = Math.min(1, (t - t0) / DUR); hn.textContent = Math.round(hp0 + d * (1 - Math.pow(1 - k, 3))); if (k < 1 && box.contains(hn)) requestAnimationFrame(tick); else hn.textContent = run.hp; })(t0);

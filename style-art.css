@@ -896,3 +896,21 @@ body.fa-rm #shop .card.owned-copy { animation: none; }
 #shop .chip{background:#fff6e4f0!important;color:var(--ink)!important;border:1.5px solid #4e2a2e80!important;text-shadow:none!important}
 #shop .stage-track #tHp,#shop .stage-track #tHp b{color:#C8432F!important;text-shadow:none!important}
 #shop #bench .slot{background:#4e2a2e0f!important;border:2px dashed #4e2a2e45!important;border-radius:8px}
+/* v1.11 一局結束畫面 */
+#modal .run-end{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;text-align:center}
+#modal .run-end .re-t{margin:0;font-size:30px;letter-spacing:4px;color:#fff;-webkit-text-stroke:2px var(--ink);paint-order:stroke;text-shadow:0 3px 0 var(--ink);animation:resPop .5s cubic-bezier(.2,1.6,.4,1) both}
+#modal .run-end.win .re-t{color:#FFD45C}
+#modal .run-end.lose .re-t{color:#F7B6A6}
+#modal .run-end .re-sub{font-size:14px;color:#6b5546}
+#modal .re-team{display:flex;flex-wrap:nowrap;justify-content:safe center;gap:4px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+#modal .re-u{position:relative;display:flex;flex-direction:column;align-items:center;width:46px;flex:none;animation:resFade .35s both}
+#modal .re-u img{width:40px;height:40px;border-radius:50%;background:#fff;border:2px solid var(--ink);object-fit:cover}
+#modal .re-u i{position:absolute;top:29px;font-style:normal;font-size:10px;color:#f5b400;-webkit-text-stroke:.6px var(--ink);paint-order:stroke}
+#modal .re-u b{font-size:11px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46px}
+#modal .re-stats{display:flex;gap:8px;justify-content:center}
+#modal .re-stats div{display:flex;flex-direction:column;min-width:70px;padding:3px 10px;background:#fff;border:2px solid var(--ink);border-radius:10px}
+#modal .re-stats b{font-size:17px}
+#modal .re-stats span{font-size:11px;color:#6b5546}
+#modal .run-end p{margin:2px 0;font-size:13px}
+@keyframes resPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@media (max-height:340px){#modal .run-end .re-t{font-size:24px}#modal .re-u b{display:none}}
