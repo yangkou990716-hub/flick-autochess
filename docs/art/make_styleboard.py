@@ -10,7 +10,7 @@ OUT = os.path.join(ROOT, 'docs', 'art', 'styleboard.png')
 FONT = '/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc'
 M = {r['file'].split('/')[-1][:-4]: r for r in csv.DictReader(open(os.path.join(ROOT, 'docs', 'art', 'style-metrics.csv'), encoding='utf-8')) if r['group'] in ('unit', 'boss')}
 
-CREAM, INK, BLUEINK, CORAL, SEA, MINT, GOLD = '#FFF3DC', '#4E2A2E', '#433F57', '#F0765A', '#2F86C6', '#57C2A0', '#F2B93B'
+CREAM, INK, BLUEINK, CORAL, SEA, MINT, GOLD = '#FFF3DC', '#4E2A2E', '#4E2A2E', '#F0765A', '#2F86C6', '#57C2A0', '#F2B93B'
 RED = '#D83A3A'
 
 
@@ -68,7 +68,7 @@ bad = [
     ('shadow', ['P1 太暗 V0.60', '球 52%']),
     ('cue', ['P2 畫太小', '留白 51px、線 9px']),
     ('illusion', ['P2 球 56%', '線 9px、留白 43px']),
-    ('ironball', ['P3 球太大 84%', '偏暗、低飽和']),
+    ('ironball', ['P3 已縮到 68%', '偏暗未提亮']),
 ]
 for i, (k, notes) in enumerate(bad):
     x = 40 + i * 214
@@ -99,7 +99,7 @@ d.line((bx + S * 0.08, by + S * 0.08, cx - R * 0.5, cy - R * 0.5), fill=GOLD, wi
 text((bx + S * 0.08, by + S * 0.02), '光源 左上 135°', 18, '#9a6a10')
 notes = [
     '主體球直徑 342px（66.7%，可 62–72%）= 碰撞圓',
-    '外框 11px（可 10–13），色 #433F57 深藍灰',
+    '外框 11px（可 10–13），色 #4E2A2E 深暖棕（與介面同色）',
     '四邊留白 ≥ 22px；配件可超出球，不碰邊',
     '球心 (256, 262)，下偏 0–3%',
     '高光：左上 1/4 的大塊淺色；暗部：右下薄月牙',
@@ -115,7 +115,7 @@ y3 = y2 + 540
 text((40, y3), '④ 色票（量測自 47 隻角色合併色盤＋介面程式色）', 30)
 sw = [('#FFF1D6', '奶油白'), ('#F0765A', '珊瑚'), ('#EE954B', '柑橘'), ('#F2B93B', '金'),
       ('#2F86C6', '地中海藍'), ('#7F9EDC', '淺海藍'), ('#57C2A0', '薄荷'), ('#9A7CCF', '紫（暗影系）'),
-      ('#433F57', '角色外框'), ('#4E2A2E', '介面外框'), ('#F5E6D4', '球體底色'), ('#B7BDD4', '金屬灰藍')]
+      ('#4E2A2E', '外框（共用）'), ('#FFF1D6', '奶油亮部'), ('#F5E6D4', '球體底色'), ('#B7BDD4', '金屬灰藍')]
 for i, (h, n) in enumerate(sw):
     x = 40 + (i % 12) * 160
     d.rounded_rectangle((x, y3 + 50, x + 140, y3 + 140), 14, fill=h, outline=INK, width=2)
@@ -158,8 +158,8 @@ im = Image.open(os.path.join(ART, 'ui', 'shop-frame-5.png')).convert('RGBA').res
 img.paste(im, (660, y5 + 40), im)
 im = Image.open(os.path.join(ART, 'ui', 'strategy-frame-gold.png')).convert('RGBA').resize((128, 160))
 img.paste(im, (800, y5 + 40), im)
-text((40, y5 + 205), '介面外框 #4E2A2E 暖棕、128px 圖示線 7px；', 20)
-text((40, y5 + 232), '角色外框 #433F57 藍灰 → 兩套分開用（見風格板.md §2）', 20, RED)
+text((40, y5 + 205), '外框統一 #4E2A2E 暖棕（角色、首領、介面）；', 20)
+text((40, y5 + 232), '128px 圖示線 7px（見風格板.md §2）', 20)
 bosses = ['frost-beast', 'magnet-queen', 'ring-lord', 'split-colossus', 'swamp-lord', 'thunder-king']
 for i, k in enumerate(bosses):
     x = 960 + i * 170
@@ -170,7 +170,7 @@ text((960, y5 + 240), '首領顯示約角色 1.8 倍：768 畫布外框 9px ≈ 
 
 # ---- 7. 切圖殘渣放大 ----
 y6 = y5 + 290
-text((40, y6), '⑦ 切圖殘渣（右緣 x=484 的細條，舊圖集切割留下）', 30)
+text((40, y6), '⑦ 切圖殘渣（右緣 x=484 的細條）：hawk、comet、javelin 已清；relay 待 P1 重畫', 30)
 for i, (k, sy) in enumerate([('hawk', 280), ('relay', 330), ('comet', 225), ('javelin', 157)]):
     im = Image.open(os.path.join(ART, 'units', k + '.png')).convert('RGBA').crop((420, sy - 80, 512, sy + 80)).resize((184, 320), Image.NEAREST)
     x = 40 + i * 400
@@ -178,9 +178,9 @@ for i, (k, sy) in enumerate([('hawk', 280), ('relay', 330), ('comet', 225), ('ja
     img.paste(im, (x, y6 + 50), im)
     d.rectangle((x + 120, y6 + 50, x + 140, y6 + 370), outline=RED, width=2)
     text((x + 200, y6 + 60), k, 22)
-    text((x + 200, y6 + 92), 'x=484 細條', 18, RED)
-    text((x + 200, y6 + 118), '程式清掉即可', 18, RED)
-    text((x + 200, y6 + 144), '不必重畫', 18, RED)
+    done = k != 'relay'
+    text((x + 200, y6 + 92), '已清掉' if done else 'x=484 細條', 18, '#2a8a5a' if done else RED)
+    text((x + 200, y6 + 118), '（fix_sprites.py）' if done else '待 P1 重畫', 18, '#2a8a5a' if done else RED)
 
 img = img.crop((0, 0, W, y6 + 400))
 img.convert('RGB').quantize(256, method=Image.MEDIANCUT, dither=Image.FLOYDSTEINBERG).save(OUT, optimize=True)  # 調色盤 PNG，約 0.5MB
