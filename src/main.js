@@ -1,4 +1,4 @@
-// 介面流程：標題 → 開局詞綴 → 投資環境 → 本局詞條 → 備戰 ⇄ 路線節點；在投資節點選策略。
+// 介面流程：標題 →（A2 起敵人詞綴）→ 投資環境 → 本局詞條 → 備戰 ⇄ 路線節點；在投資節點選策略。（開局詞綴已取消，舊存檔仍相容）
 (function () {
   const FA = globalThis.FA, D = FA.DATA, C = D.config, RD = D.run, V = FA.view, RUN = FA.run;
   const META = FA.meta;
