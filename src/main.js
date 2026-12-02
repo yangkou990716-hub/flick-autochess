@@ -971,7 +971,7 @@
     const sts = run.strats.map(id => { const S = RD.strategies[id], T = RD.tiers[S.tier]; return row('策略', `<span style="color:${T.color === '#c9d1d9' ? '#6b7a8a' : T.color}">${T.name}</span>・${S.name}`, S.desc); }).join('');
     modal(`<h2>📜 本局詞條</h2><div class="brief">` + row('難度', A.name, A.desc) + (op ? row('開局', op.name, op.desc) : '') +
       (run.affixes && run.affixes.length ? run.affixes.map(id => row('敵人', '☠ ' + D.enemies.affixes[id].name, D.enemies.affixes[id].desc, 'foe')).join('') : (A.affixN ? '' : row('敵人', '無詞綴', 'A2 起才會出現敵人詞綴'))) +
-      (run.threat ? row('敵強化', `生命/攻擊 ${run.threat > 0 ? '+' : ''}${pct(run.threat)}`, '來自遭遇節點的難度選擇', 'foe') : '') +
+      (Math.abs((run.threat || 0) - (RD.ascensions[run.asc || 0].threat || 0)) > 0.001 ? row('敵強化', `目前生命/攻擊 ${run.threat > 0 ? '+' : ''}${pct(run.threat)}`, `難度 ${pct(RD.ascensions[run.asc || 0].threat || 0)}，再加上遭遇與策略累積`, 'foe') : '') +
       (env ? row('環境', '🌐 ' + env.name, env.desc) : '') + (sts || row('策略', '尚未選擇', `投資節點：${inv}（到達時三選一）`)) + '</div>',
       [{ t: intro ? '開始 ▶' : '關閉', cls: 'go', f: () => { if (intro) { run.briefSeen = true; save(); flow(); } } }], 'brief-box');
   }

@@ -922,3 +922,11 @@ body.fa-rm #shop .card.owned-copy { animation: none; }
 #shop .trpanel .traits::-webkit-scrollbar{display:none}
 #bXp>b{white-space:nowrap}
 @media (min-width:601px){.cx-body .trait-view .trait-detail [data-trait-return]{display:none}}
+/* 設定：橫屏寬螢幕改兩欄，一眼看完 */
+@media (orientation:landscape) and (min-width:640px){
+  #modal .setbox{width:min(94vw,780px);max-width:none}
+  #modal .setbox .setbody{display:grid;grid-template-columns:1fr 1fr;column-gap:22px;align-content:start}
+  #modal .setbox .setrow{padding:5px 0}
+  #modal .setbox .setbody>button{margin:4px 0}
+  #modal .setbox .setbody>.ver{grid-column:1/-1}
+}

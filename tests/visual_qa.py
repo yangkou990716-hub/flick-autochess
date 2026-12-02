@@ -247,7 +247,7 @@ def visit(browser, base_url, size, output):
         page.wait_for_function("!history.state?.flickTraitDetail")
         click(f'#modalBox [data-ct="{second}"]')
         click("#modalBox [data-detail-track]")
-        click('#modalBox [aria-label="返回"]')
+        page.evaluate("document.querySelector('#modalBox [aria-label=\"返回\"]').click()")  # 寬螢幕隱藏返回鍵，直接觸發
         assert page.locator("#modalBox .trait-detail[data-trait]").count() == 0
         page.wait_for_function("!history.state?.flickTraitDetail")
         click("#modalBox [data-close]")
