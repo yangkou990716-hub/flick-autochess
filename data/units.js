@@ -137,7 +137,7 @@
       link: { with: 'curler', combo: { type: 'blast', r: 130, mult: 1.2, name: '撞球台' } } },
     trick: { name: '花式球', cost: 3, traits: ['swift', 'finesse'], role: 'front', hp: 186, atk: 31, mass: 1, r: 22, speed: 1.2, color: '#ff80ab',
       ability: { type: 'trickShot', n: 3, extra: 1, mult: 3.45, r: 120, boom: 1.6, desc: '撞牆（含柱子）3 次以上才第一次撞到敵人：這一撞 ×3.45 並引爆（1.6 倍攻擊）；撞牆加成可多疊 1 次' },
-      tip: '瞄準線會畫出反彈路線：找一條先在牆和柱子間彈 3 次再撞到敵人的路線（角落、上下牆來回最好找），力道要拉滿才飛得夠遠。直接撞也行，只是沒有花式加成。',
+      tip: '瞄準線只畫到第一次碰撞（設定可改長），反彈要自己算：找一條先在牆和柱子間彈 3 次再撞到敵人的路線（角落、上下牆來回最好找），力道要拉滿才飛得夠遠。直接撞也行，只是沒有花式加成。',
       link: { with: 'boomer', combo: { type: 'launch', speed: 1000, name: '花式迴旋' } } },
     drummer: { name: '鼓手', cost: 3, traits: ['wall', 'finesse'], role: 'front', hp: 145, atk: 28, mass: 1.4, r: 25, speed: 1, color: '#e57373',
       ability: { type: 'rhythm', per: 0.33, max: 5, boomAt: 4, r: 120, boom: 2.15, desc: '節奏：我方每一發（誰彈都算）有撞到敵人 +1 層（最多 5），每層攻擊 +33%；4 層以上撞擊附帶震波（2.15 倍攻擊）；我方有一發沒撞到敵人就歸零' },

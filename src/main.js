@@ -1330,7 +1330,7 @@
     if (guideShots >= 1 && !tutSeen.moves && !tutSeen.skip) return tutor('moves');
     tutSeen.battle = 1;
     const o = myBody(x => FA.battle.avail(b, 0).includes(x));
-    if (drag != null) return coach('拉越長越大力，<b>95% 以上＝全力</b>。<br><b>虛線</b>＝預演路線（含反彈），<b>白線</b>＝被撞棋子的去向。');
+    if (drag != null) return coach('拉越長越大力，<b>95% 以上＝全力</b>。<br><b>箭頭</b>＝發射方向，碰到第一個棋子或牆就停。');
     coach(guideShots ? '繼續！把木樁<b>全部撞倒</b>就過關。' : '按住<b>藍圈</b>棋子，往<b>反方向</b>拉，放開就彈出去。', o);
   }
   // 非阻擋的提示列＋手指拉射示範（往離最近敵人的反方向拉）
