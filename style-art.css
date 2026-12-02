@@ -948,3 +948,20 @@ body.fa-rm #shop .card.owned-copy { animation: none; }
 #modal .choices.n1 .choice{min-width:min(440px,80vw)}
 #modal .sc-it img,#modal .sc-it .gi{width:18px!important;height:18px!important;display:inline-block;vertical-align:-4px}
 #modal .choice > .ce{width:100%}
+/* v1.13 連線大廳改奶油卡片，和主畫面同一套語言（原本深藍） */
+#net:not(.battle-on),#lg:not(.battle-on){background:var(--se) url(assets/art/ui/title-bg.png) center/cover no-repeat}
+#net .netbox,#lg .netbox{background:#FFF7E6;color:var(--ink);border:3px solid var(--ink);box-shadow:0 5px 0 var(--ink),0 16px 34px #0006}
+#net .netbox h2,#lg .netbox h2{text-shadow:none;color:var(--ink)}
+#net .nethint,#lg .nethint{color:#6b5546}
+#net .netwarn,#lg .netwarn{color:#C8432F}
+#net .netrow,#lg .netrow{color:var(--ink)}
+#net .netrow input,#lg .netrow input,#netName{background:#fff;color:var(--ink);border:2px solid var(--ink);box-shadow:inset 0 2px 0 #0001}
+#net .netrow input:focus,#lg .netrow input:focus,#netName:focus{outline:2px solid #ef7b62}
+#net .netp,#lg .netp{background:#fff;color:var(--ink);border:2px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+#net .netp.me,#lg .netp.me{border-color:#ef7b62;box-shadow:0 3px 0 var(--ink),0 0 0 3px #ef7b6244}
+#net .netp.wait,#lg .netp.wait{background:#fff7e6;color:#8a7262;border-style:dashed}
+#net .netp span,#lg .netp span{color:#6b5546}
+#net .netover,#lg .netover{background:#FFF7E6;color:var(--ink);border:3px solid var(--ink)}
+.lgbar{background:#FFF7E6ee;color:var(--ink);border:2px solid var(--ink)}
+.lgbar .lghp span{color:var(--ink)}.lgbar .lghp .me{color:#C8432F}.lgbar .lgres{color:#6b5546}
+.lgspec{background:#FFF7E6ee;color:var(--ink);border:2px solid var(--ink)}

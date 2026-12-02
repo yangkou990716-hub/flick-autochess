@@ -105,7 +105,8 @@
         <p class="nethint">${t.err ? `<span class="netwarn">${esc(t.err)}</span>` : `出戰隊伍：目前單人局的前台 ${t.team.front.length} 隻＋後台 ${t.team.back.length} 隻`}</p>
         <button id="netCreate" class="big go" ${t.err || lobbyBusy ? 'disabled' : ''}>建立房間</button>
         <div class="netrow"><input id="netCode" inputmode="numeric" maxlength="4" placeholder="4 碼房號"><button id="netJoin" ${t.err || lobbyBusy ? 'disabled' : ''}>加入</button></div>
-        ${e}<button id="netBack">返回</button>`;
+        ${t.err ? '<button id="netGoNew" class="big">去開單人新遊戲 ▶</button>' : ''}${e}<button id="netBack">返回</button>`;
+      if ($('netGoNew')) $('netGoNew').onclick = () => { toTitle(); setTimeout(() => document.getElementById('btnNew').click(), 0); }; // 沒有陣容時一鍵去組隊
       $('netName').onchange = ev => { mem.name = (ev.target.value || '').trim().slice(0, 12) || mem.name; saveMem(); renderLobby(); };
       $('netCreate').onclick = createRoom;
       $('netJoin').onclick = () => joinRoom(($('netCode').value || '').trim());
