@@ -912,6 +912,7 @@
   function ultHit(b, src, tgt, atk) {
     if (!src.ultRestore) return;
     const u = ultFor(src);
+    if (!u) return; // 分身等臨時棋子可能沿用了 ultRestore，但本身沒有大招資料
     if (u.type === 'quake') { if (tgt.alive) ultPush(src, tgt, u.force); return; }
     if (u.type === 'sticky') {
       ultFear(b, tgt, u.pct);
@@ -988,6 +989,7 @@
     mv.ultStop = 1;
     if (!mv.ultRestore) return false;
     const u = ultFor(mv), atk = atkOf(mv);
+    if (!u) return false;
     const foes = alive(b, 1 - mv.team);
     const nearby = () => foes.filter(o => dist(o, mv) < u.r + o.r);
     switch (u.type) {
