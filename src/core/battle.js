@@ -347,7 +347,8 @@
       tgt.split.done = true; tgt.r *= 0.78; tgt.m *= 0.6;
       const c = JSON.parse(JSON.stringify(tgt)); c.i = b.bodies.length; c.x += tgt.r * 1.2; c.y -= tgt.r * 0.4; c.vx = -tgt.vx; c.vy = tgt.vy + 200; c.name += '分身'; c.boss = false; c.split = null;
       c.ultOn = ''; c.ultRestore = null; c.ultUsed = 0; c.ultStop = 0; // 分身不是首領，查不到首領大招：不可繼承本體施放中的大招狀態（否則 ultHit 讀不到大招資料當機）
-      b.bodies.push(c); if (b.phase !== 'moving') relax(b); // 瞄準階段（回合開始的毒／電擊）分裂：沒有物理步會把分身推回場內，當下就推開 b.events.push({ t: 'bossSplit', x: tgt.x, y: tgt.y });
+      b.bodies.push(c); b.events.push({ t: 'bossSplit', x: tgt.x, y: tgt.y });
+      if (b.phase !== 'moving') relax(b); // 瞄準階段（回合開始的毒／電擊）分裂：沒有物理步會把分身推回場內，當下就推開
     }
     if (tgt.hp <= 0 && tgt.ab && tgt.ab.type === 'decoy' && !tgt.decoyUsed && !tgt.temp) { tgt.decoyUsed = true; tgt.hp = tgt.maxHp * tgt.ab.keep; tgt.poison = null; b.events.push({ t: 'decoy', x: tgt.x, y: tgt.y }); } // 替身：每場一次
     const sd = b.sides[tgt.team];
