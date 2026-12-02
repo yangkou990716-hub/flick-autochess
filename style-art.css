@@ -971,3 +971,6 @@ html .screen .nethud{width:auto;max-width:min(280px,42vw);white-space:nowrap}
 /* 人數旁提醒：還能上 N 隻 */
 #tField .field-more{margin-left:8px;padding:1px 8px;border-radius:999px;background:#FFD45C;color:var(--ink);border:1.5px solid var(--ink);font-size:12px;font-weight:900;vertical-align:middle;display:inline-block;animation:morePulse 1.4s ease-in-out infinite}
 @keyframes morePulse{50%{transform:scale(1.07)}}
+/* 未追蹤的圖釘淡一點，不搶羈絆列；追蹤中的維持原樣 */
+#shop .trait-pin[aria-pressed="false"]{opacity:.38}
+#shop .trait-pin[aria-pressed="false"]:hover,#shop .trait-pin[aria-pressed="false"]:focus-visible{opacity:1}
