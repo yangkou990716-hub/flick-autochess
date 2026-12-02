@@ -931,7 +931,7 @@ body.fa-rm #shop .card.owned-copy { animation: none; }
   #modal .setbox .setbody>.ver{grid-column:1/-1}
 }
 /* 選項卡內容一律靠上，不同長度的說明不會讓圖示高低不齊 */
-#modal .choice:has(> .ce){align-items:flex-start;padding-top:18px}
+#modal .choice:has(> .ce){align-items:flex-start;justify-content:flex-start;padding-top:18px}
 #modal .pick .choice:has(> .ce){padding-top:10px}
 #modal .choice .go-tag{flex:none;align-self:center;margin-left:auto;padding:6px 12px;border-radius:999px;background:var(--go,#ef7b62);color:#fff;font-weight:900;font-size:14px;border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
 /* 補給角色卡 */
