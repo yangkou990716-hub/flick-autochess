@@ -16,7 +16,7 @@
       affix: { speedPct: [0.12, 0.2], lifesteal: [0.12, 0.2], hpPct: [0.1, 0.15] } },
     rushfist: { name: '衝鋒拳', tier: 'adv', icon: '🥊', recipe: ['fist', 'boots'],
       affix: { atkPct: [0.12, 0.2], speedPct: [0.1, 0.15] } },
-    springward: { name: '回彈護符', tier: 'adv', icon: '🛟', recipe: ['spring', 'charm'],
+    springward: { name: '回彈護符', tier: 'adv', icon: '🪃', recipe: ['spring', 'charm'],
       affix: { bounces: [1, 1], wallAdd: [0.06, 0.12], hpPct: [0.12, 0.2] } }
   };
   // ---- 道具 ----
