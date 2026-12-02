@@ -217,7 +217,7 @@
       }
     } else if (run.over) {
       const won = run.over === 'win'; META.finish(run);
-      return modal(runEndHTML(run, won), [{ t: '回標題', f: () => { clearSave(); run = null; toTitle(); } }]);
+      return modal(runEndHTML(run, won), [{ t: '回標題', f: () => { clearSave(); run = null; toTitle(); } }, { t: '再來一局 ▶', cls: 'go', f: () => { clearSave(); run = null; toTitle(); setTimeout(() => $('btnNew').click(), 0); } }]);
     }
     const p = run.pending;
     if (p && p.type === 'env' && run.affixSeen === false && run.affixes && run.affixes.length && affixIntro()) return; // 開局詞綴 → 敵人詞綴 → 投資環境
