@@ -94,7 +94,7 @@ img.gi.tg{width:1.35em;height:1.35em}
 }
 
 /* ---------- 標題 ---------- */
-#title{background:var(--se) url(assets/art/ui/title-bg.png) center/cover no-repeat}
+#title{background:var(--se) url(assets/art/ui/title-bg.webp) center/cover no-repeat}
 #title h1{width:min(100%,440px);filter:none}
 #title h1 img{display:block;width:100%;height:auto;max-height:44dvh;object-fit:contain}
 #title .asc-field{position:relative;display:grid;flex:1;min-width:0}
@@ -949,7 +949,7 @@ body.fa-rm #shop .card.owned-copy { animation: none; }
 #modal .sc-it img,#modal .sc-it .gi{width:18px!important;height:18px!important;display:inline-block;vertical-align:-4px}
 #modal .choice > .ce{width:100%}
 /* v1.13 連線大廳改奶油卡片，和主畫面同一套語言（原本深藍） */
-#net:not(.battle-on),#lg:not(.battle-on){background:var(--se) url(assets/art/ui/title-bg.png) center/cover no-repeat}
+#net:not(.battle-on),#lg:not(.battle-on){background:var(--se) url(assets/art/ui/title-bg.webp) center/cover no-repeat}
 #net .netbox,#lg .netbox{background:#FFF7E6;color:var(--ink);border:3px solid var(--ink);box-shadow:0 5px 0 var(--ink),0 16px 34px #0006}
 #net .netbox h2,#lg .netbox h2{text-shadow:none;color:var(--ink)}
 #net .nethint,#lg .nethint{color:#6b5546}

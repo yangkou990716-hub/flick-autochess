@@ -51,7 +51,7 @@
   const arts = {};
   function art(id) {
     let a = arts[id];
-    if (!a) { a = arts[id] = { ok: false, im: new Image() }; a.im.onload = () => { a.ok = true; }; a.im.src = 'assets/art/units/s/' + id + '.png'; }
+    if (!a) { a = arts[id] = { ok: false, im: new Image() }; a.im.onload = () => { a.ok = true; }; a.im.src = 'assets/art/units/s/' + id + '.webp'; }
     return a.ok ? a.im : null;
   }
   function draw(t) {

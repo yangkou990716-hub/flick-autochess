@@ -522,16 +522,16 @@
     ['分裂巨像', 'split-colossus'], ['雷霆君王', 'thunder-king']
   ]);
   const BOSS_ICON = 'icons/skull.png';
-  const PILLAR_ART = { ring: 'arena/pillar-swim-ring-top.png', spike: 'arena/pillar-spikes-top.png' }; // 俯視版
-  const arenaArt = boss => 'arena/' + (boss ? 'arena-boss-dusk-top' : 'arena-riviera-top') + '.png'; // 正上方俯視版：戰場轉 90° 也不會歪
+  const PILLAR_ART = { ring: 'arena/pillar-swim-ring-top.webp', spike: 'arena/pillar-spikes-top.webp' }; // 俯視版
+  const arenaArt = boss => 'arena/' + (boss ? 'arena-boss-dusk-top' : 'arena-riviera-top') + '.webp'; // 正上方俯視版：戰場轉 90° 也不會歪
   const images = new Map();
 
   function bodyArt(o) {
     if (o.id === 'boss') {
       const name = BOSS_ART.get(o.name.replace(/分身$/, ''));
-      return name && 'bosses/' + name + '.png';
+      return name && 'bosses/' + name + '.webp';
     }
-    return Object.prototype.hasOwnProperty.call(FA.DATA.units, o.id) ? 'units/s/' + o.id + '.png' : null;
+    return Object.prototype.hasOwnProperty.call(FA.DATA.units, o.id) ? 'units/s/' + o.id + '.webp' : null;
   }
 
   // 由 Blob 解碼成 ImageBitmap，避免 Canvas 首次繪製時再同步解碼大型 PNG。

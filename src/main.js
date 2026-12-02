@@ -402,7 +402,7 @@
   $('shopRow').addEventListener('pointerleave', () => highlightCopies());
   // 頭像：用 assets/art/units/ 的手繪圖（星級另外畫在底部）；找不到時退回程式繪製
   const ART = new Set(Object.keys(D.units));
-  const icon = (id, star, px) => { if (ART.has(id)) return 'assets/art/units/s/' + id + '.png'; try { return FA.sprites && FA.sprites.icon ? FA.sprites.icon(id, star, px) : null; } catch (e) { return null; } };
+  const icon = (id, star, px) => { if (ART.has(id)) return 'assets/art/units/s/' + id + '.webp'; try { return FA.sprites && FA.sprites.icon ? FA.sprites.icon(id, star, px) : null; } catch (e) { return null; } };
   // 棋子：右上站位圖示、底部星級、下方最多 3 件裝備（貨幣戰爭的角色卡）、右側武器
   function unitHTML(u) {
     const U = D.units[u.id], ic = icon(u.id, u.star, 64);

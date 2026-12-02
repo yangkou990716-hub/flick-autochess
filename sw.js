@@ -1,7 +1,7 @@
 // 離線快取：改版時把 VERSION +1
-const VERSION = 'fa-v110';
+const VERSION = 'fa-v111';
 const FILES = ['./', 'index.html', 'style.css', 'style-art.css', 'src/ui/icons.js', 'assets/art/icons/pause.png', 'manifest.json', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  'assets/fonts/jf-openhuninn-2.1.woff2', 'assets/art/ui/title-bg.png', 'assets/art/ui/title-logo.png',
+  'assets/fonts/jf-openhuninn-2.1.woff2', 'assets/art/ui/title-bg.webp', 'assets/art/ui/title-logo.webp',
   'assets/art/ui/strategy-frame-silver.png', 'assets/art/ui/strategy-frame-gold.png', 'assets/art/ui/strategy-frame-prismatic.png',
   'assets/art/ui/node-battle.png', 'assets/art/ui/node-encounter.png', 'assets/art/ui/node-reward.png', 'assets/art/ui/node-supply.png', 'assets/art/ui/node-boss.png',
   'data/config.js', 'data/units.js', 'data/ults.js', 'data/traits.js', 'data/items.js', 'data/enemies.js', 'data/run.js', 'data/meta.js', 'data/league.js',
