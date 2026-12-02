@@ -161,8 +161,8 @@
         if (ov > 0) { a.x -= dx / d * ov / 2; a.y -= dy / d * ov / 2; c.x += dx / d * ov / 2; c.y += dy / d * ov / 2; }
       }
       bs.forEach(o => {
-        o.x = Math.max(-b.hw + o.r, Math.min(b.hw - o.r, o.x)); o.y = Math.max(-b.hh + o.r, Math.min(b.hh - o.r, o.y));
         (b.pillars || []).forEach(p => { const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy) || 0.01, rr = p.r + o.r; if (d < rr) { o.x = p.x + dx / d * rr; o.y = p.y + dy / d * rr; } });
+        o.x = Math.max(-b.hw + o.r, Math.min(b.hw - o.r, o.x)); o.y = Math.max(-b.hh + o.r, Math.min(b.hh - o.r, o.y)); // 牆最後夾：柱子與牆的縫比棋子窄時，寧可貼柱也不推出場外
       });
     }
   }
@@ -601,6 +601,8 @@
         o.x = p.x + dx / d * rr; o.y = p.y + dy / d * rr;
         const vn = o.vx * nx + o.vy * ny; if (vn > 0) wallBounce(b, o, i, nx, ny, vn, p.kind);
       }
+      if (o.x > lx) o.x = lx; else if (o.x < -lx) o.x = -lx; // 柱子把棋子推出牆外時拉回（只夾位置，不再反彈）
+      if (o.y > ly) o.y = ly; else if (o.y < -ly) o.y = -ly;
     }
     // 火焰地板
     if (b.zones.length) b.zones.forEach(z => bs.forEach(o => {
@@ -617,6 +619,7 @@
     for (let i = 0; i < n; i++) {
       const a = bs[i]; if (!a.alive) continue;
       for (let j = i + 1; j < n; j++) {
+        if (!a.alive) break; // a 在本步前面的碰撞中陣亡（反傷、爆炸等）就不再參與碰撞
         const c = bs[j]; if (!c.alive) continue;
         const dx = c.x - a.x, dy = c.y - a.y, rr = a.r + c.r, d2 = dx * dx + dy * dy;
         if (d2 >= rr * rr) continue;
