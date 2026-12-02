@@ -172,7 +172,10 @@
     relax(b);
   }
 
-  function startTurn(b) {
+  // 回合開始效果（炮擊爆炸擊退、毒／電擊觸發首領分身等）在瞄準階段不跑物理，留下的速度會殘留到下一發才突然生效（畫面也會拖尾）：
+  // 效果結算完一律把所有棋子速度歸零，瞄準階段棋子必定靜止
+  function startTurn(b) { const r = turnStart(b); b.bodies.forEach(o => { o.vx = o.vy = 0; }); return r; }
+  function turnStart(b) {
     const s = b.sides[b.turn], foe = 1 - b.turn;
     b.comboUsed = {};
     b.bodies.forEach(x => { x.chained = false; });
@@ -343,7 +346,8 @@
     if (tgt.split && !tgt.split.done && tgt.hp > 0 && tgt.hp < tgt.maxHp * tgt.split.at) {
       tgt.split.done = true; tgt.r *= 0.78; tgt.m *= 0.6;
       const c = JSON.parse(JSON.stringify(tgt)); c.i = b.bodies.length; c.x += tgt.r * 1.2; c.y -= tgt.r * 0.4; c.vx = -tgt.vx; c.vy = tgt.vy + 200; c.name += '分身'; c.boss = false; c.split = null;
-      b.bodies.push(c); b.events.push({ t: 'bossSplit', x: tgt.x, y: tgt.y });
+      c.ultOn = ''; c.ultRestore = null; c.ultUsed = 0; c.ultStop = 0; // 分身不是首領，查不到首領大招：不可繼承本體施放中的大招狀態（否則 ultHit 讀不到大招資料當機）
+      b.bodies.push(c); if (b.phase !== 'moving') relax(b); // 瞄準階段（回合開始的毒／電擊）分裂：沒有物理步會把分身推回場內，當下就推開 b.events.push({ t: 'bossSplit', x: tgt.x, y: tgt.y });
     }
     if (tgt.hp <= 0 && tgt.ab && tgt.ab.type === 'decoy' && !tgt.decoyUsed && !tgt.temp) { tgt.decoyUsed = true; tgt.hp = tgt.maxHp * tgt.ab.keep; tgt.poison = null; b.events.push({ t: 'decoy', x: tgt.x, y: tgt.y }); } // 替身：每場一次
     const sd = b.sides[tgt.team];
@@ -914,7 +918,7 @@
   }
   function ultHit(b, src, tgt, atk) {
     if (!src.ultRestore) return;
-    const u = ultFor(src);
+    const u = ultFor(src); if (!u) return;
     if (u.type === 'quake') { if (tgt.alive) ultPush(src, tgt, u.force); return; }
     if (u.type === 'sticky') {
       ultFear(b, tgt, u.pct);
@@ -990,7 +994,7 @@
   function ultStop(b, mv) {
     mv.ultStop = 1;
     if (!mv.ultRestore) return false;
-    const u = ultFor(mv), atk = atkOf(mv);
+    const u = ultFor(mv), atk = atkOf(mv); if (!u) return false;
     const foes = alive(b, 1 - mv.team);
     const nearby = () => foes.filter(o => dist(o, mv) < u.r + o.r);
     switch (u.type) {
