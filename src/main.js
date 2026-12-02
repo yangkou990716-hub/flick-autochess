@@ -147,9 +147,9 @@
     if (type === 'supply') { const o = RD.supplies[id]; return `<div class="ce"><span class="ce-ic">📦</span><b class="ce-n">${o.name}</b><span class="ce-d">${o.desc}</span></div>`; }
     if (type === 'encounter') {
       const e = RD.encounter[id], w = e.reward;
-      return `<b>❗ ${e.name}</b>${e.add ? `<span class="tier threat">敵人 +${e.add} 關${e.extra ? `、多 ${e.extra} 隻` : ''}</span>` : ''}<br>勝利獎勵：${[w.gold ? w.gold + ' 金' : '', w.item ? '裝備' : '', w.weapon ? '武器' : '', w.emblem ? '徽章' : '', w.cons ? consNames(w.cons) : '', w.consOne ? w.consOne.map(k => consNames({ [k]: 1 })).join('或') : '', w.strategy ? RD.tiers[w.strategy].name + '投資策略' : ''].filter(Boolean).join('＋')}`;
+      return `<div class="ce">${e.add ? `<span class="tier threat">敵人 +${e.add} 關${e.extra ? `、多 ${e.extra} 隻` : ''}</span>` : '<span class="tier">安全</span>'}<span class="ce-n">❗ ${e.name}</span><span class="ce-d">勝利獎勵：${[w.gold ? w.gold + ' 金' : '', w.item ? '裝備' : '', w.weapon ? '武器' : '', w.emblem ? '徽章' : '', w.cons ? consNames(w.cons) : '', w.consOne ? w.consOne.map(k => consNames({ [k]: 1 })).join('或') : '', w.strategy ? RD.tiers[w.strategy].name + '投資策略' : ''].filter(Boolean).join('＋')}</span></div>`;
     }
-    if (type === 'path') { const o = RD.nodeInfo[id]; return `${nodeIcon(id, 'node-ic', '')}<div><b>${o.name}</b><br>${o.desc}</div>`; }
+    if (type === 'path') { const o = RD.nodeInfo[id]; return `${nodeIcon(id, 'node-ic', '')}<div><b>${o.name}</b><br>${o.desc}</div><span class="go-tag">出發 ▶</span>`; }
     if (type === 'strategy') {
       const o = RD.strategies[id], T = RD.tiers[o.tier];
       return `<div class="ce"><span class="tier">${T.name}</span><span class="ce-ic">${FA.gi('medal')}</span><b class="ce-n">${o.name}</b><span class="ce-d">${o.desc}</span>` +
@@ -170,7 +170,7 @@
     }).join('') + '</div>';
   }
   const choiceCls = (type, id) => 'm-' + (type === 'strategy' ? RD.strategies[id].tier : type);
-  const choiceTitle = { opener: '選擇開局詞綴', env: '投資環境（持續整局）', path: '選擇路線', supply: '補給 3 選 1', encounter: '遭遇：一易一難 2 選 1', strategy: '投資策略' };
+  const choiceTitle = { opener: '選擇開局詞綴', env: '投資環境（持續整局）', path: '下一站', supply: '補給 3 選 1', encounter: '遭遇：一易一難 2 選 1', strategy: '投資策略' };
   Object.assign(choiceTitle, { carrier: '補給：選 1 隻（連裝備）', armory: '武裝箱：3 選 1' }); // ---- 道具 ---- / ---- 補給 ----
   // 一局結束畫面：大標題＋難度／進度＋最終陣容頭像＋本局數據＋新解鎖
   function runEndHTML(r, won) {
@@ -620,8 +620,10 @@
     if (type === 'armory') { const I = D.items[o]; return `<b>${I.icon} ${I.name}</b>${I.recipe ? `<span class="tier">${I.recipe.map(x => D.items[x].name).join('＋')}</span>` : ''}<br>${Object.entries(I.affix).map(([k, v]) => D.modText[k] ? D.modText[k](v[0]) + (v[0] !== v[1] ? '～' + D.modText[k](v[1]).replace(/^[^\d+-]*/, '') : '') : '').filter(Boolean).join('、')}`; }
     if (o.sup) { const S = RD.supplies[o.sup]; return `<span class="tier">保底</span><b>📦 ${S.name}</b><br>${S.desc}`; }
     const U = D.units[o.u], cc = ['#888', '#3fb950', '#4ea0ff', '#b072ff', '#ffb000'][U.cost - 1], ic = icon(o.u, 1, 40), c = owned(o.u);
-    return `<div style="display:flex;gap:10px;align-items:center">${ic ? `<img src="${ic}" style="width:44px;height:44px;flex:none">` : `<div style="width:36px;height:36px;border-radius:50%;flex:none;background:${U.color}"></div>`}<div>` +
-      `<span class="tier" style="color:${cc}">${U.cost} 費</span><b>${U.name}</b>${c[0] || c[1] ? `　<span class="lbl">已有 ${c[0]}${c[1] ? '＋★★' + c[1] : ''}</span>` : ''}<br>${U.traits.map(t => D.traits[t].name).join('・')}　${{ front: '前台', back: '後台', both: '兩用' }[U.role]}<br>帶：${itemText(o.it)}</div></div>`;
+    // 補給角色卡：頭像 → 費用 → 名字 → 羈絆・站位 → 已有 → 帶的裝備，各自一行，置中對齊
+    return `<div class="sc">${ic ? `<img src="${ic}" alt="">` : `<div class="sc-dot" style="background:${U.color}"></div>`}<span class="sc-cost" style="--cc:${cc}">${U.cost} 費</span>` +
+      `<b class="sc-n">${U.name}</b><span class="sc-t">${U.traits.map(t => D.traits[t].name).join('・')}・${{ front: '前台', back: '後台', both: '兩用' }[U.role]}</span>` +
+      `${c[0] || c[1] ? `<span class="sc-own">已有 ${[c[0] ? '★×' + c[0] : '', c[1] ? '★★×' + c[1] : ''].filter(Boolean).join('、')}</span>` : ''}<span class="sc-it">${itemText(o.it)}</span></div>`;
   }
   function carrierBtn(p) { const c = RUN.carrierRerollCost(); return p.rerolls > 0 ? `<button data-reroll="1" ${run.gold < c ? 'disabled' : ''}>重骰 ${c}💰（剩 ${p.rerolls} 次，現有 ${run.gold}）</button>` : ''; }
   $('bReroll').onclick = () => { if (RUN.reroll(run)) FA.sound.play('reroll'); renderShop(); save(); };

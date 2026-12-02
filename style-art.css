@@ -930,3 +930,21 @@ body.fa-rm #shop .card.owned-copy { animation: none; }
   #modal .setbox .setbody>button{margin:4px 0}
   #modal .setbox .setbody>.ver{grid-column:1/-1}
 }
+/* 選項卡內容一律靠上，不同長度的說明不會讓圖示高低不齊 */
+#modal .choice:has(> .ce){align-items:flex-start;padding-top:18px}
+#modal .pick .choice:has(> .ce){padding-top:10px}
+#modal .choice .go-tag{flex:none;align-self:center;margin-left:auto;padding:6px 12px;border-radius:999px;background:var(--go,#ef7b62);color:#fff;font-weight:900;font-size:14px;border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+/* 補給角色卡 */
+#modal .sc{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;width:100%}
+#modal .sc img,#modal .sc .sc-dot{width:48px;height:48px;border-radius:50%}
+#modal .sc-cost{font-size:12px;font-weight:900;color:#fff;background:var(--cc);border:1.5px solid var(--ink);border-radius:999px;padding:0 8px}
+#modal .sc-n{font-size:16px}
+#modal .sc-t{font-size:12px;color:#6b5546}
+#modal .sc-own{font-size:11px;font-weight:900;color:#B9541F}
+#modal .sc-it{font-size:12px;line-height:1.35;padding-top:3px;border-top:1px dashed #4E2A2E40;width:100%}
+/* 說明裡的小圖示保持行內，不要獨佔一行 */
+#modal .ce-d img,#modal .ce-d .gi{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.22em;margin:0 1px}
+#modal .ce-d{max-width:30ch}
+#modal .choices.n1 .choice{min-width:min(440px,80vw)}
+#modal .sc-it img,#modal .sc-it .gi{width:18px!important;height:18px!important;display:inline-block;vertical-align:-4px}
+#modal .choice > .ce{width:100%}
