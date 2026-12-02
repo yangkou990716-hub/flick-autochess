@@ -1,6 +1,6 @@
 # 交接說明（給 ChatGPT／Codex、Gemini 或任何接手的 AI）
 
-最後更新：2026-12-02，版本 fa-v119。
+最後更新：2026-12-02，版本 fa-v120。
 
 ## 專案
 彈射自走棋：貨幣戰爭的商店經營 × 豹豹碰碰大作戰的彈射碰撞，回合制，iPhone 橫屏手機網頁遊戲（PWA）。
@@ -24,7 +24,7 @@
 - `src/online.js`、`src/league.js`：連線 1v1、連線自走棋（Firebase RTDB）
 - `src/netmock.js`：測試用假 Firebase，會照正式規則拒絕多餘欄位
 - `data/`：所有數值（config、units、ults、traits、run、meta）
-- `sw.js`：改任何檔案都要把 `VERSION` 加 1（目前 'fa-v119'），新檔案要加進 FILES
+- `sw.js`：改任何檔案都要把 `VERSION` 加 1（目前 'fa-v120'），新檔案要加進 FILES
 
 ## 重要規則（容易改壞）
 - 碰撞傷害：只有「輪到的一方」造成傷害；力道不影響傷害（攻擊 × config.hitFlat 1.45），只有 config.speedDmgTypes 的角色照速度算。
