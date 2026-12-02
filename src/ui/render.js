@@ -466,6 +466,10 @@
     for (const p of V.parts) { p.x += p.vx * dt; p.y += p.vy * dt; const d = Math.pow(p.drag, dt * 60); p.vx *= d; p.vy *= d; if (p.k === 'ember') p.vy -= 40 * dt; p.life -= dt; }
     keep(V.parts);
     if (V.parts.length > particleLimit()) V.parts.length = particleLimit();
+    // 新飄字（非傷害數字）若跟還在畫面上的飄字疊在一起，往上錯開一行
+    for (let i = 0; i < V.texts.length; i++) { const t = V.texts[i]; if (t.dmg || t.sep) continue; t.sep = 1;
+      const lh = (t.size || 14) * 1.15 / Math.max(0.3, S);
+      for (let n = 0; n < 4; n++) { const q = V.texts.find(o => o !== t && !o.dmg && o.sep && Math.abs(o.x - t.x) < 60 / Math.max(0.3, S) && Math.abs(o.y - t.y) < lh); if (!q) break; t.y = q.y - lh; } }
     for (const t of V.texts) { t.y -= t.vy * dt; t.life -= dt; } keep(V.texts);
     const dec = a => { for (const r of a) r.life -= dt; return keep(a); };
     for (const r of V.rings) if (r.dl > 0) { r.dl -= dt; r.life += dt; }
