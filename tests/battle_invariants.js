@@ -6,6 +6,8 @@
 // 4. 動數用完的一方不能再出手；顯示用 shots 不為負（內部 moves 可因一發多隻陣亡扣成負數，用於同時歸零比大小，介面一律 max(0)）
 // 5. 碰撞傷害（kind 'hit'）只打到非輪到的一方
 // 6. 戰鬥一定結束（發數與物理步數有上限）
+// 7. 瞄準階段（開場與每發結束後）所有棋子速度為 0（回合開始的炮擊擊退等不可殘留到下一發）
+// 8. 定點案例：反傷打倒後不可再造成碰撞傷害；首領分身不繼承施放中的大招、分身撞人不當機
 const path = require('path');
 ['data/config', 'data/units', 'data/ults', 'data/traits', 'data/items', 'data/enemies', 'data/run', 'src/core/battle', 'src/core/ai', 'src/core/run']
   .forEach(f => require(path.join(__dirname, '..', f + '.js')));
@@ -76,8 +78,14 @@ function checkGeom(b, where) {
 }
 
 // 跑一場；decide(b, rng) 給出手；check=true 時逐步檢查不變量。回傳每發 hash
+function checkStill(b, where) {
+  if (b.phase !== 'aim') return;
+  for (const o of b.bodies) if (o.vx || o.vy) fail('瞄準階段有速度', `${where} ${o.id}${o.name ? '（' + o.name + '）' : ''} v=(${o.vx.toFixed(1)},${o.vy.toFixed(1)})`);
+}
+
 function play(o, check, tag) {
   const b = BT.create(JSON.parse(JSON.stringify(o)));
+  if (check) checkStill(b, `${tag} 開場`);
   const drs = { s: o.seed ^ 0x1234 }, hashes = [];
   let shots = 0;
   while (b.phase !== 'over') {
@@ -109,6 +117,7 @@ function play(o, check, tag) {
     if (check) {
       const bad = []; badNum(b, 'b', bad); if (bad.length) fail('NaN/Inf', `${tag} ${bad.slice(0, 4).join(' ')}`);
       checkGeom(b, `${tag} 第 ${shots} 發後`);
+      checkStill(b, `${tag} 第 ${shots} 發後`);
       if (b.shots.some(v => v < 0)) fail('動數', `${tag} shots 為負 ${b.shots}`);
     }
     b.events = [];
@@ -134,6 +143,30 @@ function play(o, check, tag) {
   const hp2 = c2.hp; BT.step(b);
   if (a.alive) fail('定點反傷', '反傷沒有打倒棋子（案例失效）');
   else if (c2.hp !== hp2) fail('陣亡棋子仍參與碰撞', `被反傷打倒後仍對第二個敵人造成 ${(hp2 - c2.hp).toFixed(1)} 傷害`);
+}
+
+// 定點案例：首領施放大招中被打到分裂，分身不可帶著大招狀態（分身不是首領，查不到大招資料，ultHit 會丟例外）；分身撞到敵人不當機
+{
+  const u = id => ({ id, star: 1, items: [], weapon: null });
+  const b = BT.create({ pFront: [u('boomer'), u('drill')], pBack: [], eFront: [{ boss: true, plane: 3, variant: 0 }], eBack: [], first: 1, seed: 5, extraMoves: C.bossMovesAdd });
+  b.pillars = []; b.events = [];
+  const boss = b.bodies.find(o => o.boss), [p1] = b.bodies.filter(o => o.team === 0);
+  if (!boss || !boss.split) fail('定點分身', '找不到會分裂的首領（案例失效）');
+  else {
+    b.turn = 1; b.phase = 'moving'; b.mover = boss.i; boss.ultOn = BT.ultFor(boss).type; boss.ultRestore = {}; boss.ultUsed = 1;
+    boss.x = 0; boss.y = 0; boss.vx = boss.vy = 0;
+    BT.dealDamage(b, boss, boss.hp - boss.maxHp * boss.split.at + 1, null, 'zap');
+    const clone = b.bodies.find(o => o.name.endsWith('分身'));
+    if (!clone) fail('定點分身', '首領沒有分裂（案例失效）');
+    else {
+      if (clone.ultOn || clone.ultRestore) fail('定點分身', `分身繼承大招狀態 ultOn=${clone.ultOn}`);
+      b.bodies.forEach(o => { if (o !== clone && o !== p1) { o.x = 1e3; o.alive = false; } });
+      clone.x = -b.hw / 2; clone.y = 0; clone.vx = 600; clone.vy = 0; p1.x = clone.x + clone.r + p1.r + 4; p1.y = 0; p1.vx = p1.vy = 0;
+      const hp1 = p1.hp;
+      try { for (let k = 0; k < 40; k++) BT.step(b); if (p1.hp === hp1) fail('定點分身', '分身沒有撞到敵人（案例失效）'); }
+      catch (e) { fail('定點分身', `分身撞人丟例外：${e.message}`); }
+    }
+  }
 }
 
 const t0 = Date.now(); let w = [0, 0], shotsT = 0;
