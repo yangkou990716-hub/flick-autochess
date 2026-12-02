@@ -1,15 +1,19 @@
 // 音效＋背景音樂：WebAudio 即時合成，不需要音檔（可離線）
 // - 音效：ZzFX（vendor/zzfx.js，MIT）的參數產生樣本，第一次用到（或解鎖後閒置時）算成 AudioBuffer 快取，之後每次播放只建 1 個節點
 // - 音樂：自寫的步進音序器（和弦進行＋貝斯／琶音／墊音／主旋律／鼓），用 AudioContext 時間軸預排 0.3 秒
-// - 開關：音效 fa_sound、音樂 fa_music（localStorage），兩條匯流排各自獨立；總輸出接壓縮器防爆音
-// - iPhone：第一次觸控才建立／解鎖 AudioContext；切出 App 暫停、回來恢復；audioSession=ambient（跟著靜音鍵、可和其他 App 的音樂並存）
+// - 開關：音效 fa_sound、音樂 fa_music（localStorage），兩條匯流排各自獨立
+// - 防爆音：音效匯流排先過一級壓縮（連撞疊聲時收斂），總輸出再過壓縮器＋硬限幅器（-1.5dB 天花板）
+// - 打擊感：碰撞依速度分 4 級，級內再依速度調音量；短時間連續碰撞算「連擊」，每多一下音高 +1 半音（最多 +10），停 0.45 秒或下一發歸零
+// - iPhone：第一次觸控才建立／解鎖 AudioContext；切出 App 暫停、回來恢復（interrupted 也處理）；
+//   回前台若 resume 卡住或時間軸不走（iOS 已知 bug：state=running 但 currentTime 凍住），先 suspend→resume 踢一下，仍不行就在下一次觸控重建 AudioContext
+//   audioSession=ambient（跟著靜音鍵、可和其他 App 的音樂並存）
 (function (g) {
   const FA = g.FA = g.FA || {};
   const LSget = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : v !== '0'; } catch (e) { return d; } };
   const LSset = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) { } };
-  let ctx = null, master = null, sfxBus = null, musBus = null, duck = null;
+  let ctx = null, master = null, sfxBus = null, musBus = null, duck = null, limiter = null, ticker = 0, dead = false;
   const MUS_VOL = 0.26, SFX_VOL = 0.85;
-  const stat = { voices: 0, mnodes: 0, sfxPlayed: 0, sfxDropped: 0, notes: 0 };
+  const stat = { voices: 0, mnodes: 0, sfxPlayed: 0, sfxDropped: 0, notes: 0, chain: 0, lastPitch: 1, lastGain: 1, gen: 0, kicks: 0 };
 
   // ================= 音效定義 =================
   // 每個音效＝{ l: [[ZzFX 參數...], 起始秒]... , v 音量, r 音高隨機, g 最短間隔秒, p 優先度 0 低(碰撞)/1 一般/2 高(大招、介面) }
@@ -97,11 +101,16 @@
     (g.requestIdleCallback || (f => setTimeout(f, 16)))(prebuild);
   }
 
-  // ---- 限流：同名最短間隔、碰撞類每 50ms 最多 3 聲、同時發聲上限 ----
-  const last = {}; let impWin = 0, impN = 0, lastAny = 0;
-  function playBuf(b, rate) {
+  // ---- 限流：同名最短間隔、碰撞類每 50ms 最多 3 聲（更強的一級可插隊）、同時發聲上限 ----
+  const last = {}; let impWin = 0, impN = 0, impTop = -1, lastAny = 0;
+  // 連擊：碰撞類音效在 CHAIN_GAP 秒內接連觸發就累加，音高每下 +1 半音
+  const CHAIN_SND = { imp0: 0, imp1: 1, imp2: 2, imp3: 3, hitS: 1, hit: 2, bump: 0, wall: 0, ring: 1, spike: 1 };
+  const CHAIN_GAP = .45, CHAIN_MAX = 10; let chainN = 0, chainT = -9;
+  function playBuf(b, rate, vol) {
     const s = ctx.createBufferSource(); s.buffer = b; if (rate !== 1) s.playbackRate.value = rate;
-    s.connect(sfxBus); stat.voices++; s.onended = () => { stat.voices--; s.disconnect(); };
+    let out = sfxBus, gn = null;
+    if (vol != null && Math.abs(vol - 1) > .02) { gn = ctx.createGain(); gn.gain.value = vol; gn.connect(sfxBus); out = gn; }
+    s.connect(out); stat.voices++; s.onended = () => { stat.voices--; s.disconnect(); if (gn) gn.disconnect(); };
     s.start(); return s;
   }
   function duckMusic(lv) {
@@ -113,28 +122,33 @@
     on: LSget('fa_sound', true), musicOn: LSget('fa_music', true),
     get ctx() { return ctx; },
     names: () => Object.keys(SFX), songs: () => Object.keys(SONGS),
-    stats: () => Object.assign({ state: ctx ? ctx.state : 'none', song: cur ? cur.name : null, playing: playing.length, cached: Object.keys(buf).length }, stat),
+    stats: () => Object.assign({ state: ctx ? ctx.state : 'none', song: cur ? cur.name : null, playing: playing.length, cached: Object.keys(buf).length, dead, limiter: !!limiter }, stat),
     init() {
       try {
         if (!ctx) {
           const AC = g.AudioContext || g.webkitAudioContext; if (!AC) return;
           try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) { }
           ctx = new AC();
-          const comp = ctx.createDynamicsCompressor();
-          comp.threshold.value = -12; comp.knee.value = 8; comp.ratio.value = 10; comp.attack.value = .003; comp.release.value = .15;
-          master = ctx.createGain(); master.gain.value = .9; master.connect(comp); comp.connect(ctx.destination);
-          sfxBus = ctx.createGain(); sfxBus.gain.value = S.on ? SFX_VOL : 0; sfxBus.connect(master);
+          stat.gen++; dead = false;
+          const dyn = (th, kn, ra, at, re) => { const c = ctx.createDynamicsCompressor(); c.threshold.value = th; c.knee.value = kn; c.ratio.value = ra; c.attack.value = at; c.release.value = re; return c; };
+          const comp = dyn(-12, 8, 10, .003, .15);       // 總壓縮
+          limiter = dyn(-1.5, 0, 20, .001, .06);         // 硬限幅：最後一道防爆音
+          const sfxComp = dyn(-16, 10, 4, .002, .12);    // 音效匯流排：連撞疊聲時先收斂
+          master = ctx.createGain(); master.gain.value = .9; master.connect(comp); comp.connect(limiter); limiter.connect(ctx.destination);
+          sfxBus = ctx.createGain(); sfxBus.gain.value = S.on ? SFX_VOL : 0; sfxBus.connect(sfxComp); sfxComp.connect(master);
           musBus = ctx.createGain(); musBus.gain.value = S.musicOn ? MUS_VOL : 0; musBus.connect(master);
           duck = ctx.createGain(); duck.connect(musBus);
-          ctx.onstatechange = () => { if (ctx.state === 'running') { ensureMusic(); if (!S._pb) { S._pb = 1; setTimeout(prebuild, 300); } } };
-          setInterval(tick, 50);
+          const c0 = ctx; c0.onstatechange = () => { if (c0 === ctx && c0.state === 'running') { ensureMusic(); if (!S._pb) { S._pb = 1; setTimeout(prebuild, 300); } } };
+          if (!ticker) ticker = setInterval(tick, 50);
         }
         if (ctx.state !== 'running' && !document.hidden) {
           const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); // iOS 解鎖用的無聲樣本
-          const p = ctx.resume(); p && p.then && p.then(ensureMusic, () => { });
+          resumeCtx();
         }
       } catch (e) { }
     },
+    // 測試用：模擬 iOS 時間軸凍住，讓下一次觸控重建 AudioContext
+    _kill() { dead = true; },
     toggle() { S.on = !S.on; LSset('fa_sound', S.on); if (sfxBus) sfxBus.gain.setTargetAtTime(S.on ? SFX_VOL : 0, ctx.currentTime, .03); return S.on; },
     toggleMusic() {
       S.musicOn = !S.musicOn; LSset('fa_music', S.musicOn);
@@ -143,20 +157,40 @@
     },
     play(name, k) {
       if (!S.on || !ctx || ctx.state !== 'running') return;
-      if (name === 'imp') { const s = k || 0; if (s < 60) return; name = s < 170 ? 'imp0' : s < 380 ? 'imp1' : s < 700 ? 'imp2' : 'imp3'; }
+      let vel = 1;
+      if (name === 'imp') { // 依撞擊速度分級，級內再依速度調音量（同級輕撞小聲、重撞大聲）
+        const s = k || 0; if (s < 60) return;
+        const T = [60, 170, 380, 700, 1100], lv = s < 170 ? 0 : s < 380 ? 1 : s < 700 ? 2 : 3;
+        name = 'imp' + lv; vel = .72 + .28 * Math.min(1, (s - T[lv]) / (T[lv + 1] - T[lv]));
+      }
+      if (name === 'launch') chainN = 0, chainT = -9; // 新的一發：連擊歸零
       if (name === 'click' && performance.now() - lastAny < 60) return; // 已經有專屬音效就不再疊按鈕聲
       const d = SFX[name] || SFX.combo; if (!SFX[name]) name = 'combo';
       const now = ctx.currentTime;
       if (now - (last[name] || -9) < (d.g || .04)) { stat.sfxDropped++; return; }
       const pri = d.p == null ? 1 : d.p;
-      if (pri === 0) { if (now - impWin > .05) { impWin = now; impN = 0; } if (impN >= 3 || stat.voices > 12) { stat.sfxDropped++; return; } impN++; }
+      const lvl = CHAIN_SND[name];
+      if (pri === 0) {
+        if (now - impWin > .05) { impWin = now; impN = 0; impTop = -1; }
+        // 窗內已滿：只有比窗內最強的還強一級才插隊，避免一堆輕碰把重擊吃掉
+        if ((impN >= 3 && !(lvl > impTop)) || stat.voices > 14) { stat.sfxDropped++; return; }
+        impN++; if (lvl > impTop) impTop = lvl;
+      }
       else if (pri === 1 && stat.voices > 20) { stat.sfxDropped++; return; }
       else if (stat.voices > 32) { stat.sfxDropped++; return; }
       last[name] = now; if (name !== 'click') lastAny = performance.now();
       try {
         const b = build(name); if (!b) return;
-        const rate = name === 'hitChain' ? Math.pow(2, Math.min(16, Math.max(0, k - 2)) / 12) : 1;
-        playBuf(b, rate * (1 + (d.r || 0) * (Math.random() * 2 - 1))); stat.sfxPlayed++;
+        let rate = name === 'hitChain' ? Math.pow(2, Math.min(16, Math.max(0, k - 2)) / 12) : 1;
+        if (lvl != null) {
+          chainN = now - chainT < CHAIN_GAP ? Math.min(CHAIN_MAX, chainN + 1) : 0; chainT = now;
+          rate *= Math.pow(2, chainN / 12);
+          // 連擊越多同時發聲越密：音量隨連擊數微降，交給壓縮器收尾，不會越疊越爆
+          vel *= 1 / Math.sqrt(1 + chainN * .12);
+          stat.chain = chainN;
+        }
+        stat.lastPitch = rate; stat.lastGain = vel;
+        playBuf(b, rate * (1 + (d.r || 0) * (Math.random() * 2 - 1)), vel); stat.sfxPlayed++;
         if (d.duck) duckMusic(d.duck);
       } catch (e) { }
     },
@@ -263,9 +297,12 @@
     }
   }
   const LOOK = .3;
+  let wdCT = -1, wdAt = 0;
   function tick() {
     if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
+    // 看門狗：畫面在前台、state=running，但時間軸 1 秒沒動＝iOS 凍住，踢一下
+    if (!document.hidden) { const w = performance.now(); if (now !== wdCT) { if (wdCT >= 0) kickN = 0; wdCT = now; wdAt = w; } else if (w - wdAt > 1000) { wdAt = w; kick(); } }
     for (let i = playing.length - 1; i >= 0; i--) {
       const s = playing[i];
       if (s.stopped) { if (now > s.stopAt) { try { s.gain.disconnect(); } catch (e) { } playing.splice(i, 1); } continue; }
@@ -291,17 +328,47 @@
   }
 
   // ---- 解鎖與前後台 ----
-  const unlock = () => { if (!ctx || ctx.state !== 'running') S.init(); };
-  ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => g.addEventListener && g.addEventListener(ev, unlock, { passive: true, capture: true }));
+  // resume 在 iOS 背景回來時可能永遠不 resolve：1.5 秒沒結果就標記 dead，下一次觸控重建
+  function resumeCtx() {
+    if (!ctx || document.hidden) return;
+    const c = ctx, p = c.resume(); let done = false;
+    const to = setTimeout(() => { if (!done && c === ctx && c.state !== 'running') dead = true; }, 1500);
+    p && p.then && p.then(() => { done = true; clearTimeout(to); if (c === ctx) { wdAt = performance.now(); ensureMusic(); } }, () => { done = true; clearTimeout(to); });
+  }
+  // iOS 時間軸凍住：先 suspend→resume；連踢兩次還是不動就等下一次觸控重建
+  let kickN = 0;
+  function kick() {
+    if (!ctx) return; stat.kicks++;
+    if (++kickN > 2) { dead = true; return; }
+    const c = ctx; c.suspend().then(() => c === ctx && resumeCtx(), () => { });
+  }
+  // 重建：關掉舊的 AudioContext，樣本快取／鼓／曲子全部清掉（想播的曲子保留）
+  function rebuild() {
+    const old = ctx; ctx = null; limiter = null; dead = false; kickN = 0; wdCT = -1;
+    Object.keys(buf).forEach(k => delete buf[k]); drums = null; playing.length = 0; cur = null; S._pb = 0;
+    stat.voices = 0; stat.mnodes = 0;
+    try { old && old.close && old.close().catch(() => { }); } catch (e) { }
+    S.init();
+  }
+  const unlock = () => {
+    if (dead && ctx) return rebuild();
+    if (!ctx || ctx.state !== 'running') S.init();
+  };
+  ['pointerdown', 'touchstart', 'touchend', 'click', 'keydown'].forEach(ev => g.addEventListener && g.addEventListener(ev, unlock, { passive: true, capture: true }));
   if (g.document) {
     const vis = () => {
       if (!ctx) return;
       if (document.hidden) { if (ctx.state === 'running') ctx.suspend().catch(() => { }); }
-      else if (ctx.state !== 'running') { const p = ctx.resume(); p && p.then && p.then(ensureMusic, () => { }); }
+      else {
+        kickN = 0; wdCT = -1;
+        // interrupted（iOS 非標準狀態）／suspended 都要 resume；running 也照樣補一次，避免殭屍狀態
+        if (ctx.state !== 'running') resumeCtx(); else ensureMusic();
+      }
     };
     document.addEventListener('visibilitychange', vis);
     g.addEventListener('pagehide', () => { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => { }); });
     g.addEventListener('pageshow', vis);
+    g.addEventListener('focus', vis);
     // 按鈕點擊聲（專屬音效已經響了就略過）
     document.addEventListener('click', e => { if (e.target.closest && e.target.closest('button,.choice,[data-m]')) S.play('click'); });
   }
