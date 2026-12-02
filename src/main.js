@@ -312,12 +312,13 @@
     $('trPanel').classList.toggle('fold', !!S2.trFold);
     $('trFold').setAttribute('aria-expanded', !S2.trFold);
     // 前台／後台／備戰區：格子，鎖住的標示幾級解鎖
+    const fieldStats = RUN.fieldPreview(run, s);
     ['front', 'back', 'bench'].forEach(z => {
       const lim = z === 'front' ? lv.front : z === 'back' ? lv.back : C.benchSize;
       const len = z === 'bench' ? C.benchSize : run[z].length;
       setHTML($(z), run[z].slice(0, len).map((u, i) => {
         const isSel = sel && sel.zone === z && sel.i === i, lk = i >= lim, need = lk && z !== 'bench' ? lvNeed(z, i) : 0;
-        return `<div class="slot ${lk ? 'lock' : ''} ${isSel ? 'sel' : ''} ${sel && (sel.zone || ((sel.item != null || sel.wp != null) && u)) && !isSel && !lk ? 'tgt' : ''}" data-z="${z}" data-i="${i}"${u ? ` data-unit="${u.id}"` : ''}>${u ? unitHTML(u) : lk ? `<span class="lk">🔒${need ? `<small>Lv${need}</small>` : ''}</span>` : ''}</div>`;
+        return `<div class="slot ${lk ? 'lock' : ''} ${isSel ? 'sel' : ''} ${sel && (sel.zone || ((sel.item != null || sel.wp != null) && u)) && !isSel && !lk ? 'tgt' : ''}" data-z="${z}" data-i="${i}"${u ? ` data-unit="${u.id}"` : ''}>${u ? unitHTML(u, fieldStats.get(u)) : lk ? `<span class="lk">🔒${need ? `<small>Lv${need}</small>` : ''}</span>` : ''}</div>`;
       }).join(''));
     });
     const field = `${RUN.onField(run)}/${lv.total}`;
@@ -404,14 +405,14 @@
   const ART = new Set(Object.keys(D.units));
   const icon = (id, star, px) => { if (ART.has(id)) return 'assets/art/units/s/' + id + '.webp'; try { return FA.sprites && FA.sprites.icon ? FA.sprites.icon(id, star, px) : null; } catch (e) { return null; } };
   // 棋子：右上站位圖示、底部星級、下方最多 3 件裝備（貨幣戰爭的角色卡）、右側武器
-  function unitHTML(u) {
+  function unitHTML(u, body = FA.battle.makeBody(u)) {
     const U = D.units[u.id], ic = icon(u.id, u.star, 64);
     const gear = u.items.map(({ id }) => `<i title="${D.items[id].name}">${D.items[id].icon}</i>`);
     if (u.weapon) gear.push(`<i class="weapon" title="${D.weapons[u.weapon].name}">${D.weapons[u.weapon].icon}</i>`);
-    const hp = Math.round(U.hp * C.starMult[u.star - 1] * (C.hpMul || 1)), atk = Math.round(U.atk * (C.starAtk || C.starMult)[u.star - 1] * (C.hitFlat || 1)); // 跟戰鬥中顯示一致：實際生命、每次碰撞傷害
+    const hp = Math.ceil(body.maxHp), atk = FA.battle.collisionStat(body);
     const extra = `<span class="cc">${U.cost}</span>${posIc(U.role)}<span class="st s${u.star}">${'★'.repeat(u.star)}</span>` +
       (gear.length ? `<span class="it">${gear.join('')}</span>` : '') +
-      `<span class="un">${U.name}</span><span class="ns"><span title="生命">${FA.gi('heart')}${hp}</span><span title="攻擊">${FA.gi('swords')}${atk}</span></span>`;
+      `<span class="un">${U.name}</span><span class="ns"><span title="生命">${FA.gi('heart')}${hp}</span><span title="${atk === '—' ? '傷害隨撞擊速度變化' : '基礎碰撞傷害'}">${FA.gi('swords')}${atk}</span></span>`;
     if (ic) return `<div class="u sp" style="--cc:${COST_COL[U.cost - 1]};background-image:url(${ic})">${extra}</div>`;
     return `<div class="u" style="--cc:${COST_COL[U.cost - 1]};background:${U.color};color:${U.id === 'feather' ? '#333' : '#fff'}">${extra}</div>`;
   }
@@ -498,7 +499,7 @@
     pd.drag = true; sel = null;
     const g = document.createElement('div'); g.className = 'ux-ghost';
     if (pd.src.it != null || pd.src.wp != null) { g.classList.add('gi'); g.textContent = pd.src.it != null ? D.items[run.items[pd.src.it].id].icon : D.weapons[run.weapons[pd.src.wp]].icon; }
-    else { const u = pd.src.buy != null ? null : RUN.unitAt(run, pd.src), id = u ? u.id : run.shop[pd.src.buy]; g.innerHTML = unitHTML(u || { id, star: 1, items: [], weapon: null });
+    else { const u = pd.src.buy != null ? null : RUN.unitAt(run, pd.src), id = u ? u.id : run.shop[pd.src.buy]; g.innerHTML = unitHTML(u || { id, star: 1, items: [], weapon: null }, u && pd.src.zone === 'front' ? RUN.fieldPreview(run).get(u) : undefined);
       if (u) { $('uxSell').querySelectorAll('.sz').forEach(z => { z.innerHTML = `出售<b>+${RUN.sellPrice(u, run)}💰</b>`; }); $('uxSell').classList.remove('hidden'); } }
     document.body.appendChild(g); pd.ghost = g; g.style.left = pd.x + 'px'; g.style.top = pd.y + 'px';
     $('shop').classList.add('ux-dragging'); pd.el.classList.add('ux-src');
@@ -544,14 +545,14 @@
   // 長按／「詳細」：精簡角色詳情（頭像＋名字＋費用＋羈絆／數值一列／能力一句話／怎麼玩好摺疊）
   const boldNums = s => /[<>]/.test(String(s)) ? String(s == null ? '' : s) : String(s == null ? '' : s).replace(/(\d+(?:\.\d+)?(?:%|倍|隻|回合|格|秒|次|點|層)?)/g, '<b class="nm">$1</b>');
   const paras = s => String(s || '').split(/(?<=[。；])/).map(x => x.trim()).filter(Boolean).map(x => `<p>${boldNums(x)}</p>`).join('');
-  function unitDetailHTML(u, extra) {
-    const id = u.id, U = D.units[id], star = u.star - 1, hpM = C.starMult[star], atkM = (C.starAtk || C.starMult)[star], art = icon(id, u.star, 96);
+  function unitDetailHTML(u, extra, body = FA.battle.makeBody(u)) {
+    const id = u.id, U = D.units[id], art = icon(id, u.star, 96), atk = FA.battle.collisionStat(body);
     const role = { front: '前台', back: '後台', both: '前後台' }[U.role];
     const stat = (ic, n, v) => `<div class="ud-s">${FA.gi(ic)}<b>${v}</b><small>${n}</small></div>`;
     const tr = U.traits.map(t => `<span class="ud-tr">${tIc(t)}${D.traits[t].name}</span>`).join('') + (U.faction ? `<span class="ud-tr">${facName(id)}</span>` : '');
     let h = `<h2 class="ud-title">${U.name}</h2><div class="ud"><div class="ud-head"><div class="ud-av" style="--cc:${COST_COL[U.cost - 1]}">${art ? `<img src="${art}" alt="">` : ''}</div>` +
       `<div class="ud-id"><div class="ud-nm"><span class="ud-star">${'★'.repeat(u.star)}</span><span class="ud-cost" style="--cc:${COST_COL[U.cost - 1]}">${U.cost}費</span><span class="ud-role">${role}</span></div><div class="ud-trs">${tr}</div>` +
-      `<div class="ud-stats">${stat('heart', '生命', Math.round(U.hp * hpM * (C.hpMul || 1)))}${stat('swords', '碰撞傷害', Math.round(U.atk * atkM * (C.hitFlat || 1)))}${stat('i-hammer', '重量', U.mass)}${stat('bolt', '速度', U.speed)}</div></div></div>`;
+      `<div class="ud-stats">${stat('heart', '生命', Math.ceil(body.maxHp))}${stat('swords', atk === '—' ? '依撞擊速度' : '碰撞傷害', atk)}${stat('i-hammer', '重量', +body.m.toFixed(2))}${stat('bolt', '速度', +body.speed.toFixed(2))}</div></div></div>`;
     const front = U.role !== 'back' && U.ability ? U.ability.desc : '—';
     const back = U.role !== 'front' && U.back ? backText(U) : '—';
     h += `<section class="ud-sec"><h4>角色賦能</h4><p><b>前台：</b>${boldNums(front)}</p><p><b>後台：</b>${boldNums(back)}</p></section>`;
@@ -571,7 +572,8 @@
       (D.units[id].faction ? '<p>' + facInfo(D.units[id].faction) + '</p>' : '');
     const btns = shopCard ? [{ t: `購買 ${RUN.unitCost(run, id)}💰`, cls: 'go', f: () => { const n0 = unitN(); if (!RUN.buy(run, src.buy)) flash('金幣或空位不足'); else buySnd(n0); renderShop(); save(); } }, { t: '關閉' }]
       : [{ t: `賣出 +${RUN.sellPrice(u, run)}`, f: () => { RUN.sell(run, src); renderShop(); save(); } }, { t: '關閉', cls: 'go' }];
-    modal(unitDetailHTML(u, prog + tr), btns, 'ud-modal');
+    const body = src.zone === 'front' ? RUN.fieldPreview(run).get(u) : undefined;
+    modal(unitDetailHTML(u, prog + tr, body), btns, 'ud-modal');
   }
 
   // ---- 道具 ----
@@ -727,8 +729,8 @@
     return best;
   }
   function showBInfo(o) {
-    const U = D.units[o.id], B = o.boss ? (mode === 'duel' ? null : RUN.bossInfo(run)) : null;
-    let h = `<b style="color:${o.team === 0 ? '#5cf' : '#f77'}">${o.team === 0 ? '我方' : '敵方'}・${o.name}${o.star > 1 ? ' ' + '★'.repeat(o.star) : ''}</b>　❤ ${Math.ceil(o.hp)}/${Math.round(o.maxHp)}　⚔ ${Math.round(o.atk * (C.hitFlat || 1))}${o.shield > 0 ? `　🛡 ${Math.round(o.shield)}` : ''}<br>`;
+    const U = D.units[o.id], B = o.boss ? (mode === 'duel' ? null : RUN.bossInfo(run)) : null, atk = FA.battle.collisionStat(o);
+    let h = `<b style="color:${o.team === 0 ? '#5cf' : '#f77'}">${o.team === 0 ? '我方' : '敵方'}・${o.name}${o.star > 1 ? ' ' + '★'.repeat(o.star) : ''}</b>　❤ ${Math.ceil(o.hp)}/${Math.ceil(o.maxHp)}　⚔ ${atk === '—' ? '依撞擊速度' : atk}${o.shield > 0 ? `　🛡 ${Math.round(o.shield)}` : ''}<br>`;
     const st = [];
     if (o.stunned) st.push('<span style="color:#8df">❄ 冰凍：這回合不能彈射</span>');
     if (o.poison) st.push(`<span style="color:#9ccc65">☠ 中毒：每回合 ${Math.round(o.poison.dmg)} 傷害，剩 ${o.poison.turns} 回合</span>`);
@@ -826,7 +828,7 @@
       const notes = (res.saved ? '<b class="n-y">🛡 鎖血免死觸發！剩 1 血</b>' : '') + (res.retry ? '<b class="n-o">👑 終局首領還在！整頓後再挑戰</b>' : '') + (res.flawless ? '<b class="n-p">🐷 完勝！招財豬加碼</b>' : '');
       const hpBox = res.node === 'reward' ? `<div class="res-pig">🐷 撲滿 ${res.pigs} 隻　+${res.gold} 金${(res.drops.length || (res.cons || []).length) ? '　全破獎勵：' + res.drops.map(itemText).concat((res.cons || []).map(k => CS[k] ? CS[k].icon + CS[k].name : '')).join('、') : ''}</div>`
         : `<div class="res-hp ${d < 0 ? 'loss' : d > 0 ? 'gain' : ''}"><span class="hl">小隊</span><div class="hbar"><i class="ghost" style="width:${Math.round(hp0 / mx * 100)}%"></i><i class="cur" style="width:${Math.round(hp0 / mx * 100)}%"></i></div><b class="hn">${hp0}</b><em class="hd">${d ? (d > 0 ? '+' : '') + d : '±0'}</em></div>`;
-      const detail = `<div class="res-detail hidden"><div class="lbl">${res.node === 'reward' ? '' : endReason(b)}</div>${res.node === 'reward' ? '' : obWhy(b, S0, res)}${!res.win && res.node !== 'reward' ? `<div class="lbl">${lossText(b, res)}</div>` : ''}${stats}</div>`;
+      const detail = `<div class="res-detail hidden"><div class="lbl">${res.node === 'reward' ? '' : endReason(b)}</div>${res.node === 'reward' ? '' : obWhy(b, S0, res)}${!res.win && res.node !== 'reward' ? `<div class="lbl">${lossText(res)}</div>` : ''}${stats}</div>`;
       modal(`<div class="res2"><h2 class="res-t ${ok ? 'win' : 'lose'}">${ok ? '挑戰完成' : '挑戰失敗'}</h2>${hpBox}${goldLine}${notes ? `<div class="res-notes">${notes}</div>` : ''}` +
         (loot.length && res.node !== 'reward' ? `<div class="res-loot">🎁 ${loot.join('、')}</div>` : '') + `<button class="res-det" type="button">詳情 ▾</button>${detail}</div>`,
         [{ t: '繼續 ▶', cls: 'go', f: flow }], 'res');
@@ -855,9 +857,15 @@
     return `<div class="ux-stats"><div><b class="ally">${n(0)}/${b.movesMax[0]}</b>我方剩餘動數</div><div><b class="enemy">${b.movesMax[1] ? n(1) + '/' + b.movesMax[1] : '—'}</b>敵方剩餘動數</div></div>` +
       `<div class="lbl">我方被打倒 ${(b.deaths || [0])[0]} 次（每次 -${C.deathCost} 動）・敵方被打倒 ${(b.deaths || [0, 0])[1]} 次</div>`;
   }
-  function lossText(b, res) {
-    const L = C.lossDamage, left = b.moves ? Math.ceil(Math.max(0, b.moves[1]) / C.deathCost) : 0;
-    return `落敗扣血＝基礎 ${L.base}＋敵方剩 ${Math.max(0, b.moves[1])} 動（每 ${C.deathCost} 動 +${L.perEnemy}，共 +${left * L.perEnemy}）＋關卡加成${res.node === 'boss' ? '＋首領 4' : ''}${RD.ascensions[run.asc || 0].lossAdd ? '＋難度' : ''}`;
+  function lossText(res) {
+    const { base, moves, enemy, stage, boss, difficulty, subtotal, guard, multiplier, applied } = res.loss;
+    const parts = [`基礎 ${base}`, moves == null ? `敵方存活 ${enemy}` : `敵方剩 ${moves} 動 ${enemy}`, `關卡 ${+stage.toFixed(2)}`];
+    if (boss) parts.push(`首領 ${boss}`);
+    if (difficulty) parts.push(`難度 ${difficulty}`);
+    const changes = [guard ? `衛隊 -${guard}` : '', multiplier !== 1 ? `策略 ×${multiplier}` : ''].filter(Boolean);
+    const formula = `${parts.join(' ＋ ')} → ${subtotal}${changes.length ? `（${changes.join('、')}後為 ${res.dmg}）` : ''}`;
+    const actual = `實扣 ${applied} 血${res.saved ? '（鎖血免死）' : ''}${res.heal ? `，戰後回復 ${res.heal} 血` : ''}`;
+    return `${actual}<br>${formula}`;
   }
   // 戰鬥統計：V.consume 會清空 battle.events，所以每次呼叫前先掃
   const newStats = () => ({ dealt: 0, taken: 0, maxHit: 0, maxShot: 0, shot: 0, shotTeam: 0, kills: 0, lost: 0, ults: 0, ultReady: 0, by: {}, cur: '' });
@@ -1255,12 +1263,13 @@
     const ultMissed = s.ultReady && !s.ults;
     let why, tip;
     if (win) {
-      if (d0 === 0) { why = `沒有任何棋子被擊倒，動數領先 ${diff}`; tip = topName ? `${topName}輸出最高（約佔 ${share}%），可以多配裝備給牠` : '保持血量，繼續穩穩贏'; }
+      if (bossDown(b)) { why = '擊倒首領即獲勝'; tip = '首領戰可集中攻擊首領，縮短戰鬥'; }
+      else if (d0 === 0) { why = `沒有任何棋子被擊倒，動數領先 ${diff}`; tip = topName ? `${topName}輸出最高（約佔 ${share}%），可以多配裝備給牠` : '保持血量，繼續穩穩贏'; }
       else if (topName && share >= 50) { why = `${topName}輸出最高（約佔 ${share}%）`; tip = d0 ? `你有 ${d0} 隻被擊倒，白扣 ${d0 * dc} 動；把血少的放後台會贏得更輕鬆` : '多配裝備給牠'; }
       else { why = `動數領先 ${diff}，擊倒敵人 ${s.kills || 0} 次`; tip = d0 ? `你有 ${d0} 隻被擊倒，白扣 ${d0 * dc} 動；保護血少的棋子` : '繼續保持'; }
     } else if (d0 >= 2 || (d0 >= 1 && d0 > d1)) { why = `你有 ${d0} 隻被擊倒，每隻扣 ${dc} 動（共 -${d0 * dc}）`; tip = `把血少的放後台，或拉射時先撞倒敵人再讓自己人吃傷害`; }
     else if (fieldN < lv.total && run.bench.some(Boolean)) { why = `只上場 ${fieldN}／${lv.total} 隻，出手的棋子太少`; tip = '把備戰區的角色拖上前台或後台'; }
-    else if (noTrait) { why = '沒有啟動任何羈絆，少了戰力加成'; tip = near ? `再補 1 隻「${D.traits[near.k].name}」角色就能啟動羈絆` : '前台＋後台湊 2 隻同羈絆的角色就會啟動（列會亮起）'; }
+    else if (noTrait) { why = '沒有啟動任何羈絆，少了戰力加成'; tip = near ? `再補 1 隻「${D.traits[near.k].name}」角色就能啟動羈絆` : '點羈絆查看啟動所需人數，前台和後台都會計入'; }
     else if (ultMissed) { why = '有棋子能量滿了，但整場沒用大招'; tip = '挑好角度彈出發光的棋子，就能發動專屬大招'; }
     else if (topName && share >= 65 && by.length > 1) { why = `輸出幾乎都靠${topName}（約佔 ${share}%），其他棋子沒打到什麼`; tip = '拉射時讓其他棋子也去撞敵人，別只靠一隻'; }
     else { why = `動數差 ${diff}：敵方還剩 ${Math.max(0, b.moves[1])} 動`; tip = `一發撞到多隻敵人最划算（你的單發最高總傷 ${Math.round(s.maxShot || 0)}）；瞄準時留意白線預演`; }

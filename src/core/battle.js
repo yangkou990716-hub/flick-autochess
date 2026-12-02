@@ -36,7 +36,7 @@
       baseItem: null, itemMuted: false, hitCos: 1, preSp: 0, hitShot: false, sweet: 0, cueNext: 0, caromBy: -1, caromDmg: 0, stacks: 0, tapUsed: false, skillDmg: 0, skillEn: 0 }; // ---- 神技 ----
   }
 
-  function makeBody(inst, team, sideMods, traitsActive, env) {
+  function makeBody(inst, team = 0, sideMods = {}, traitsActive = {}, env = {}) {
     const cfg = C(), rm = env.radiusMul || 1;
     const base = blankBody(team);
     if (inst.boss) {
@@ -408,6 +408,10 @@
   }
 
   const hyp = (x, y) => Math.sqrt(x * x + y * y);
+  function collisionStat(o) {
+    const cfg = C();
+    return (cfg.speedDmgTypes || []).includes(o.ab?.type) ? '—' : Math.round((o.atk || 0) * (cfg.hitFlat || 1));
+  }
   function atkOf(o) { return o.ab && o.ab.type === 'rage' ? o.baseAtk * (1 + o.ab.max * (1 - o.hp / o.maxHp)) : o.atk; }
 
   function onHit(b, src, tgt, speed) {
@@ -1318,5 +1322,5 @@
   function runShot(b) { let k = 0; while (!step(b) && k++ < 2500); }
 
   FA.battle = { ultFor, ultReady, avail, create, launch, step, endShot, runShot, predict, startTurn, alive, hpSum, traitTiers, dealDamage, canMove, addMods, atkOf, expose,
-    factionTiers, emblemMap, unitTraits, tap, canTap, tapAbility };
+    factionTiers, emblemMap, unitTraits, makeBody, buildSide, collisionStat, tap, canTap, tapAbility };
 })(globalThis);
