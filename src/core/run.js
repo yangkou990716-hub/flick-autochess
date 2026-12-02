@@ -184,6 +184,13 @@
     for (const zone of ['front', 'back']) for (let i = 0; i < lv(r)[zone]; i++) if (!r[zone][i]) return { zone, i };
     return null;
   }
+  // 場上沒人時按出戰：備戰區由貴到便宜、星級高到低自動補上場（不超過上場總人數、同名只上一隻）
+  function autoDeploy(r) {
+    let n = 0;
+    const order = r.bench.map((u, i) => ({ u, i })).filter(o => o.u).sort((a, b) => (D().units[b.u.id].cost - D().units[a.u.id].cost) || (b.u.star - a.u.star));
+    for (const o of order) { const loc = autoField(r, o.u.id); if (loc && move(r, { zone: 'bench', i: o.i }, loc)) n++; }
+    return n;
+  }
   function slotOk(r, l) {
     if (l.zone === 'front') return l.i < lv(r).front;
     if (l.zone === 'back') return l.i < lv(r).back;
@@ -842,7 +849,7 @@
   }
 
   FA.run = { newRun, rollShop, reroll, buyXp, buy, sell, move, equip, equipWeapon, merge, makeItem, startBattle, endBattle, enemyTeam,
-    bossInfo: r => D().enemies.bosses[r.plane - 1][r.bossVar || 0], sellPrice, unitCost, lv, isBoss, isInvest, openInvest, fieldOver, dupOnField, onField, autoField, rerollEncounter, steps, unitAt, choose, advance, sfx, efx, nodeOptions,
+    bossInfo: r => D().enemies.bosses[r.plane - 1][r.bossVar || 0], sellPrice, unitCost, lv, isBoss, isInvest, openInvest, fieldOver, dupOnField, onField, autoField, autoDeploy, rerollEncounter, steps, unitAt, choose, advance, sfx, efx, nodeOptions,
     exportTeam, importTeam, duelBattle, shopIds,
     cons, giveCons, useCons, consNeeds, carrierPending, rerollCarrier, carrierRerollCost }; // ---- 道具 ---- / ---- 補給 ----
   Object.assign(FA.run, { rollAffixes, rerollAffixes, affixExt, affixEnemy }); // ---- 敵人詞綴 ----

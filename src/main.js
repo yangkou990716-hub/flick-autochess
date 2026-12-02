@@ -650,7 +650,7 @@
   $('bFight').onclick = () => {
     if (lgHost) { sel = null; return lgHost.ready(); } // ---- 連線自走棋 ----
     if (RUN.isInvest(run)) { flash('請先選擇投資策略（按右側「選擇投資策略」）'); const b = $('bInvest'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return FA.sound.play('click'); }
-    if (!run.front.slice(0, RUN.lv(run).front).some(Boolean)) return flash('前台至少要放 1 隻');
+    if (!run.front.slice(0, RUN.lv(run).front).some(Boolean)) { const n = RUN.autoDeploy(run); if (!run.front.slice(0, RUN.lv(run).front).some(Boolean)) return flash('前台至少要放 1 隻'); renderShop(); save(); flash(`已自動上場 ${n} 隻`); }
     sel = null; RUN.advance(run); save(); flow();
   };
   $('bExport').onclick = () => {
