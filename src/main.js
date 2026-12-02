@@ -317,7 +317,7 @@
       const len = z === 'bench' ? C.benchSize : run[z].length;
       setHTML($(z), run[z].slice(0, len).map((u, i) => {
         const isSel = sel && sel.zone === z && sel.i === i, lk = i >= lim, need = lk && z !== 'bench' ? lvNeed(z, i) : 0;
-        return `<div class="slot ${lk ? 'lock' : ''} ${isSel ? 'sel' : ''} ${sel && (sel.zone || sel.item != null || sel.wp != null) && !isSel && !lk ? 'tgt' : ''}" data-z="${z}" data-i="${i}"${u ? ` data-unit="${u.id}"` : ''}>${u ? unitHTML(u) : lk ? `<span class="lk">🔒${need ? `<small>Lv${need}</small>` : ''}</span>` : ''}</div>`;
+        return `<div class="slot ${lk ? 'lock' : ''} ${isSel ? 'sel' : ''} ${sel && (sel.zone || ((sel.item != null || sel.wp != null) && u)) && !isSel && !lk ? 'tgt' : ''}" data-z="${z}" data-i="${i}"${u ? ` data-unit="${u.id}"` : ''}>${u ? unitHTML(u) : lk ? `<span class="lk">🔒${need ? `<small>Lv${need}</small>` : ''}</span>` : ''}</div>`;
       }).join(''));
     });
     const field = `${RUN.onField(run)}/${lv.total}`;
@@ -1486,7 +1486,7 @@
   $('btnHot').onclick = () => confirmNew(() => modal('<h2>同手機輪流</h2>每人各自經營一局，打完一個節點換下一位，最後比進度。', [2, 3, 4].map(n => ({ t: n + ' 人', f: () => {
     hs = { cur: 0, players: [...Array(n)].map((_, i) => ({ name: 'P' + (i + 1), run: newMetaRun(seed() + i * 7919), seen: 0, done: false })) };
     run = hs.players[0].run; mode = 'run'; battle = null; sel = null; save();
-    modal('<h2>輪到 P1</h2>', [{ t: '開始', cls: 'go', f: () => { show('shop'); renderShop(); flow(); } }]);
+    modal('<h2>輪到 P1</h2>每人輪流經營一局，打完一個節點就換下一位；手機交給 P1', [{ t: '開始', cls: 'go', f: () => { show('shop'); renderShop(); flow(); } }]);
   } })).concat([{ t: '取消' }])));
   $('btnCont').onclick = () => {
     const raw = load(); if (!raw) return toTitle();

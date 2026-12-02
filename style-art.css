@@ -51,9 +51,9 @@ img.gi.tg{width:1.35em;height:1.35em}
   background:none;border:12px solid transparent;border-radius:0;box-shadow:none;
   border-image:var(--strategy-frame) 96 fill / 12px stretch
 }
-#modal .choice.m-silver{--strategy-frame:url(assets/art/ui/strategy-frame-silver.png)}
-#modal .choice.m-gold{--strategy-frame:url(assets/art/ui/strategy-frame-gold.png)}
-#modal .choice.m-prism{--strategy-frame:url(assets/art/ui/strategy-frame-prismatic.png);animation-name:dealIn}
+#modal .choice.m-silver{--strategy-frame:url(assets/art/ui/strategy-frame-silver.webp)}
+#modal .choice.m-gold{--strategy-frame:url(assets/art/ui/strategy-frame-gold.webp)}
+#modal .choice.m-prism{--strategy-frame:url(assets/art/ui/strategy-frame-prismatic.webp);animation-name:dealIn}
 #modal .choice:is(.m-gold,.m-prism)::after{content:none}
 #modal .choice:is(.m-silver,.m-gold,.m-prism)[data-c]:active{box-shadow:none}
 #modal .node-ic{background:none;border-radius:0;box-shadow:none;object-fit:contain}
@@ -974,3 +974,5 @@ html .screen .nethud{width:auto;max-width:min(280px,42vw);white-space:nowrap}
 /* 未追蹤的圖釘淡一點，不搶羈絆列；追蹤中的維持原樣 */
 #shop .trait-pin[aria-pressed="false"]{opacity:.38}
 #shop .trait-pin[aria-pressed="false"]:hover,#shop .trait-pin[aria-pressed="false"]:focus-visible{opacity:1}
+/* 選了裝備時，可裝備的角色卡整張發光（空格不亮） */
+#shop .slot.tgt .u{box-shadow:0 0 0 3px #FFD45C,0 0 14px #FFD45Caa;animation:tgtPulse 1.2s ease-in-out infinite}
