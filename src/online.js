@@ -42,6 +42,7 @@
   // ---------- 狀態 ----------
   const R = { code: null, ref: null, hostId: null, players: {}, state: null, battle: null, result: null, offs: [], ld: {} }; // ld：各欄位是否已載入
   let B = null, gen = 0, mySeat = -1, applied = 0, moveMap = {}, snapInfo = null, writing = false, building = false;
+  let ep = 0, connected = false, healing = false, resyncing = false; // ep：進房世代（非同步回來時判斷是否已換房／重連）；connected：.info/connected
   let aiT = 0, aiJob = null, aiBusy = false, resyncs = 0, overShown = false, err = '', lobbyBusy = false, pre = null; // pre：自己這一發的本機預演（二次操作用）
   const ui = { aim: null, msg: '' };
   const isHost = () => R.hostId === pid;
@@ -193,28 +194,34 @@
   }
 
   // ---------- 進房：監聽 ----------
-  function detach() { aiJob = null; R.offs.forEach(([r, ev, cb]) => r.off(ev, cb)); R.offs = []; Object.assign(R, { code: null, ref: null, hostId: null, players: {}, state: null, battle: null, result: null, ld: {} }); }
+  function detach() { ep++; aiJob = null; R.offs.forEach(([r, ev, cb]) => r.off(ev, cb)); R.offs = []; Object.assign(R, { code: null, ref: null, hostId: null, players: {}, state: null, battle: null, result: null, ld: {} }); }
   function listen(ref, ev, cb) { ref.on(ev, cb); R.offs.push([ref, ev, cb]); }
   function enterRoom(code, rebuild) {
-    detach();
+    detach(); connected = false; healing = false; resyncing = false;
     R.code = code; R.ref = db.ref('rooms/' + code); mem.code = code; saveMem();
     B = null; gen = 0; applied = 0; moveMap = {}; snapInfo = null; writing = false; overShown = false; err = ''; pre = null;
     R.rebuild = !!rebuild;
     const me = R.ref.child('players/' + pid);
     listen(db.ref('.info/connected'), 'value', s => { // 在線狀態：連上就標記在線，斷線由伺服器標記離線
+      connected = s.val() === true; healing = false;
       if (s.val() !== true || !R.ref) return;
       me.onDisconnect().update({ online: false, lastSeen: TS });
       me.once('value').then(x => { if (x.exists()) me.update({ online: true, lastSeen: TS }); });
     });
-    listen(R.ref.child('players'), 'value', s => { R.players = s.val() || {}; if (R.code && !R.players[pid] && R.ld.players) return kicked(); R.ld.players = 1; checkHost(); maybeStart(); refresh(); });
+    listen(R.ref.child('players'), 'value', s => { R.players = s.val() || {}; if (R.code && !R.players[pid] && R.ld.players) return kicked(); R.ld.players = 1; heal(); checkHost(); maybeStart(); refresh(); });
     listen(R.ref.child('hostId'), 'value', s => { R.hostId = s.val(); R.ld.host = 1; checkHost(); maybeStart(); refresh(); });
-    listen(R.ref.child('state'), 'value', s => { R.state = s.val(); R.ld.state = 1; maybeStart(); refresh(); });
+    listen(R.ref.child('state'), 'value', s => { R.state = s.val(); if (R.state === 'battle') startAt = 0; R.ld.state = 1; maybeStart(); refresh(); });
     listen(R.ref.child('result'), 'value', s => { R.result = s.val(); });
     listen(R.ref.child('moves'), 'child_added', s => { moveMap[s.key] = s.val(); pump(); });
     listen(R.ref.child('moves'), 'child_removed', s => { delete moveMap[s.key]; });
     listen(R.ref.child('snap'), 'value', s => { snapInfo = s.val(); checkSnap(); });
     listen(R.ref.child('battle'), 'value', s => { R.ld.battle = 1; onBattle(s.val()); maybeStart(); });
     showScreen('net'); renderLobby();
+  }
+  // 自己其實在線（連著、畫面在前景）卻被標成離線（短暫斷線時伺服器跑了 onDisconnect）→ 補標在線，免得對方一直 AI 代打、無法再來一場
+  function heal() {
+    const p = R.players[pid]; if (!p || p.online !== false || !connected || document.hidden || healing || !R.ref) return;
+    healing = true; R.ref.child('players/' + pid).update({ online: true, lastSeen: TS }).catch(() => { }).then(() => { healing = false; });
   }
   function kicked() { try { R.ref.child('players/' + pid).onDisconnect().cancel(); } catch (e) { } detach(); mem.code = null; saveMem(); B = null; err = '你已不在房間裡'; showScreen('net'); renderLobby(); }
   function refresh() { if (!$('net').classList.contains('hidden')) renderLobby(); if (B && overShown) renderOver(); }
@@ -228,12 +235,14 @@
     R.ref.child('hostId').transaction(cur => cur === h ? pid : undefined, null, false).catch(() => { });
   }
   // 房主：大家都準備好就開打（寫 battle，清掉舊 moves/snap，重置準備）
-  let starting = 0;
+  let starting = 0, startAt = 0;
   function maybeStart() {
     const L = R.ld; if (!isHost() || !L.players || !L.state || !L.battle || R.state === 'battle') return;
+    // 剛寫了開戰：同一筆更新的 battle／state／players 監聽先後不一定，battle 先到時 players 還是舊的「已準備」→ 會再開第二場。等看到 state=battle（或 10 秒）再說
+    if (startAt && Date.now() - startAt < 10000) return;
     const ps = sorted().slice(0, NEED);
     if (ps.length < NEED || !ps.every(p => p.ready && online(p.id) && p.team)) return;
-    const g = ((R.battle && R.battle.gen) || 0) + 1; if (starting === g) return; starting = g;
+    const g = ((R.battle && R.battle.gen) || 0) + 1; if (starting === g) return; starting = g; startAt = Date.now();
     const teams = ps.map(p => RUN.importTeam(p.team)); if (teams.some(t => !t || !t.front.length)) return;
     const up = { state: 'battle', battle: { gen: g, seed: Math.floor(Math.random() * 2 ** 31), seats: ps.map(p => p.id), teams: ps.map(p => p.team), names: ps.map(p => p.name), at: TS },
       snap: null, snapData: null, result: null };
@@ -252,13 +261,13 @@
     R.battle = bv;
     if (!bv) { if (B) { B = null; showScreen('net'); renderLobby(); } return; }
     if (bv.gen === gen && B) return;
-    building = true; gen = bv.gen; mySeat = bv.seats.indexOf(pid); overShown = false; $('netOver').classList.add('hidden');
+    const e0 = ep; building = true; gen = bv.gen; mySeat = bv.seats.indexOf(pid); overShown = false; $('netOver').classList.add('hidden');
     let nb = makeBattle(bv), n = 0;
     if (R.rebuild) { // 重連：讀快照，之後的 moves 由 pump 快轉補上
       try { const sd = (await R.ref.child('snapData').once('value')).val(); if (sd && sd.g === gen && sd.n > 0) { nb = JSON.parse(sd.data); n = sd.n; } } catch (e) { }
     }
     R.rebuild = true; // 之後再收到同一場（例如重新整理）一律走重建
-    if (gen !== bv.gen) return;
+    if (e0 !== ep || gen !== bv.gen) return; // 等快照時已換房／重連，或又來了新的一場
     B = nb; applied = n; ui.aim = null; writing = false; aiT = 0; building = false; pre = null;
     showScreen('netb');
     if (B.phase === 'over') showOver();
@@ -295,8 +304,9 @@
     if (snapInfo.hash !== hashB(B)) resync();
   }
   async function resync() {
-    const sd = (await R.ref.child('snapData').once('value')).val();
-    if (!sd || sd.g !== gen || sd.n < applied || (B && B.phase === 'moving')) return;
+    if (resyncing) return; resyncing = true; const e0 = ep; let sd = null; // 同一時間只讀一次快照（snap 監聽和 afterShot 可能同時觸發）
+    try { sd = (await R.ref.child('snapData').once('value')).val(); } catch (e) { } finally { if (e0 === ep) resyncing = false; }
+    if (e0 !== ep || !B || building || !sd || sd.g !== gen || sd.n < applied || B.phase === 'moving') return;
     console.warn('[net] 狀態不一致，讀房主快照覆蓋', applied, '→', sd.n);
     B = JSON.parse(sd.data); applied = sd.n; resyncs++; V.reset(); pre = null;
     if (B.phase === 'over') showOver();
@@ -334,8 +344,10 @@
     return true;
   }
   function sendPre(tap) {
-    if (!pre || pre.sent) return; pre.sent = true; writing = true;
-    writeMove(withTap({ g: pre.g, n: pre.n, by: pid, idx: pre.idx, angle: pre.angle, power: pre.power, ult: false }, tap)).catch(e => console.warn('[net] 送出失敗', e)).then(() => { writing = false; });
+    const p = pre; if (!p || p.sent) return; p.sent = true; writing = true;
+    writeMove(withTap({ g: p.g, n: p.n, by: pid, idx: p.idx, angle: p.angle, power: p.power, ult: false }, tap)).then(null, e => {
+      console.warn('[net] 送出失敗', e); if (pre === p) { pre = null; V.reset(); } // 沒送出去：丟掉預演，讓玩家重新出手（不然要等 30 秒 AI 代打）
+    }).then(() => { writing = false; });
   }
   function tapAt(wx, wy) { // 畫面座標（翻轉後）→ 真實座標
     if (!pre || pre.sent || !BT.canTap(pre.P)) return false;

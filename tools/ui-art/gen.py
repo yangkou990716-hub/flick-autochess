@@ -322,13 +322,37 @@ ITEM_GLYPH = {
 }
 
 
-def item_icons():
+# 進階裝備用兩個元件組合（看得出合成來源）：(圖形, 填色, 縮放, dx, dy, 旋轉)，先畫的在後面
+SPEED_LINES = ''.join(f'<rect x="{x}" y="{y}" width="{w}" height="11" rx="5.5" fill="{CREAM}" stroke="{INK}" stroke-width="6"/>'
+                      for x, y, w in ((6, 34, 30), (2, 58, 26), (10, 82, 24)))
+ITEM_COMBO = {
+    'rushfist': (SPEED_LINES, [('boxing-glove', CORAL, 0.175, 14, 0, -40)]),            # 衝鋒拳：拳套＋速度線
+    'springward': ('', [('spring', '#8C98A4', 0.15, 24, 20, 0), ('third-eye', SEA, 0.165, -10, -8, 0)]),  # 回彈護符：彈簧＋護符
+}
+
+
+def combo_icon(pre, layers):
+    body = pre
+    for g, fill, sc, dx, dy, rot in layers:
+        paths = ''.join(f'<path d="{d}"/>' for d in glyph(g))
+        sw = round(60 * 0.215 / sc)  # 外框粗細與單一圖形一致
+        body += (f'<g transform="translate({64+dx} {64+dy}) rotate({rot}) scale({sc}) translate(-256 -256)">'
+                 f'<g fill="{INK}" stroke="{INK}" stroke-width="{sw}" stroke-linejoin="round">{paths}</g><g fill="{fill}">{paths}</g></g>')
+    return render(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">{body}</svg>', 64, 64)
+
+
+def item_icons(only=None):
     for k, (g, col) in ITEM_GLYPH.items():
-        save(glyph_icon(g, col), f'icons/i-{k}.png')
+        if not only or k in only:
+            save(glyph_icon(g, col), f'icons/i-{k}.png')
+    for k, (pre, layers) in ITEM_COMBO.items():
+        if not only or k in only:
+            save(combo_icon(pre, layers), f'icons/i-{k}.png')
 
 
+# 用法：gen.py <gi> <out> - items [id ...]（不給 id 就全部重做）
 if __name__ == '__main__' and len(sys.argv) > 4 and sys.argv[4] == 'items':
-    item_icons()
+    item_icons(set(sys.argv[5:]))
 
 
 # ---------- 俯視柱子（256×256 透明）----------

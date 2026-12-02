@@ -36,6 +36,7 @@
   // ---------- 狀態 ----------
   const R = { code: null, ref: null, hostId: null, players: {}, state: null, lg: null, pairs: {}, res: {}, snaps: {}, results: {}, offs: [], ld: {} };
   let restored = null, takeOpen = false, run = null, view = -1, scr = 'title', err = '', busy = false, menu = false, overT = 0, lastRes = null;
+  let ep = 0, connected = false, healing = false; // ep：進房世代（非同步回來時判斷是否已換房／重連，避免重複掛監聽）
   const BS = {}; // 每一對：{ pv, r, B, applied, mv:{}, building, writing, turnT, aiT, aiBusy, key }
   const ui = { aim: null, msg: '' };
   const isHost = () => R.hostId === pid;
@@ -270,6 +271,7 @@
 
   // ---------- 進房：監聽 ----------
   function detach() {
+    ep++; connected = false; healing = false;
     R.offs.forEach(([r, ev, cb]) => r.off(ev, cb));
     Object.assign(R, { code: null, ref: null, hostId: null, players: {}, state: null, lg: null, pairs: {}, res: {}, snaps: {}, results: {}, offs: [], ld: {}, created: null, bk: null });
     for (const k in BS) delete BS[k]; bkLast = ''; takeOpen = false;
@@ -277,18 +279,19 @@
   }
   function listen(ref, ev, cb) { ref.on(ev, cb); R.offs.push([ref, ev, cb]); }
   async function enterRoom(code) {
-    detach();
+    detach(); const e0 = ep;
     R.code = code; R.ref = db.ref('leagues/' + code); mem.lgCode = code; U.saveMem();
     try { R.created = (await R.ref.child('createdAt').once('value')).val(); } catch (e) { }
-    if (R.code !== code) return;
-    if (!loadRun()) { const bk = await fetchBackup(); if (R.code !== code) return; R.bk = bk; if (bk) { restored = runSum(bk); console.log('[lg] 從雲端備份還原商店進度：第', bk.league.round, '回合'); } }
+    if (e0 !== ep) return; // 等待中又進了一次房（例如啟動重連＋按鈕同時觸發、切 App 連續進出）：交給後來那次，不重複掛監聽
+    if (!loadRun()) { const bk = await fetchBackup(); if (e0 !== ep) return; R.bk = bk; if (bk) { restored = runSum(bk); console.log('[lg] 從雲端備份還原商店進度：第', bk.league.round, '回合'); } }
     const meRef = R.ref.child('players/' + pid);
     listen(db.ref('.info/connected'), 'value', s => {
+      connected = s.val() === true; healing = false;
       if (s.val() !== true || !R.ref) return;
       meRef.onDisconnect().update({ online: false, lastSeen: TS });
       meRef.once('value').then(x => { if (x.exists() && !(x.val() || {}).quit) meRef.update({ online: true, lastSeen: TS }); });
     });
-    listen(R.ref.child('players'), 'value', s => { R.players = s.val() || {}; if (R.ld.players && !R.players[pid]) return kicked(); R.ld.players = 1; sync(); });
+    listen(R.ref.child('players'), 'value', s => { R.players = s.val() || {}; if (R.ld.players && !R.players[pid]) return kicked(); R.ld.players = 1; heal(); sync(); });
     listen(R.ref.child('hostId'), 'value', s => { R.hostId = s.val(); R.ld.host = 1; sync(); });
     listen(R.ref.child('state'), 'value', s => { R.state = s.val(); R.ld.state = 1; sync(); });
     listen(R.ref.child('lg'), 'value', s => { R.lg = s.val(); R.ld.lg = 1; sync(); });
@@ -301,6 +304,11 @@
       listen(R.ref.child('pm/' + i), 'child_removed', s => { delete bs(i).mv[s.key]; });
     }
     startLoop(); show('lg');
+  }
+  // 自己其實在線卻被標成離線（短暫斷線時伺服器跑了 onDisconnect）→ 補標在線，免得被 AI 代打、房主被搶走
+  function heal() {
+    const p = me(); if (!p || p.online !== false || p.quit || !connected || document.hidden || healing || !R.ref) return;
+    healing = true; R.ref.child('players/' + pid).update({ online: true, lastSeen: TS }).catch(() => { }).then(() => { healing = false; });
   }
   function kicked() { detach(); mem.lgCode = null; U.saveMem(); err = '你已不在房間裡'; show('lg'); }
 
@@ -422,10 +430,10 @@
   async function setupPair(i) {
     const pv = R.pairs[i]; if (!pv) return;
     const x = bs(i); if (x.r === pv.r && x.B) return;
-    x.r = pv.r; x.pv = pv; x.building = true; x.shown = false; x.applied = 0; x.writing = false; x.aiBusy = false; x.pre = null;
+    const e0 = ep; x.r = pv.r; x.pv = pv; x.building = true; x.shown = false; x.applied = 0; x.writing = false; x.aiBusy = false; x.pre = null;
     let nb = makeBattle(pv), n = 0;
     try { const sd = (await R.ref.child('psd/' + i).once('value')).val(); if (sd && sd.r === pv.r && sd.n > 0) { nb = JSON.parse(sd.data); n = sd.n; } } catch (e) { }
-    if (!R.pairs[i] || R.pairs[i].r !== x.r) return;
+    if (e0 !== ep || !R.pairs[i] || R.pairs[i].r !== x.r) return;
     if (!nb) { console.warn('[lg] 隊伍代碼無效', i); x.building = false; return; }
     x.B = nb; x.applied = n; x.building = false;
     if (i === view) { V.reset(); ui.aim = null; }
@@ -466,8 +474,9 @@
     if (s.hash !== U.hashB(x.B)) resync(i);
   }
   async function resync(i) {
-    const x = BS[i], sd = (await R.ref.child('psd/' + i).once('value')).val();
-    if (!sd || sd.r !== x.r || sd.n < x.applied || (x.B && x.B.phase === 'moving')) return;
+    const x = BS[i], e0 = ep; if (!x || x.resyncing) return; x.resyncing = true; let sd = null; // 同一對同時只讀一次快照
+    try { sd = (await R.ref.child('psd/' + i).once('value')).val(); } catch (e) { } finally { x.resyncing = false; }
+    if (e0 !== ep || BS[i] !== x || x.building || !sd || sd.r !== x.r || sd.n < x.applied || (x.B && x.B.phase === 'moving')) return;
     console.warn('[lg] 狀態不一致，讀快照覆蓋', i, x.applied, '→', sd.n);
     x.B = JSON.parse(sd.data); x.applied = sd.n; x.resyncs = (x.resyncs || 0) + 1; x.pre = null; if (i === view) V.reset();
     pump(i);
@@ -493,7 +502,9 @@
   }
   function sendPre(x, tap) {
     const p = x.pre; if (!p || p.sent) return; p.sent = true; x.writing = true;
-    writeMove(p.i, withTap({ r: p.r, n: p.n, by: pid, idx: p.idx, angle: p.angle, power: p.power, ult: false }, tap)).catch(e => console.warn('[lg] 送出失敗', e)).then(() => { x.writing = false; });
+    writeMove(p.i, withTap({ r: p.r, n: p.n, by: pid, idx: p.idx, angle: p.angle, power: p.power, ult: false }, tap)).then(null, e => {
+      console.warn('[lg] 送出失敗', e); if (x.pre === p) { x.pre = null; if (p.i === view) V.reset(); } // 沒送出去：丟掉預演讓玩家重新出手
+    }).then(() => { x.writing = false; });
   }
   function tapAt(wx, wy) {
     const x = BS[view], p = x && x.pre; if (!p || p.sent || !BT.canTap(p.P)) return false;

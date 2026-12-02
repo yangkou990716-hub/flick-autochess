@@ -161,8 +161,8 @@
         if (ov > 0) { a.x -= dx / d * ov / 2; a.y -= dy / d * ov / 2; c.x += dx / d * ov / 2; c.y += dy / d * ov / 2; }
       }
       bs.forEach(o => {
-        o.x = Math.max(-b.hw + o.r, Math.min(b.hw - o.r, o.x)); o.y = Math.max(-b.hh + o.r, Math.min(b.hh - o.r, o.y));
         (b.pillars || []).forEach(p => { const dx = o.x - p.x, dy = o.y - p.y, d = Math.hypot(dx, dy) || 0.01, rr = p.r + o.r; if (d < rr) { o.x = p.x + dx / d * rr; o.y = p.y + dy / d * rr; } });
+        o.x = Math.max(-b.hw + o.r, Math.min(b.hw - o.r, o.x)); o.y = Math.max(-b.hh + o.r, Math.min(b.hh - o.r, o.y)); // 牆最後夾：柱子與牆的縫比棋子窄時，寧可貼柱也不推出場外
       });
     }
   }
@@ -172,7 +172,10 @@
     relax(b);
   }
 
-  function startTurn(b) {
+  // 回合開始效果（炮擊爆炸擊退、毒／電擊觸發首領分身等）在瞄準階段不跑物理，留下的速度會殘留到下一發才突然生效（畫面也會拖尾）：
+  // 效果結算完一律把所有棋子速度歸零，瞄準階段棋子必定靜止
+  function startTurn(b) { const r = turnStart(b); b.bodies.forEach(o => { o.vx = o.vy = 0; }); return r; }
+  function turnStart(b) {
     const s = b.sides[b.turn], foe = 1 - b.turn;
     b.comboUsed = {};
     b.bodies.forEach(x => { x.chained = false; });
@@ -343,7 +346,9 @@
     if (tgt.split && !tgt.split.done && tgt.hp > 0 && tgt.hp < tgt.maxHp * tgt.split.at) {
       tgt.split.done = true; tgt.r *= 0.78; tgt.m *= 0.6;
       const c = JSON.parse(JSON.stringify(tgt)); c.i = b.bodies.length; c.x += tgt.r * 1.2; c.y -= tgt.r * 0.4; c.vx = -tgt.vx; c.vy = tgt.vy + 200; c.name += '分身'; c.boss = false; c.split = null;
+      c.ultOn = ''; c.ultRestore = null; c.ultUsed = 0; c.ultStop = 0; // 分身不是首領，查不到首領大招：不可繼承本體施放中的大招狀態（否則 ultHit 讀不到大招資料當機）
       b.bodies.push(c); b.events.push({ t: 'bossSplit', x: tgt.x, y: tgt.y });
+      if (b.phase !== 'moving') relax(b); // 瞄準階段（回合開始的毒／電擊）分裂：沒有物理步會把分身推回場內，當下就推開
     }
     if (tgt.hp <= 0 && tgt.ab && tgt.ab.type === 'decoy' && !tgt.decoyUsed && !tgt.temp) { tgt.decoyUsed = true; tgt.hp = tgt.maxHp * tgt.ab.keep; tgt.poison = null; b.events.push({ t: 'decoy', x: tgt.x, y: tgt.y }); } // 替身：每場一次
     const sd = b.sides[tgt.team];
@@ -601,6 +606,8 @@
         o.x = p.x + dx / d * rr; o.y = p.y + dy / d * rr;
         const vn = o.vx * nx + o.vy * ny; if (vn > 0) wallBounce(b, o, i, nx, ny, vn, p.kind);
       }
+      if (o.x > lx) o.x = lx; else if (o.x < -lx) o.x = -lx; // 柱子把棋子推出牆外時拉回（只夾位置，不再反彈）
+      if (o.y > ly) o.y = ly; else if (o.y < -ly) o.y = -ly;
     }
     // 火焰地板
     if (b.zones.length) b.zones.forEach(z => bs.forEach(o => {
@@ -617,6 +624,7 @@
     for (let i = 0; i < n; i++) {
       const a = bs[i]; if (!a.alive) continue;
       for (let j = i + 1; j < n; j++) {
+        if (!a.alive) break; // a 在本步前面的碰撞中陣亡（反傷、爆炸等）就不再參與碰撞
         const c = bs[j]; if (!c.alive) continue;
         const dx = c.x - a.x, dy = c.y - a.y, rr = a.r + c.r, d2 = dx * dx + dy * dy;
         if (d2 >= rr * rr) continue;
@@ -1046,7 +1054,7 @@
     if (gone(1)) { finish(b, 0); return true; }
     if (gone(0)) { finish(b, 1); return true; }
     const e0 = m[0] <= 0, e1 = m[1] <= 0 && !b.sides[1].noAct;
-    if (e0 && e1) { finish(b, m[0] > m[1] ? 0 : 1); return true; }
+    if (e0 && e1) { finish(b, m[0] !== m[1] ? (m[0] > m[1] ? 0 : 1) : (b.lastMover ?? b.turn)); return true; } // 同時歸零：負得少的贏；一樣多＝最後出手的一方贏
     if (e1) { finish(b, 0); return true; }
     if (e0) { finish(b, 1); return true; }
     return false;
@@ -1072,6 +1080,7 @@
     b.shotCount++;
     const mv = b.bodies[b.mover];
     if (mv) { mv.acted = true; b.moves[t]--; ultEnd(mv); rhythmEnd(b, t); }
+    b.lastMover = t;
     b.tapQ = null;
     if (b.bodies.some(o => o.temp)) { b.bodies = b.bodies.filter(o => !o.temp); b.bodies.forEach((o, i) => o.i = i); }
     b.zones = b.zones.filter(z => isLine(z) ? z.left > 0 && (z.team !== t || z.placed === b.shotCount - 1) : --z.left > 0);

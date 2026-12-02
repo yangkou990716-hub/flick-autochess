@@ -22,7 +22,7 @@
   const pool = Object.keys(D.units).filter(id => !D.units[id].noShop);
   function resize() { dpr = Math.min(2, devicePixelRatio || 1); W = el.clientWidth || innerWidth; H = el.clientHeight || innerHeight; if (el.width !== Math.round(W * dpr) || el.height !== Math.round(H * dpr)) { el.width = Math.round(W * dpr); el.height = Math.round(H * dpr); } ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // 棋子只在 Logo 上方、說明文字下方的空白「泳池」裡彈，不擋按鈕與文字
-    const kids = [...title.children].filter(e => e !== el && e.offsetParent), top = Math.min(...kids.map(e => e.getBoundingClientRect().top)), bot = Math.max(...kids.map(e => e.getBoundingClientRect().bottom));
+    const kids = [...title.children].filter(e => e !== el && e.offsetParent), top = kids.length ? Math.min(...kids.map(e => e.getBoundingClientRect().top)) : H, bot = kids.length ? Math.max(...kids.map(e => e.getBoundingClientRect().bottom)) : H; // 沒有可見元素時不產生無限大的泳池
     bands = [[6, top - 4], [bot + 4, H - 6]].filter(b => b[1] - b[0] > 80);
     bodies.forEach(o => fit(o)); }
   function fit(o) { if (!bands.length) { o.band = [0, H]; return; } if (!o.band || !bands.some(b => b[0] === o.band[0])) o.band = bands[o.i % bands.length]; o.r = Math.max(8, Math.min(o.r0, (o.band[1] - o.band[0]) / 2.9)); o.y = Math.max(o.band[0] + o.r * 1.7, Math.min(o.band[1] - o.r * 1.15, o.y)); o.x = Math.max(o.r, Math.min(W - o.r, o.x)); }
@@ -72,7 +72,8 @@
     if (title.classList.contains('hidden')) { on = false; return; }
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     if (++frames % 60 === 0) resize(); // 版面可能晚一點才變（例如連線按鈕插入）
-    step(dt); draw(now / 1000); requestAnimationFrame(loop);
+    if (!(FA.settings && FA.settings.reduceMotion)) step(dt); // 設定「減少動態效果」：棋子停住不彈
+    draw(now / 1000); requestAnimationFrame(loop);
   }
   function start() { if (on || title.classList.contains('hidden')) return; on = true; resize(); if (!bodies.length) spawn(); last = performance.now(); requestAnimationFrame(loop); }
   new MutationObserver(start).observe(title, { attributes: true, attributeFilter: ['class'] });

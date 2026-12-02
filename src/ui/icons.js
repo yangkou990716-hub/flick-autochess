@@ -10,7 +10,7 @@
     // 道具／裝備／武器（i-<id>.png）
     '✊': 'i-fist', '🧿': 'i-charm', '👟': 'i-boots', '🩸': 'i-vampfist', '🚀': 'i-jetboots', '🦇': 'i-vampboots', '🌀': 'i-spring',
     '🦔': 'i-spikes', '🛞': 'i-ring', '🧨': 'i-dynamite', '🪶': 'i-featherW', '💉': 'i-needle', '🧊': 'i-icepick', '🔨': 'i-hammer',
-    '🛹': 'i-hover', '🪛': 'i-breaker', '📽': 'i-projector', '🎞': 'i-projectorX', '🪚': 'i-wrench1', '💎': 'i-armoryP', '🔥': 'i-furnace'
+    '🛹': 'i-hover', '🥊': 'i-rushfist', '🪃': 'i-springward', '🪛': 'i-breaker', '📽': 'i-projector', '🎞': 'i-projectorX', '🪚': 'i-wrench1', '💎': 'i-armoryP', '🔥': 'i-furnace'
   };
   const RE = new RegExp('(' + Object.keys(MAP).join('|') + ')\\uFE0F?', 'g');
   FA.gi = (name, cls, alt) => `<img class="gi${cls ? ' ' + cls : ''}" src="${BASE}${name}.png" alt="${alt || ''}" draggable="false">`;
