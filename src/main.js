@@ -149,7 +149,7 @@
       const e = RD.encounter[id], w = e.reward;
       return `<div class="ce">${e.add ? `<span class="tier threat">敵人 +${e.add} 關${e.extra ? `、多 ${e.extra} 隻` : ''}</span>` : '<span class="tier">安全</span>'}<span class="ce-n">❗ ${e.name}</span><span class="ce-d">勝利獎勵：${[w.gold ? w.gold + ' 金' : '', w.item ? '裝備' : '', w.weapon ? '武器' : '', w.emblem ? '徽章' : '', w.cons ? consNames(w.cons) : '', w.consOne ? w.consOne.map(k => consNames({ [k]: 1 })).join('或') : '', w.strategy ? RD.tiers[w.strategy].name + '投資策略' : ''].filter(Boolean).join('＋')}</span></div>`;
     }
-    if (type === 'path') { const o = RD.nodeInfo[id]; return `${nodeIcon(id, 'node-ic', '')}<div><b>${o.name}</b><br>${o.desc}</div><span class="go-tag">出發 ▶</span>`; }
+    if (type === 'path') { const o = RD.nodeInfo[id]; return `${nodeIcon(id, 'node-ic', '')}<span class="path-node-text"><b>${o.name}</b><span>${o.desc}</span></span><span class="go-tag">出發 ▶</span>`; }
     if (type === 'strategy') {
       const o = RD.strategies[id], T = RD.tiers[o.tier];
       return `<div class="ce"><span class="tier">${T.name}</span><span class="ce-ic">${FA.gi('medal')}</span><b class="ce-n">${o.name}</b><span class="ce-d">${o.desc}</span>` +
@@ -229,8 +229,10 @@
       const sub = p.type === 'env' ? '開局選一次，整局都生效' : p.type === 'path' ? `第 ${run.plane} 位面・節點 ${run.step + 1}/${RUN.steps(run).length}` : p.type === 'strategy' ? (p.invest ? `投資節點（第 ${run.plane} 位面・節點 ${run.step + 1}）・選完照常出戰` : p.tier ? RD.tiers[p.tier].name + '投資策略' : '黃金、稜彩越強，之後敵人也越強') : p.type === 'encounter' ? `只有遭遇節點能選難度${p.rerolls > 0 ? '・可刷新 1 次' : ''}` : '';
       $('modalBox').className = 'box pick pick-' + p.type;
       $('modalBox').innerHTML = (p.invest ? '<button class="pk-back" data-back="1">返回備戰</button>' : '') + `<div class="pk-h"><h2>${choiceTitle[p.type]}</h2>${sub ? `<div class="lbl">${sub}</div>` : ''}</div>${p.type === 'path' ? planeMap(p.options) : ''}<div class="choices n${p.options.length}">` +
-        p.options.map((id, i) => `<div class="choice ${choiceCls(p.type, id)}" data-c="${i}">${choiceCard(p.type, id)}</div>`).join('') + '</div>' + lockedOptions(p.type) +
-        ((p.type === 'path' || p.type === 'encounter' || p.type === 'carrier') ? `<div class="mbtns">${p.type === 'carrier' ? carrierBtn(p) : ''}${p.type === 'encounter' && p.rerolls > 0 ? '<button data-rerollenc="1">🎲 刷新選項（剩 1 次）</button>' : ''}${p.type === 'path' || p.type === 'encounter' ? '<button data-back="1">↩ 先回商店</button>' : ''}</div>` : '');
+        p.options.map((id, i) => p.type === 'path'
+          ? `<button type="button" class="choice m-path" data-c="${i}">${choiceCard('path', id)}</button>`
+          : `<div class="choice ${choiceCls(p.type, id)}" data-c="${i}">${choiceCard(p.type, id)}</div>`).join('') + '</div>' + lockedOptions(p.type) +
+        ((p.type === 'path' || p.type === 'encounter' || p.type === 'carrier') ? `<div class="mbtns">${p.type === 'carrier' ? carrierBtn(p) : ''}${p.type === 'encounter' && p.rerolls > 0 ? '<button data-rerollenc="1">🎲 刷新選項（剩 1 次）</button>' : ''}${p.type === 'path' || p.type === 'encounter' ? '<button type="button" class="pick-return" data-back="1">返回備戰</button>' : ''}</div>` : '');
       $('modal').classList.remove('hidden'); setTimeout(() => tutPending(p.type), 60);
       $('modalBox').onclick = e => {
         if (e.target.dataset.reroll) { if (RUN.rerollCarrier(run)) { FA.sound.play('coin'); save(); } return flow(); } // ---- 補給 ----
@@ -247,7 +249,7 @@
     }
     if (affixIntro()) return; // ---- 敵人詞綴 ----
     if (run.briefSeen === false) { show('shop'); renderShop(); return briefModal(true); } // 本局詞條總覽
-    show('shop'); renderShop(); setTimeout(tutShop, 30);
+    show('shop'); renderShop();
   }
 
   // ---------- 商店畫面（橫向，照《貨幣戰爭》配置：docs/ui/currency-wars-ui.md）----------
@@ -655,6 +657,7 @@
     if (lgHost) { sel = null; return lgHost.ready(); } // ---- 連線自走棋 ----
     if (RUN.isInvest(run)) { flash('請先選擇投資策略（按右側「選擇投資策略」）'); const b = $('bInvest'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); return FA.sound.play('click'); }
     if (!run.front.slice(0, RUN.lv(run).front).some(Boolean)) { const n = RUN.autoDeploy(run); if (!run.front.slice(0, RUN.lv(run).front).some(Boolean)) return flash('前台至少要放 1 隻'); renderShop(); save(); flash(`已自動上場 ${n} 隻`); }
+    if (firstShopLesson()) { tutSeen.shop = 1; saveTut(); }
     sel = null; RUN.advance(run); save(); flow();
   };
   $('bExport').onclick = () => {
@@ -753,18 +756,27 @@
   };
   function hud() {
     const b = battle;
-    setBattleHTML($('bhud'), movesHUD(b));
+    const pigs = mode === 'run' && run.enemy?.reward ? pigScore(b) : null;
+    setBattleHTML($('bhud'), pigs ? pigHUD(b, pigs) : movesHUD(b));
     if (mode === 'guide') { ui.msg = ''; return; } // 練習關的說明在下方提示列（coach）
     if (mode === 'duel') run.enemy = { name: '對戰：' + duelName };
     const ready = b.phase === 'aim' && b.turn === 0 && FA.battle.avail(b, 0).some(o => FA.battle.ultReady(b, o));
     if (ready && bst && mode === 'run') bst.ultReady = 1;
-    ui.msg = run.enemy && run.enemy.reward && b.phase !== 'over' ? `打破撲滿！剩 ${Math.max(0, b.moves[0])} 動` : b.phase === 'over' ? (b.winner === 0 ? '勝利！' : '落敗…')
+    ui.msg = b.phase === 'over' ? (pigs ? '挑戰結束' : b.winner === 0 ? '勝利！' : '落敗…')
       : b.phase === 'moving' && b.turn === 0 && FA.battle.canTap(b) ? FA.view.tapHint(b)
       : b.phase === 'aim' ? (b.turn === 0 ? (ready ? '⚡ 彈出發光的棋子會自動放大招' : '你的回合：按住棋子往後拉') : ai && (ai.job || ai.preview) ? '敵方思考中…' : '敵方瞄準中…（點空白快轉）') : '';
     ui.msgCol = b.turn === 0 ? '#ffe066' : '#f99';
     FA.sound.edge('turn', b.phase === 'aim' && b.turn === 0 && !tutOn && !paused);
   }
 
+  function pigScore(b) {
+    const pigs = b.bodies.filter(o => o.id === 'piggy' && o.team === 1 && !o.temp);
+    return { total: pigs.length, cracked: pigs.filter(o => !o.alive).length };
+  }
+  function pigHUD(b, { total, cracked }) {
+    const gold = (b.pigGold || 0) + (b.lot?.gold || 0);
+    return `<div class="move-score pig-score"><b>撲滿 ${cracked}/${total}</b><span>+${gold} 金</span></div><div class="move-round">剩 ${Math.max(0, b.moves[0])} 動</div>`;
+  }
   function movesHUD(b) {
     const bar = (team, label) => {
       const max = b.movesMax[team] || 0, left = Math.max(0, b.moves[team]);
@@ -826,7 +838,8 @@
       const parts = [['基本', res.income], ['連' + (run.streak > 0 ? '勝' : '敗'), res.streakBonus], ['利息', res.interest], ['戰利', res.gold]].filter(x => x[1]);
       const goldLine = `<div class="res-gold">💰 <b>+${run.gold - g0}</b><span>${parts.map(x => x[0] + ' ' + x[1]).join('＋')}</span><i>共 ${run.gold}</i></div>`;
       const notes = (res.saved ? '<b class="n-y">🛡 鎖血免死觸發！剩 1 血</b>' : '') + (res.retry ? '<b class="n-o">👑 終局首領還在！整頓後再挑戰</b>' : '') + (res.flawless ? '<b class="n-p">🐷 完勝！招財豬加碼</b>' : '');
-      const hpBox = res.node === 'reward' ? `<div class="res-pig">🐷 撲滿 ${res.pigs} 隻　+${res.gold} 金${(res.drops.length || (res.cons || []).length) ? '　全破獎勵：' + res.drops.map(itemText).concat((res.cons || []).map(k => CS[k] ? CS[k].icon + CS[k].name : '')).join('、') : ''}</div>`
+      const pigs = res.node === 'reward' ? pigScore(b) : null;
+      const hpBox = pigs ? `<div class="res-pig">🐷 擊破 ${pigs.cracked}/${pigs.total}　+${res.gold} 金　<span>小隊血量不變</span>${loot.length ? '　全破獎勵：' + loot.join('、') : ''}</div>`
         : `<div class="res-hp ${d < 0 ? 'loss' : d > 0 ? 'gain' : ''}"><span class="hl">小隊</span><div class="hbar"><i class="ghost" style="width:${Math.round(hp0 / mx * 100)}%"></i><i class="cur" style="width:${Math.round(hp0 / mx * 100)}%"></i></div><b class="hn">${hp0}</b><em class="hd">${d ? (d > 0 ? '+' : '') + d : '±0'}</em></div>`;
       const detail = `<div class="res-detail hidden"><div class="lbl">${res.node === 'reward' ? '' : endReason(b)}</div>${res.node === 'reward' ? '' : obWhy(b, S0, res)}${!res.win && res.node !== 'reward' ? `<div class="lbl">${lossText(res)}</div>` : ''}${stats}</div>`;
       modal(`<div class="res2"><h2 class="res-t ${ok ? 'win' : 'lose'}">${ok ? '挑戰完成' : '挑戰失敗'}</h2>${hpBox}${goldLine}${notes ? `<div class="res-notes">${notes}</div>` : ''}` +
@@ -841,7 +854,7 @@
         cur.style.width = Math.round(run.hp / mx * 100) + '%'; hb.classList.add('go');
         (function tick(t) { const k = Math.min(1, (t - t0) / DUR); hn.textContent = Math.round(hp0 + d * (1 - Math.pow(1 - k, 3))); if (k < 1 && box.contains(hn)) requestAnimationFrame(tick); else hn.textContent = run.hp; })(t0);
       }, 650);
-      tutResult();
+      if (res.node !== 'reward') tutResult();
     }, 900 / (FA.settings.speed > 1 ? 2 : 1));
   }
 
@@ -1165,7 +1178,7 @@
     traits: { n: '羈絆', s: [{ el: '#traits', t: '<b>羈絆</b>：前台＋後台湊到 2 隻以上同羈絆的不同角色就啟動（列會亮起）。湊越多越強，點羈絆看每階加成。' }] },
     path: { n: '節點類型', s: [{ pos: 'top', t: '<b>下一站</b>：⚔ 戰鬥、❗ 遭遇（一易一難自選，換獎勵）、🐷 撲滿（打錢）、📦 補給、📈 投資、👑 首領。<br>上方進度條是這個位面走到哪。' }] },
     battle: { n: '彈射與瞄準', s: [{ el: bodyRect, t: '按住自己的棋子（藍圈），往<b>反方向</b>拉，放開就彈出去。' },
-      { el: bodyRect, t: '拉越長越大力，<b>95% 以上＝全力</b>（速度 +15%）。<br><b>箭頭</b>指出發射方向，越長越大力。<b>輪到你時撞到敵人，只有敵人會受傷</b>；力道只影響飛多遠，不影響傷害。' }] },
+      { el: bodyRect, t: '拉得越遠，棋子滑得越遠。<b>95% 以上＝全力</b>（速度 +15%）。<br><b>箭頭</b>指出發射方向。普通棋子的碰撞傷害不隨力道增加。' }] },
     moves: { n: '動數與復活', s: [{ el: '#bhud', t: `<b>動數</b>：雙方各 ${C.movesEach} 動（首領戰 ${C.movesEach + C.bossMovesAdd}），每彈 -1。<b>對方先歸零就贏</b>；擊倒首領直接贏。` },
       { el: '#bhud', t: `<b>被打倒</b>會在出生點滿血復活，但該方動數 <b>-${C.deathCost}</b>。打倒敵人＝削它的動數。` }] },
     turns: { n: '先手與輪流', s: () => [{ el: '#bhud', t: '<b>輪流</b>：每場隨機決定先手，雙方交替各彈 1 隻；每隻都動過才進下一輪。<br>敵方瞄準時點空白處可快轉。' }]
@@ -1211,13 +1224,34 @@
     wrap.classList.remove('hidden'); stepK();
     return true;
   }
-  const tutShop = () => { if (screen === 'shop' && $('modal').classList.contains('hidden')) tutor('shop'); };
+  const firstShopLesson = () => obOn() && !tutSeen.skip && !tutSeen.shop && run.stage === 0;
+  function showFirstShopStep() {
+    const dock = $('shop').querySelector('.dock');
+    const benchTitle = dock.querySelector('.zbench .zt');
+    const shopTitle = $('bShop').querySelector('span');
+    benchTitle.textContent = '備戰角色欄';
+    shopTitle.textContent = '商店';
+    delete dock.dataset.firstStep;
+    if (!firstShopLesson()) return;
+    if (run.front.some(Boolean)) {
+      dock.dataset.firstStep = 'fight';
+    } else if (run.bench.some(Boolean)) {
+      dock.dataset.firstStep = 'deploy';
+      benchTitle.textContent = '把角色拖到前台';
+    } else if (FA.settings.shopFold) {
+      dock.dataset.firstStep = 'open';
+      shopTitle.textContent = '打開商店';
+    } else {
+      dock.dataset.firstStep = 'buy';
+      $('shopHead').querySelector('.odds').textContent = '點一張角色卡購買';
+    }
+  }
   const tutResult = () => tutor('result');
-  const tutPending = type => { if ($('modal').classList.contains('hidden')) return; if (type === 'opener' || type === 'env' || type === 'strategy') tutor('env'); else if (type === 'path') tutor('path'); };
+  const tutPending = type => { if ($('modal').classList.contains('hidden')) return; if (type === 'opener' || type === 'env' || type === 'strategy') tutor('env'); };
   // 商店情境提示：第一次快升星、第一次羈絆啟動
   (function () { const base = renderShop; renderShop = function () { base(); if (run && !tutSeen.skip) setTimeout(tutShopCtx, 0); }; })();
   function tutShopCtx() {
-    if (screen !== 'shop' || tutOn || pd || !tutSeen.shop || !$('modal').classList.contains('hidden')) return;
+    if (screen !== 'shop' || tutOn || pd || firstShopLesson() || !$('modal').classList.contains('hidden')) return;
     if (!FA.settings.shopFold && !tutSeen.star && document.querySelector('#shopRow .ux-own.up')) return tutor('star');
     if (!tutSeen.traits && document.querySelector('#traits .tr.act')) tutor('traits');
   }
@@ -1232,7 +1266,7 @@
     if (tutAimBattle === battle && tutAimShot === shot) return;
     let key;
     if (mode === 'run' && !tutSeen.battle) key = 'battle';
-    else if (mode === 'run' && !tutSeen.turns) key = 'turns';
+    else if (mode === 'run' && !run.enemy?.reward && !tutSeen.turns) key = 'turns';
     else if (!tutSeen.down && battle.deaths && battle.deaths[0] + battle.deaths[1] > 0) key = 'down';
     else if (!tutSeen.ult && FA.battle.avail(battle, 0).some(o => FA.battle.ultReady(battle, o))) key = 'ult';
     else if (!tutSeen.sweet && abUnit(a => a.type === 'sweetSpot')) key = 'sweet';
@@ -1287,7 +1321,7 @@
       el.textContent = t;
     });
   }
-  (function () { const base = renderShop; renderShop = function () { base(); obShopTags(); }; })();
+  (function () { const base = renderShop; renderShop = function () { base(); obShopTags(); showFirstShopStep(); }; })();
   let obKOEl = null, obKOT = 0;
   function obKO(n) { // 戰鬥中第一次有我方被擊倒
     if (!obOn() || ob.ko) return;
