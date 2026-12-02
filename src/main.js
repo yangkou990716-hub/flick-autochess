@@ -1394,7 +1394,7 @@
     guideNext = next || null; guideShots = 0;
     const mk = (id, i) => ({ id, star: 1, items: [], weapon: null, uid: 'g' + i });
     const b = FA.battle.create({ pFront: GUIDE.me.map(mk), pBack: [], eFront: GUIDE.foe.map(mk), eBack: [], rules: [], env: {}, eNoShots: true, first: 0, seed: 20261127 });
-    b.bodies.forEach(o => { if (o.team === 1) { o.maxHp = o.hp = Math.round(o.maxHp * GUIDE.hp); o.atk = 0; } });
+    b.bodies.forEach(o => { if (o.team === 1) { o.maxHp = o.hp = Math.round(o.maxHp * GUIDE.hp); o.atk = 0; o.practiceTarget = true; } });
     mode = 'guide'; battle = b; bst = newStats(); V.reset(); ai = null; ui.aim = null; hideBInfo(); paused = false; $('modal').classList.add('hidden'); show('battle'); V.resize();
     V.banner = { txt: '🎯 練習關', life: 1.2 };
   }
