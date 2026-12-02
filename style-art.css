@@ -961,7 +961,10 @@ body.fa-rm #shop .card.owned-copy { animation: none; }
 #net .netp.me,#lg .netp.me{border-color:#ef7b62;box-shadow:0 3px 0 var(--ink),0 0 0 3px #ef7b6244}
 #net .netp.wait,#lg .netp.wait{background:#fff7e6;color:#8a7262;border-style:dashed}
 #net .netp span,#lg .netp span{color:#6b5546}
-#net .netover,#lg .netover{background:#FFF7E6;color:var(--ink);border:3px solid var(--ink)}
-.lgbar{background:#FFF7E6ee;color:var(--ink);border:2px solid var(--ink)}
-.lgbar .lghp span{color:var(--ink)}.lgbar .lghp .me{color:#C8432F}.lgbar .lgres{color:#6b5546}
-.lgspec{background:#FFF7E6ee;color:var(--ink);border:2px solid var(--ink)}
+html .netover{background:#FFF7E6;color:var(--ink);border:3px solid var(--ink)}
+html .lgbar{background:#FFF7E6ee;color:var(--ink);border:2px solid var(--ink)}
+html .lgbar .lghp span{color:var(--ink)}html .lgbar .lghp .me{color:#C8432F}html .lgbar .lgres{color:#6b5546}
+html .lgspec{background:#FFF7E6ee;color:var(--ink);border:2px solid var(--ink)}
+html .netover .nethint{color:#6b5546}
+/* 連線戰鬥 HUD：每行不折，寬度跟內容走 */
+html .screen .nethud{width:auto;max-width:min(280px,42vw);white-space:nowrap}
