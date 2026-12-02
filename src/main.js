@@ -321,7 +321,9 @@
       }).join(''));
     });
     const field = `${RUN.onField(run)}/${lv.total}`;
-    $('tField').innerHTML = `<span class="field-person" aria-hidden="true"></span><b>${field}</b>`;
+    // 場上還有空位、備戰區有角色能補：人數旁提醒「還能上 N 隻」
+    const room = lv.total - RUN.onField(run), canUp = new Set(run.bench.filter(u => u && !['front', 'back'].some(z => run[z].some(v => v && v.id === u.id))).map(u => u.id)).size, more = Math.min(room, canUp);
+    $('tField').innerHTML = `<span class="field-person" aria-hidden="true"></span><b>${field}</b>${more > 0 && !lgHost ? `<span class="field-more">還能上 ${more} 隻</span>` : ''}`;
     $('tField').setAttribute('aria-label', `上場 ${field}`);
     $('zcN').textContent = `${run.bench.filter(Boolean).length}/${C.benchSize}`;
     // 右側直列：未裝備的裝備、武器、道具（點看說明，拖到角色身上）

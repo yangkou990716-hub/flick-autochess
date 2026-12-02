@@ -968,3 +968,6 @@ html .lgspec{background:#FFF7E6ee;color:var(--ink);border:2px solid var(--ink)}
 html .netover .nethint{color:#6b5546}
 /* 連線戰鬥 HUD：每行不折，寬度跟內容走 */
 html .screen .nethud{width:auto;max-width:min(280px,42vw);white-space:nowrap}
+/* 人數旁提醒：還能上 N 隻 */
+#tField .field-more{margin-left:8px;padding:1px 8px;border-radius:999px;background:#FFD45C;color:var(--ink);border:1.5px solid var(--ink);font-size:12px;font-weight:900;vertical-align:middle;display:inline-block;animation:morePulse 1.4s ease-in-out infinite}
+@keyframes morePulse{50%{transform:scale(1.07)}}
