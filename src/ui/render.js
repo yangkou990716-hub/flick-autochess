@@ -895,11 +895,11 @@
       if (statCache.size >= 300) statCache.delete(statCache.keys().next().value);
       // 有手繪圖示就畫圖示（♥／劍），沒載好先用文字
       const hi = statIc.heart, si = statIc.swords, I = 11, f = `900 10px ${FONT}`, t1 = (hi ? '' : '♥') + hp, t2 = (si ? '' : '⚔') + atk;
-      const w1 = textWidth(f, t1) + (hi ? I + 1 : 0), w2 = textWidth(f, t2) + (si ? I + 1 : 0), gap = 5, w = Math.ceil(w1 + w2 + gap + 8), h = 16;
+      const noAtk = !atk, w1 = textWidth(f, t1) + (hi ? I + 1 : 0), w2 = noAtk ? 0 : textWidth(f, t2) + (si ? I + 1 : 0), gap = noAtk ? 0 : 5, w = Math.ceil(w1 + w2 + gap + 8), h = 16;
       const c = document.createElement('canvas'); c.width = Math.ceil(w * textDpr); c.height = Math.ceil(h * textDpr);
       const q = c.getContext('2d'); q.scale(textDpr, textDpr); q.font = f; q.textAlign = 'left'; q.textBaseline = 'alphabetic'; q.lineJoin = 'round'; q.strokeStyle = '#000d'; q.lineWidth = 3;
       let x0 = 4; if (hi) { q.drawImage(hi, x0, 2, I, I); x0 += I + 1; } q.strokeText(t1.replace('♥', '♥'), x0, 12); q.fillStyle = '#ffb0b0'; q.fillText(t1, x0, 12);
-      x0 = 4 + w1 + gap; if (si) { q.drawImage(si, x0, 2, I, I); x0 += I + 1; } q.strokeText(t2, x0, 12); q.fillStyle = '#ffe08a'; q.fillText(t2, x0, 12);
+      x0 = 4 + w1 + gap; if (!noAtk) { if (si) { q.drawImage(si, x0, 2, I, I); x0 += I + 1; } q.strokeText(t2, x0, 12); q.fillStyle = '#ffe08a'; q.fillText(t2, x0, 12); } // 不會攻擊的（撲滿）只顯示生命
       statCache.set(k, L = { c, w, h });
     }
     return L;
@@ -1178,6 +1178,7 @@
       const hf = FA.DATA.config.hitFlat || 1, PS = PIECE_SCALE, SH = V.rot ? RH : H, boxes = [];
       const live = b.bodies.filter(o => o.alive && !o.temp).map(o => { const p = V.toScreen(o.x, o.y); return { o, x: p.x, y: p.y, r: o.r * S * PS }; });
       live.forEach(q => boxes.push({ x0: q.x - q.r * 0.85, x1: q.x + q.r * 0.85, y0: q.y - q.r * 0.85, y1: q.y + q.r + 3 }));
+      { const SW = V.rot ? RW : W; boxes.push({ x0: 0, x1: 200, y0: 0, y1: 64 }, { x0: SW - 110, x1: SW, y0: 0, y1: 58 }); } // 左上 HUD、右上按鈕
       const hit = a => boxes.find(q => a.x0 < q.x1 && a.x1 > q.x0 && a.y0 < q.y1 && a.y1 > q.y0);
       const place = (a, dir) => { for (let n = 0; n < 6; n++) { const q = hit(a); if (!q) break; const d = dir > 0 ? q.y1 - a.y0 + 1 : q.y0 - a.y1 - 1; a.y0 += d; a.y1 += d; if (a.y1 > SH - 2 || a.y0 < 2) dir = -dir; } boxes.push(a); return a; };
       live.filter(q => !q.o.boss).sort((p, q) => p.y - q.y).forEach(q => {
