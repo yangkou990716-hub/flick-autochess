@@ -931,9 +931,9 @@
   function pause() {
     if (screen !== 'battle' || paused) return;
     paused = true; ui.aim = null; drag = null; save();
-    modal('<h2>' + FA.gi('pause') + ' 暫停</h2><div class="pause-details"></div>', [{ t: '繼續', cls: 'go', f: () => { paused = false; last = performance.now(); } }, { t: `音效：${FA.sound.on ? '開' : '關'}`, f: () => { FA.sound.toggle(); setBtns(); paused = false; pause(); } }, { t: `音樂：${FA.sound.musicOn ? '開' : '關'}`, f: () => { FA.sound.toggleMusic(); setBtns(); paused = false; pause(); } },
+    modal('<h2>' + FA.gi('pause') + ' 暫停</h2><div class="pause-details"></div><div class="lbl">進度隨時自動保存</div>', [{ t: '繼續', cls: 'go', f: () => { paused = false; last = performance.now(); } }, { t: `音效：${FA.sound.on ? '開' : '關'}`, f: () => { FA.sound.toggle(); setBtns(); paused = false; pause(); } }, { t: `音樂：${FA.sound.musicOn ? '開' : '關'}`, f: () => { FA.sound.toggleMusic(); setBtns(); paused = false; pause(); } },
       { t: `震動：${FA.settings.vibrate ? '開' : '關'}`, f: () => { toggleVib(); paused = false; pause(); } }, { t: `播放速度：${FA.settings.speed > 1 ? '2x' : '1x'}`, f: () => { $('uxSpeed').click(); paused = false; pause(); } },
-      { t: '回標題（進度已存）', f: () => { paused = false; toTitle(); } }], 'battle-pause');
+      { t: '回標題', f: () => { paused = false; toTitle(); } }], 'battle-pause');
     const details = $('modalBox').querySelector('.pause-details');
     pauseDetails().forEach(text => {
       const row = document.createElement('div');
