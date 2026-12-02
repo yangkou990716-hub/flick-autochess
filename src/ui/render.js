@@ -124,7 +124,7 @@
   const ripple = (x, y, r, life, a) => { if (V.ripples.length < (V.lowFx ? 12 : 48)) V.ripples.push({ x, y, r, life, max: life, a: a || 0.5 }); };
   const fx = o => { if (V.fx.length < 60) V.fx.push(o); };
   const nearPillar = (b, x, y) => { let k = -1, bd = 1e9; (b.pillars || []).forEach((p, i) => { const d = Math.hypot(p.x - x, p.y - y) - p.r; if (d < bd) { bd = d; k = i; } }); return bd < 30 ? k : -1; };
-  const textPush = (x, y, txt, col, size, life, o) => V.texts.push(Object.assign({ x, y, txt, life, max: life, col, size, tier: 1, vy: 32 }, o));
+  const textPush = (x, y, txt, col, size, life, o) => { const up = Array.isArray(y) ? y[1] : 0; if (Array.isArray(y)) y = y[0]; return V.texts.push(Object.assign({ x, y, up, txt, life, max: life, col, size, tier: 1, vy: 32 }, o)); }; // up：往螢幕上方的位移（橫屏時場地轉 90°，不能直接減 y）
   const capTexts = () => { if (V.texts.length > MAXT) V.texts.splice(0, V.texts.length - MAXT); }; // 連鎖爆炸一次冒幾十個數字：留最新的
 
   // ---- 大招發動特效 ----
@@ -299,9 +299,9 @@
     const a = e.amt, tier = a >= 80 ? 3 : a >= 45 ? 2 : a >= 18 ? 1 : 0;
     const base = KCOL[e.kind] || '#fff';
     // 同一位置短時間多個數字：依附近還在的數字個數往上疊、左右交錯，不重疊
-    const near = V.texts.filter(q => q.dmg && q.life > q.max * 0.35 && Math.abs(q.x - e.x) < 44 && Math.abs(q.y - (e.y - 12)) < 40).length;
+    const near = V.texts.filter(q => q.dmg && q.life > q.max * 0.35 && Math.abs(q.x - e.x) < 44 && Math.abs(q.y - e.y) < 44).length;
     const ox = near ? (near % 2 ? 1 : -1) * (10 + near * 4) : (Math.random() - .5) * 14, oy = near * (11 + tier * 3);
-    V.texts.push({ dmg: 1, x: e.x + ox, y: e.y - 12 - oy, txt: Math.round(a) + (tier === 3 ? '!' : ''), life: [0.7, 0.85, 1, 1.2][tier], max: [0.7, 0.85, 1, 1.2][tier],
+    V.texts.push({ dmg: 1, x: V.rot ? e.x : e.x + ox, y: V.rot ? e.y + ox : e.y, up: 12 + oy, txt: Math.round(a) + (tier === 3 ? '!' : ''), life: [0.7, 0.85, 1, 1.2][tier], max: [0.7, 0.85, 1, 1.2][tier],
       col: tier === 3 ? '#ff5a3c' : tier === 2 ? (e.kind === 'hit' ? '#ffe066' : base) : base, size: [13, 16, 22, 30][tier], tier, rot: tier >= 2 ? (Math.random() - .5) * 0.3 : 0, vy: [38, 45, 55, 30][tier] });
     return tier;
   }
@@ -343,7 +343,7 @@
       else if (['rampPlaced', 'rampBounce', 'ropePlaced', 'ropeCatch', 'relayEnergy', 'confiscate'].includes(e.t)) {
         const label = { rampPlaced: '墊角', rampBounce: '斜面反彈', ropePlaced: '浮繩', ropeCatch: '浮繩截停', relayEnergy: `交棒 +${e.amount} 能量`, confiscate: '扣押' }[e.t];
         const col = e.t.startsWith('ramp') ? '#ffd693' : e.t === 'confiscate' ? '#c2c6db' : '#a4f2ff';
-        V.texts.push({ x: e.x, y: e.y - 20, txt: label, life: 0.85, max: 0.85, col, size: 14, tier: 1, vy: 28 });
+        V.texts.push({ x: e.x, y: e.y, up: 20, txt: label, life: 0.85, max: 0.85, col, size: 14, tier: 1, vy: 28 });
         sparks(e.x, e.y, col, 5, 150);
       }
       else if (e.t === 'launch') {
@@ -353,10 +353,10 @@
         shot = { n: b.shotCount - (b.phase === 'moving' ? 0 : 1), bodies: b.bodies,
           team: flipped ? 1 - team : team, flipped, hits: 0, damage: 0 };
       }
-      else if (e.t === 'freeze') { SND('freeze'); V.texts.push({ x: e.x, y: e.y - 24, txt: '❄ 冰凍', life: 0.9, max: 0.9, col: '#8df', size: 14, tier: 1, vy: 30 }); burst(e.x, e.y, '#dff4ff', 14, 200); ring(e.x, e.y, 34, '#bdf', 0.3); }
+      else if (e.t === 'freeze') { SND('freeze'); V.texts.push({ x: e.x, y: e.y, up: 24, txt: '❄ 冰凍', life: 0.9, max: 0.9, col: '#8df', size: 14, tier: 1, vy: 30 }); burst(e.x, e.y, '#dff4ff', 14, 200); ring(e.x, e.y, 34, '#bdf', 0.3); }
       else if (e.t === 'poison') { SND('poison'); burst(e.x, e.y, '#9ccc65', 8, 110, { k: 'bubble', life: 0.8, max: 0.8, drag: 0.92 }); }
       else if (e.t === 'bolt') { SND('zap'); V.bolts.push({ x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, life: 0.28, seed: Math.random() * 1000 }); sparks(e.x2, e.y2, '#fff59d', 6, 260); }
-      else if (e.t === 'heal') { SND('heal'); V.texts.push({ x: e.x, y: e.y - 22, txt: '+治療', life: 0.9, max: 0.9, col: '#7f7', size: 14, tier: 1, vy: 35 }); burst(e.x, e.y, '#7f7', 10, 120, { k: 'plus', vy: -60, drag: 0.94 }); }
+      else if (e.t === 'heal') { SND('heal'); V.texts.push({ x: e.x, y: e.y, up: 22, txt: '+治療', life: 0.9, max: 0.9, col: '#7f7', size: 14, tier: 1, vy: 35 }); burst(e.x, e.y, '#7f7', 10, 120, { k: 'plus', vy: -60, drag: 0.94 }); }
       else if (e.t === 'revive') { SND('revive'); V.banner = { txt: '復活！', life: 1.1, max: 1.1, col: '#fff3c4' }; burst(e.x, e.y, '#fff3c4', 30, 300, { add: true }); ring(e.x, e.y, 90, '#fff3c4', 0.6); }
       else if (e.t === 'ult') {
         const o = e.i == null ? caster : b.bodies[e.i], type = e.type || 'nova';
@@ -366,27 +366,27 @@
         if (fullFx()) V.hitstop = Math.max(V.hitstop, 0.14 * playbackRate());
         ultBurst(b, o || { team: e.team }, type, e.x, e.y);
       }
-      else if (e.t === 'ring') { sparks(e.x, e.y, '#7fd3ff', 10, 320); V.texts.push({ x: e.x, y: e.y - 22, txt: '加速！攻擊+20%', life: 0.8, max: 0.8, col: '#7fd3ff', size: 13, tier: 1, vy: 35 }); }
+      else if (e.t === 'ring') { sparks(e.x, e.y, '#7fd3ff', 10, 320); V.texts.push({ x: e.x, y: e.y, up: 22, txt: '加速！攻擊+20%', life: 0.8, max: 0.8, col: '#7fd3ff', size: 13, tier: 1, vy: 35 }); }
       else if (e.t === 'movecost') { const own = e.team === 0, col = own ? '#ff5a5a' : '#5dff9a'; SND(own ? 'moveLose' : 'moveGain');
-        V.texts.push({ x: e.x, y: e.y - 34, txt: `💀 動數 -${e.n}`, life: 1.7, max: 1.7, col, size: 24, tier: 2, vy: 22, pill: col });
+        V.texts.push({ x: e.x, y: e.y, up: 34, txt: `💀 動數 -${e.n}`, life: 1.7, max: 1.7, col, size: 24, tier: 2, vy: 22, pill: col });
         ring(e.x, e.y, 70, col, 0.5, { w: 5, nofill: true }); V.edge = { col: own ? '255,60,60' : '80,255,150', life: 0.7, max: 0.7 }; V.shake = Math.max(V.shake, 8); }
       else if (e.t === 'respawn') { SND('revive'); const o = b.bodies.find(q => q.alive && q.sx === e.x && q.sy === e.y);
         if (o) { spawnIn[o.i] = 0.7; delete dead[o.i]; hpLag[o.i] = 1; V.trails[o.i] = []; delete ghosts[o.i]; }
         fx({ k: 'beam', x: e.x, y: e.y, r: (o ? o.r : 26) * 1.1, life: 1, max: 1, rgb: e.team === 0 ? '90,210,255' : '255,110,110' });
         ring(e.x, e.y, 60, e.team === 0 ? '#7cf' : '#f87', 0.5, { w: 4, dl: 0.25 }); sparks(e.x, e.y, '#fff', 10, 260); ripple(e.x, e.y, 50, 0.9, 0.7);
         burst(e.x, e.y, e.team === 0 ? '#bdf' : '#fbb', 14, 60, { vy: -120, k: 'ember', life: 0.9, max: 0.9, drag: 0.97, add: true });
-        textPush(e.x, e.y - 40, '復活', e.team === 0 ? '#9fe3ff' : '#ffb0b0', 15, 1, { vy: 26 }); }
+        textPush(e.x, [e.y, 40], '復活', e.team === 0 ? '#9fe3ff' : '#ffb0b0', 15, 1, { vy: 26 }); }
       else if (e.t === 'death') {
         SND('death');
         const hard = fullFx();
         burst(e.x, e.y, e.color, hard ? 26 : 12, 380, { k: 'shard' });
         sparks(e.x, e.y, '#fff2ba', hard ? 12 : 4, 480);
         ring(e.x, e.y, 88, '#ffca72', 0.4, { w: 5, nofill: true });
-        textPush(e.x, e.y - 27, 'KO', '#ffd070', 34, 0.76, { tier: 3, vy: 24 });
+        textPush(e.x, [e.y, 27], 'KO', '#ffd070', 34, 0.76, { tier: 3, vy: 24 });
         if (inShot && hard && shot && shot.team !== e.team) koTime = 0.25;
         V.shake = Math.max(V.shake, 14); vib(30);
       }
-      else if (e.t === 'combo') { SND('combo'); V.texts.push({ x: e.x, y: e.y - 34, txt: '聯動！' + e.name, life: 1.5, max: 1.5, col: '#ffe066', size: 22, tier: 2, vy: 25 }); ring(e.x, e.y, 120, '#ffe066', 0.5, { w: 5 }); sparks(e.x, e.y, '#ffe066', 20, 420); V.hitstop = 0.12; V.shake = 12; V.screenFlash = 0.15; }
+      else if (e.t === 'combo') { SND('combo'); V.texts.push({ x: e.x, y: e.y, up: 34, txt: '聯動！' + e.name, life: 1.5, max: 1.5, col: '#ffe066', size: 22, tier: 2, vy: 25 }); ring(e.x, e.y, 120, '#ffe066', 0.5, { w: 5 }); sparks(e.x, e.y, '#ffe066', 20, 420); V.hitstop = 0.12; V.shake = 12; V.screenFlash = 0.15; }
       else if (e.t === 'shieldbreak') { ring(e.x, e.y, 40, '#8ef', 0.3); burst(e.x, e.y, '#bff', 10, 220, { k: 'shard' }); }
       else if (e.t === 'wall') { SND(e.kind === 'ring' ? 'ring' : e.kind === 'spike' ? 'spike' : 'wall');
         if (e.kind === 'ring' || e.kind === 'spike') { const k = nearPillar(b, e.x, e.y); if (k >= 0) pHit[k] = 0.6; if (e.kind === 'spike') { sparks(e.x, e.y, '#ff6a7a', 9, 300); ring(e.x, e.y, 34, '#ff3d5a', 0.3, { w: 3, nofill: true }); } else ripple(e.x, e.y, 40, 0.6, 0.7); }
@@ -399,7 +399,7 @@
             if (tier >= 4) ring(e.x, e.y, 63, '#b7fff0', 0.44, { w: 2, nofill: true, dl: 0.08 });
           }
         }
-        const mv = b.bodies[b.mover]; if (mv && mv.ultOn === 'ricochet') { sparks(e.x, e.y, '#ff8ae6', 12, 420); ring(e.x, e.y, 50, '#ff4dd2', 0.3, { w: 4, nofill: true }); textPush(e.x, e.y - 16, '反彈 ×' + (mv.wallHits || 1), '#ff8ae6', 15 + Math.min(10, mv.wallHits || 1), 0.7, { tier: 2 }); } }
+        const mv = b.bodies[b.mover]; if (mv && mv.ultOn === 'ricochet') { sparks(e.x, e.y, '#ff8ae6', 12, 420); ring(e.x, e.y, 50, '#ff4dd2', 0.3, { w: 4, nofill: true }); textPush(e.x, [e.y, 16], '反彈 ×' + (mv.wallHits || 1), '#ff8ae6', 15 + Math.min(10, mv.wallHits || 1), 0.7, { tier: 2 }); } }
       else if (e.t === 'bump') {
         SND('imp', e.s);
         if (e.s > 150) sparks(e.x, e.y, '#fff', Math.min(10, e.s / 70 | 0), 120 + e.s * 0.4);
@@ -411,45 +411,45 @@
         }
       }
       else if (e.t === 'zap') { SND('zap'); ring(e.x, e.y, 40, '#ffe066', 0.3); burst(e.x, e.y, '#ffe066', 10, 220, { add: true }); V.bolts.push({ x1: e.x, y1: e.y - 160, x2: e.x, y2: e.y, life: 0.22, seed: Math.random() * 1000 }); }
-      else if (e.t === 'split' || e.t === 'stick' || e.t === 'pierce') { if (e.t === 'pierce') SND('imp', 400); V.texts.push({ x: e.x, y: e.y - 22, txt: { split: '分裂！', stick: '黏住！', pierce: '穿透！' }[e.t], life: 0.8, max: 0.8, col: '#cff', size: 14, tier: 1, vy: 35 }); }
+      else if (e.t === 'split' || e.t === 'stick' || e.t === 'pierce') { if (e.t === 'pierce') SND('imp', 400); V.texts.push({ x: e.x, y: e.y, up: 22, txt: { split: '分裂！', stick: '黏住！', pierce: '穿透！' }[e.t], life: 0.8, max: 0.8, col: '#cff', size: 14, tier: 1, vy: 35 }); }
       else if (e.t === 'bossSplit') { SND('boss'); V.banner = { txt: '首領分裂了！', life: 1.4, max: 1.4, col: '#ff8fb0' }; V.shake = 16; burst(e.x, e.y, '#c9a', 40, 400); ring(e.x, e.y, 140, '#ff4d6d', 0.5, { w: 6 }); }
       // ---- 第七輪擴充：狙擊／幽影等新能力 ----
-      else if (e.t === 'snipe') { SND('zap'); const sy = (e.team === 0 ? 1 : -1) * (b.hh + 30); V.bolts.push({ x1: e.x * 0.3, y1: sy, x2: e.x, y2: e.y, life: 0.22, seed: Math.random() * 1000 }); ring(e.x, e.y, 30, '#ff5370', 0.35, { w: 3, nofill: true, inward: true }); textPush(e.x, e.y - 26, '🎯 狙擊', '#ff8fa6', 14, 0.8); }
-      else if (e.t === 'crit') { textPush(e.x, e.y - 30, '致命一擊！', '#ff5370', 20, 1, { tier: 2 }); ring(e.x, e.y, 60, '#ff5370', 0.35, { w: 5 }); sparks(e.x, e.y, '#ffd6de', 16, 480); V.hitstop = Math.max(V.hitstop, 0.08); V.shake = Math.max(V.shake, 10); }
-      else if (e.t === 'dodge') { textPush(e.x, e.y - 24, '閃避', '#d1c4e9', 15, 0.8); burst(e.x, e.y, '#9575cd', 8, 140, { k: 'smoke', sz: 10, life: 0.5, max: 0.5, drag: 0.92 }); }
-      else if (e.t === 'veil') { ring(e.x, e.y, 34, '#b39ddb', 0.5, { w: 2, nofill: true }); textPush(e.x, e.y - 24, '隱身', '#d1c4e9', 13, 0.8); }
+      else if (e.t === 'snipe') { SND('zap'); const sy = (e.team === 0 ? 1 : -1) * (b.hh + 30); V.bolts.push({ x1: e.x * 0.3, y1: sy, x2: e.x, y2: e.y, life: 0.22, seed: Math.random() * 1000 }); ring(e.x, e.y, 30, '#ff5370', 0.35, { w: 3, nofill: true, inward: true }); textPush(e.x, [e.y, 26], '🎯 狙擊', '#ff8fa6', 14, 0.8); }
+      else if (e.t === 'crit') { textPush(e.x, [e.y, 30], '致命一擊！', '#ff5370', 20, 1, { tier: 2 }); ring(e.x, e.y, 60, '#ff5370', 0.35, { w: 5 }); sparks(e.x, e.y, '#ffd6de', 16, 480); V.hitstop = Math.max(V.hitstop, 0.08); V.shake = Math.max(V.shake, 10); }
+      else if (e.t === 'dodge') { textPush(e.x, [e.y, 24], '閃避', '#d1c4e9', 15, 0.8); burst(e.x, e.y, '#9575cd', 8, 140, { k: 'smoke', sz: 10, life: 0.5, max: 0.5, drag: 0.92 }); }
+      else if (e.t === 'veil') { ring(e.x, e.y, 34, '#b39ddb', 0.5, { w: 2, nofill: true }); textPush(e.x, [e.y, 24], '隱身', '#d1c4e9', 13, 0.8); }
       else if (e.t === 'decoy') { V.banner = { txt: '替身！', life: 1, max: 1, col: '#d1c4e9' }; burst(e.x, e.y, '#b39ddb', 20, 260, { k: 'feather', life: 1, max: 1, drag: 0.94 }); ring(e.x, e.y, 70, '#b39ddb', 0.5); }
-      else if (e.t === 'fear') { if (!e.used) { textPush(e.x, e.y - 24, '😱 恐懼', '#b388ff', 14, 0.9); burst(e.x, e.y, '#4527a0', 8, 120, { k: 'smoke', sz: 10, life: 0.6, max: 0.6, drag: 0.92 }); } else textPush(e.x, e.y - 24, '恐懼：力道下降', '#b388ff', 12, 0.9); }
-      else if (e.t === 'pin') { textPush(e.x, e.y - 22, '📌 釘住', '#ffcc80', 14, 0.8); ring(e.x, e.y, 26, '#ffab40', 0.3, { w: 3, nofill: true }); }
-      else if (e.t === 'home') { V.bolts.push({ x1: e.x, y1: e.y, x2: e.x2, y2: e.y2, life: 0.18, seed: Math.random() * 1000 }); textPush(e.x, e.y - 22, '鎖定！', '#ffd6de', 14, 0.7); }
+      else if (e.t === 'fear') { if (!e.used) { textPush(e.x, [e.y, 24], '😱 恐懼', '#b388ff', 14, 0.9); burst(e.x, e.y, '#4527a0', 8, 120, { k: 'smoke', sz: 10, life: 0.6, max: 0.6, drag: 0.92 }); } else textPush(e.x, [e.y, 24], '恐懼：力道下降', '#b388ff', 12, 0.9); }
+      else if (e.t === 'pin') { textPush(e.x, [e.y, 22], '📌 釘住', '#ffcc80', 14, 0.8); ring(e.x, e.y, 26, '#ffab40', 0.3, { w: 3, nofill: true }); }
+      else if (e.t === 'home') { V.bolts.push({ x1: e.x, y1: e.y, x2: e.x2, y2: e.y2, life: 0.18, seed: Math.random() * 1000 }); textPush(e.x, [e.y, 22], '鎖定！', '#ffd6de', 14, 0.7); }
       else if (e.t === 'blink' || e.t === 'swap') { const x1 = e.t === 'blink' ? e.x : e.x1, y1 = e.t === 'blink' ? e.y : e.y1, x2 = e.x2, y2 = e.y2; [[x1, y1], [x2, y2]].forEach(([px, py]) => { burst(px, py, '#7e57c2', 10, 160, { k: 'smoke', sz: 12, life: 0.6, max: 0.6, drag: 0.93 }); ring(px, py, 40, '#b39ddb', 0.35, { w: 3, nofill: true }); }); if (e.t === 'swap') { textPush(x2, y2 - 30, '影換！', '#d1c4e9', 18, 1, { tier: 2 }); V.shake = Math.max(V.shake, 8); } }
-      else if (e.t === 'tether') textPush(e.x, e.y - 22, '⚡ 拴住', '#80deea', 14, 0.8);
+      else if (e.t === 'tether') textPush(e.x, [e.y, 22], '⚡ 拴住', '#80deea', 14, 0.8);
       else if (e.t === 'tetherPull') { ring(e.x2, e.y2, 36, '#26c6da', 0.4, { w: 3, inward: true }); sparks(e.x2, e.y2, '#b2ebf2', 10, 300); }
       else if (e.t === 'web') { ring(e.x, e.y, e.r, '#e0e0e0', 0.4, { w: 2, nofill: true }); }
-      else if (e.t === 'webhit') { textPush(e.x, e.y - 22, '🕸 黏網', '#eeeeee', 13, 0.7); }
-      else if (e.t === 'expose') { V.texts.push({ x: e.x, y: e.y - 22, txt: '破甲！', life: 0.8, max: 0.8, col: '#ffb74d', size: 14, tier: 1, vy: 35 }); sparks(e.x, e.y, '#ffb74d', 8, 300); }
-      else if (e.t === 'boost' && b.bodies[b.mover] && b.bodies[b.mover].ultOn === 'overdrive') { SND('zap'); textPush(e.x, e.y - 24, '超載衝刺！', '#ff6a5a', 17, 0.9, { tier: 2 }); for (let k = 0; k < 4; k++) { const a = Math.random() * TAU; V.bolts.push({ x1: e.x, y1: e.y, x2: e.x + Math.cos(a) * 80, y2: e.y + Math.sin(a) * 80, life: 0.3, seed: Math.random() * 1000 }); } ring(e.x, e.y, 80, '#ff3b3b', 0.35, { w: 4 }); V.shake = Math.max(V.shake, 8); }
-      else if (e.t === 'boost') { V.texts.push({ x: e.x, y: e.y - 22, txt: '加速！', life: 0.8, max: 0.8, col: '#cff', size: 14, tier: 1, vy: 35 }); sparks(e.x, e.y, '#cff', 8, 300); }
+      else if (e.t === 'webhit') { textPush(e.x, [e.y, 22], '🕸 黏網', '#eeeeee', 13, 0.7); }
+      else if (e.t === 'expose') { V.texts.push({ x: e.x, y: e.y, up: 22, txt: '破甲！', life: 0.8, max: 0.8, col: '#ffb74d', size: 14, tier: 1, vy: 35 }); sparks(e.x, e.y, '#ffb74d', 8, 300); }
+      else if (e.t === 'boost' && b.bodies[b.mover] && b.bodies[b.mover].ultOn === 'overdrive') { SND('zap'); textPush(e.x, [e.y, 24], '超載衝刺！', '#ff6a5a', 17, 0.9, { tier: 2 }); for (let k = 0; k < 4; k++) { const a = Math.random() * TAU; V.bolts.push({ x1: e.x, y1: e.y, x2: e.x + Math.cos(a) * 80, y2: e.y + Math.sin(a) * 80, life: 0.3, seed: Math.random() * 1000 }); } ring(e.x, e.y, 80, '#ff3b3b', 0.35, { w: 4 }); V.shake = Math.max(V.shake, 8); }
+      else if (e.t === 'boost') { V.texts.push({ x: e.x, y: e.y, up: 22, txt: '加速！', life: 0.8, max: 0.8, col: '#cff', size: 14, tier: 1, vy: 35 }); sparks(e.x, e.y, '#cff', 8, 300); }
       // ---- 羈絆抽獎 ----
       else if (e.t === 'lotto') {
         const LR = FA.DATA.lotteryRules, big = e.prize === 'shot' || e.prize === 'gold', none = e.prize === 'none';
         const txt = '🎰 ' + (e.prize === 'dmg' ? `傷害+${Math.round(e.val * 100)}%` : (e.prize === 'stack' ? '小獎！' : '') + LR.name[e.prize]);
-        V.texts.push({ x: e.x, y: e.y - 30, txt, life: none ? 0.7 : 1.4, max: none ? 0.7 : 1.4, col: none ? '#9a97b0' : big ? '#ffd54f' : '#b2ff59', size: none ? 11 : big ? 19 : 14, tier: big ? 2 : 1, vy: 28 });
+        V.texts.push({ x: e.x, y: e.y, up: 30, txt, life: none ? 0.7 : 1.4, max: none ? 0.7 : 1.4, col: none ? '#9a97b0' : big ? '#ffd54f' : '#b2ff59', size: none ? 11 : big ? 19 : 14, tier: big ? 2 : 1, vy: 28 });
         if (big) { SND('combo'); ring(e.x, e.y, 70, '#ffd54f', 0.45, { w: 4 }); sparks(e.x, e.y, '#ffd54f', 16, 360); if (e.prize === 'shot') V.banner = { txt: '🎰 大獎！多 1 動', life: 1.2, max: 1.2, col: '#ffd54f' }; }
         else if (!none) sparks(e.x, e.y, '#b2ff59', 6, 220);
       }
       // ---- 次元撲滿 ----
-      else if (e.t === 'piggold') { SND('coin'); V.texts.push({ x: e.x, y: e.y - 26, txt: `+${e.n}💰`, life: 1.1, max: 1.1, col: '#ffd54f', size: 16, tier: 1, vy: 40 }); burst(e.x, e.y, '#ffd54f', 10, 220, { k: 'ember', life: 0.8, max: 0.8, add: true }); }
-      else if (e.t === 'pighop') { V.texts.push({ x: e.x, y: e.y - 24, txt: '蹦！', life: 0.6, max: 0.6, col: '#f8a5c2', size: 12, tier: 1, vy: 30 }); ring(e.x, e.y, 30, '#f8a5c2', 0.25, { w: 2, nofill: true }); }
+      else if (e.t === 'piggold') { SND('coin'); V.texts.push({ x: e.x, y: e.y, up: 26, txt: `+${e.n}💰`, life: 1.1, max: 1.1, col: '#ffd54f', size: 16, tier: 1, vy: 40 }); burst(e.x, e.y, '#ffd54f', 10, 220, { k: 'ember', life: 0.8, max: 0.8, add: true }); }
+      else if (e.t === 'pighop') { V.texts.push({ x: e.x, y: e.y, up: 24, txt: '蹦！', life: 0.6, max: 0.6, col: '#f8a5c2', size: 12, tier: 1, vy: 30 }); ring(e.x, e.y, 30, '#f8a5c2', 0.25, { w: 2, nofill: true }); }
       else if (e.t === 'pigflee') { burst(e.x, e.y, '#ffe0ec', 6, 160); }
       // ---- 神技 ----
-      else if (e.t === 'sweet') { SND('full'); V.texts.push({ x: e.x, y: e.y - 42, txt: '🎯 甜蜜點！', life: 1, max: 1, col: '#69f0ae', size: 22, tier: 2, vy: 30 }); ring(e.x, e.y, 60, '#69f0ae', 0.35, { w: 4 }); sparks(e.x, e.y, '#b9f6ca', 12, 360); }
-      else if (e.t === 'skill') { const bad = e.bad, sm = e.small; V.texts.push({ x: e.x, y: e.y - 34, txt: e.txt, life: sm ? 0.8 : 1.2, max: sm ? 0.8 : 1.2, col: bad ? '#9a97b0' : '#ffd740', size: sm ? 13 : 20, tier: sm ? 1 : 2, vy: 30 }); if (!sm && !bad && !V.lowFx) { ring(e.x, e.y, 46, '#ffd740', 0.32, { w: 4 }); sparks(e.x, e.y, '#fff3b0', 10, 300); } // 角色能力觸發：金色光環＋火花
+      else if (e.t === 'sweet') { SND('full'); V.texts.push({ x: e.x, y: e.y, up: 42, txt: '🎯 甜蜜點！', life: 1, max: 1, col: '#69f0ae', size: 22, tier: 2, vy: 30 }); ring(e.x, e.y, 60, '#69f0ae', 0.35, { w: 4 }); sparks(e.x, e.y, '#b9f6ca', 12, 360); }
+      else if (e.t === 'skill') { const bad = e.bad, sm = e.small; V.texts.push({ x: e.x, y: e.y, up: 34, txt: e.txt, life: sm ? 0.8 : 1.2, max: sm ? 0.8 : 1.2, col: bad ? '#9a97b0' : '#ffd740', size: sm ? 13 : 20, tier: sm ? 1 : 2, vy: 30 }); if (!sm && !bad && !V.lowFx) { ring(e.x, e.y, 46, '#ffd740', 0.32, { w: 4 }); sparks(e.x, e.y, '#fff3b0', 10, 300); } // 角色能力觸發：金色光環＋火花
         if (!sm) { skillStars(e.x, e.y, traitTier(b, caster, 'finesse')); SND('combo'); ring(e.x, e.y, 64, '#ffd740', 0.4, { w: 4 }); sparks(e.x, e.y, '#fff59d', 14, 380); V.shake = Math.max(V.shake, 7); } }
       else if (e.t === 'tap') { skillStars(e.x, e.y, traitTier(b, caster, 'finesse')); vib(20); ring(e.x, e.y, 46, '#ffffff', 0.3, { w: 3, nofill: true }); if (e.kind === 'split') { sparks(e.x, e.y, '#c5cae9', 16, 420); V.bolts.push({ x1: e.x, y1: e.y, x2: e.x2, y2: e.y2, life: 0.18, seed: Math.random() * 1000 }); } }
-      else if (e.t === 'carom') { SND('hit'); V.texts.push({ x: e.x, y: e.y - 26, txt: '連撞！', life: 0.9, max: 0.9, col: '#fff', size: 16, tier: 2, vy: 30 }); ring(e.x, e.y, 40, '#ffffff', 0.25, { w: 3 }); }
+      else if (e.t === 'carom') { SND('hit'); V.texts.push({ x: e.x, y: e.y, up: 26, txt: '連撞！', life: 0.9, max: 0.9, col: '#fff', size: 16, tier: 2, vy: 30 }); ring(e.x, e.y, 40, '#ffffff', 0.25, { w: 3 }); }
       else if (e.t === 'over') SND(e.winner === 0 ? 'win' : 'lose');
-      else if (e.t === 'fullpower') { SND('full'); V.texts.push({ x: e.x, y: e.y - 42, txt: '全力！', life: 1, max: 1, col: '#ff5', size: 24, tier: 2, vy: 30 }); ring(e.x, e.y, 70, '#ffe066', 0.35, { w: 5 }); sparks(e.x, e.y, '#ffe066', 14, 380); V.shake = Math.max(V.shake, 6); }
+      else if (e.t === 'fullpower') { SND('full'); V.texts.push({ x: e.x, y: e.y, up: 42, txt: '全力！', life: 1, max: 1, col: '#ff5', size: 24, tier: 2, vy: 30 }); ring(e.x, e.y, 70, '#ffe066', 0.35, { w: 5 }); sparks(e.x, e.y, '#ffe066', 14, 380); V.shake = Math.max(V.shake, 6); }
       else if (e.t === 'shrink') { V.banner = { txt: '⚠ 場地縮小！', life: 1.2, max: 1.2, col: '#ff8a8a' }; V.shrinkT = 1.4; V.shake = Math.max(V.shake, 6); }
       else if (e.t === 'round') V.banner = { txt: e.extra ? '加時！' : `第 ${e.n} 輪${e.start ? (e.team === 0 ? '・我方先手' : '・敵方先手') : ''}`, life: e.start ? 1.4 : 1.0, max: e.start ? 1.4 : 1.0 };
       else if (e.t === 'skip') V.banner = { txt: (e.team === 0 ? '我方' : '敵方') + '全員暈眩，跳過', life: 1.2, max: 1.2 };
@@ -466,11 +466,12 @@
     for (const p of V.parts) { p.x += p.vx * dt; p.y += p.vy * dt; const d = Math.pow(p.drag, dt * 60); p.vx *= d; p.vy *= d; if (p.k === 'ember') p.vy -= 40 * dt; p.life -= dt; }
     keep(V.parts);
     if (V.parts.length > particleLimit()) V.parts.length = particleLimit();
-    // 新飄字（非傷害數字）若跟還在畫面上的飄字疊在一起，往上錯開一行
+    // 新飄字（非傷害數字）若跟還在畫面上的飄字疊在一起，往上錯開一行（用螢幕方向比較：橫屏時「上」是 -x）
+    const tV = t => (V.rot ? t.x : t.y) - (t.up || 0), tH = t => V.rot ? t.y : t.x;
     for (let i = 0; i < V.texts.length; i++) { const t = V.texts[i]; if (t.dmg || t.sep) continue; t.sep = 1;
       const lh = (t.size || 14) * 1.15 / Math.max(0.3, S);
-      for (let n = 0; n < 4; n++) { const q = V.texts.find(o => o !== t && !o.dmg && o.sep && Math.abs(o.x - t.x) < 60 / Math.max(0.3, S) && Math.abs(o.y - t.y) < lh); if (!q) break; t.y = q.y - lh; } }
-    for (const t of V.texts) { t.y -= t.vy * dt; t.life -= dt; } keep(V.texts);
+      for (let n = 0; n < 4; n++) { const q = V.texts.find(o => o !== t && !o.dmg && o.sep && Math.abs(tH(o) - tH(t)) < 60 / Math.max(0.3, S) && Math.abs(tV(o) - tV(t)) < lh); if (!q) break; t.up = (t.up || 0) + (tV(t) - (tV(q) - lh)); } }
+    for (const t of V.texts) { t.up = (t.up || 0) + t.vy * dt; t.life -= dt; } keep(V.texts);
     const dec = a => { for (const r of a) r.life -= dt; return keep(a); };
     for (const r of V.rings) if (r.dl > 0) { r.dl -= dt; r.life += dt; }
     V.rings = dec(V.rings); V.bolts = dec(V.bolts); V.flashes = dec(V.flashes); V.decals = dec(V.decals); V.walls = dec(V.walls); V.fx = dec(V.fx); V.ripples = dec(V.ripples);
@@ -1343,7 +1344,7 @@
     // 傷害數字
     V.texts.forEach(tx => {
       const age = tx.max - tx.life, pop = tx.tier >= 2 ? 1 + Math.max(0, 0.6 - age * 4) : 1 + Math.max(0, 0.3 - age * 3);
-      const px = Math.max(tx.size * 1.3, Math.min(W - tx.size * 1.3, CX + tx.x * S)), py = CY + tx.y * S;
+      const u = tx.up || 0, px = Math.max(tx.size * 1.3, Math.min(W - tx.size * 1.3, CX + (V.rot ? tx.x - u : tx.x) * S)), py = CY + (V.rot ? tx.y : tx.y - u) * S;
       ctx.save(); ctx.translate(px, py); if (V.rot) ctx.rotate(-Math.PI / 2); ctx.rotate(tx.rot || 0); ctx.scale(pop, pop); ctx.globalAlpha = Math.min(1, tx.life / tx.max * 3);
       if (tx.tier === 3 && (!V.lowFx || tx.txt === 'KO')) { // 暴擊：背後爆星
         ctx.fillStyle = '#ffcf3a'; ctx.strokeStyle = '#7a2a00'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k < 16; k++) { const a = k / 16 * TAU + age * 2, rr = k % 2 ? tx.size * 0.55 : tx.size * 1.1; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr - tx.size * 0.35); } ctx.closePath(); ctx.stroke(); ctx.fill();
