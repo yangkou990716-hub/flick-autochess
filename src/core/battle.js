@@ -1047,7 +1047,7 @@
     if (gone(1)) { finish(b, 0); return true; }
     if (gone(0)) { finish(b, 1); return true; }
     const e0 = m[0] <= 0, e1 = m[1] <= 0 && !b.sides[1].noAct;
-    if (e0 && e1) { finish(b, m[0] > m[1] ? 0 : 1); return true; }
+    if (e0 && e1) { finish(b, m[0] !== m[1] ? (m[0] > m[1] ? 0 : 1) : (b.lastMover ?? b.turn)); return true; } // 同時歸零：負得少的贏；一樣多＝最後出手的一方贏
     if (e1) { finish(b, 0); return true; }
     if (e0) { finish(b, 1); return true; }
     return false;
@@ -1073,6 +1073,7 @@
     b.shotCount++;
     const mv = b.bodies[b.mover];
     if (mv) { mv.acted = true; b.moves[t]--; ultEnd(mv); rhythmEnd(b, t); }
+    b.lastMover = t;
     b.tapQ = null;
     if (b.bodies.some(o => o.temp)) { b.bodies = b.bodies.filter(o => !o.temp); b.bodies.forEach((o, i) => o.i = i); }
     b.zones = b.zones.filter(z => isLine(z) ? z.left > 0 && (z.team !== t || z.placed === b.shotCount - 1) : --z.left > 0);
