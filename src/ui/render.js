@@ -1168,6 +1168,10 @@
     });
     ctx.globalAlpha = 1;
     const SP = FA.sprites, canSel = b.phase === 'aim' && b.turn === 0 ? FA.battle.avail(b, 0) : null;
+    // 數值標籤避讓：兩隻靠太近時，下面那隻的標籤往下錯開，避免數字疊在一起
+    const labDy = {}, labs = V.rot ? [] : b.bodies.filter(o => o.alive && !o.boss && !o.temp).map(o => ({ i: o.i, x: CX + o.x * S, y: CY + (o.y + o.r) * S + 10 * PIECE_SCALE })).sort((p, q) => p.y - q.y);
+    const LW = 46 * PIECE_SCALE, LH = 11 * PIECE_SCALE;
+    labs.forEach((p, k) => { const y0 = p.y; for (let j = 0; j < k; j++) { const q = labs[j]; if (Math.abs(p.x - q.x) < LW && Math.abs(p.y - q.y) < LH) p.y = q.y + LH; } labDy[p.i] = p.y - y0; });
     b.bodies.forEach(o => { ctx.save(); up(CX + o.x * S, CY + o.y * S); drawBody(o); ctx.restore(); });
     function drawBody(o) {
       if (o.hurt > 0) o.hurt -= dt * 3;
@@ -1232,7 +1236,7 @@
             ctx.restore();
           }
           const name = FA.battle.ultFor(o).name;
-          outTextC(name, Math.max(38, Math.min(W - 38, x)), y - r - 10, 12, fc, 3);
+          outTextC(name, Math.max(38, Math.min(W - 38, x)), Math.max(12, y - r - 10), 12, fc, 3);
         } else { ctx.strokeStyle = o.ultOn ? (ULT[o.ultOn] || ULT0).col : foe ? '#ff9a7a' : '#7fd8ff'; ctx.beginPath(); ctx.arc(x, y, r + 3, -Math.PI / 2, -Math.PI / 2 + TAU * (o.ultOn ? 1 : en)); ctx.stroke(); }
       }
       if (o.shield > 0) { // 護盾泡泡
@@ -1264,7 +1268,7 @@
       if (!o.boss) { // 照豹豹碰碰：血條下方顯示 ♥生命 ⚔攻擊（取代名字）
         const lb = statSprite(Math.max(0, Math.ceil(o.hp)), Math.round((o.atk || 0) * (FA.DATA.config.hitFlat || 1)));
         const w = lb.w * PIECE_SCALE, h = lb.h * PIECE_SCALE;
-        ctx.drawImage(lb.c, x - w / 2, by + bh - 1, w, h);
+        ctx.drawImage(lb.c, x - w / 2, by + bh - 1 + (labDy[o.i] || 0), w, h);
       }
     }
 
