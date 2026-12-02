@@ -3,7 +3,8 @@
   const D = g.FA.DATA;
   const achievements = [
     ['ricochet', '五連撞', '單發撞擊敵人 5 次', (_, r) => r.hits >= 5],
-    ['tenKills', '十面埋伏', '單場擊倒敵人 10 次', (_, r) => r.kills >= 10],
+    // 單場擊倒上限約 4～7（敵方動數 12、每倒一隻 -3 就結束），改為單局累計
+    ['tenKills', '十面埋伏', '單局累計擊倒敵人 30 次', (_, r) => r.runKills >= 30],
     ['legend', '傳說登場', '擁有 5 費 3 星角色', (_, r) => r.legend],
     ['sixBond', '六階共鳴', '啟動需要 6 個計數的羈絆階級', (_, r) => r.sixBond],
     ['noStand', '背水一戰', '全局未觸發鎖血免死並通關', (_, r) => r.cleanWin],
