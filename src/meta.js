@@ -72,8 +72,8 @@
     return typeof rule === 'number' ? '通關 A' + rule : '完成「' + M.achievements.find(a => a.id === rule)?.name + '」';
   }
   const catalogs = { asc: D.run.ascensions, opener: D.run.openers, env: D.run.envs };
-  function available() {
-    return Object.entries(catalogs).flatMap(([type, catalog]) => Object.keys(catalog)
+  function available() { // 開局詞綴已停用（v1.5），不列入「新解鎖」通知
+    return Object.entries(catalogs).filter(([type]) => type !== 'opener').flatMap(([type, catalog]) => Object.keys(catalog)
       .filter(id => requirement(type, id) != null && unlocked(type, id)).map(id => type + ':' + id));
   }
 
@@ -133,11 +133,13 @@
 
   function battleResult(r, b, res, stats, plane, variant) {
     observe(r, { deployed: true, enemies: b.bodies.filter(u => u.team === 1 && !u.temp) });
-    update(r, {
+    const facts = {
       hits: stats?.maxHits || 0, kills: stats?.kills || 0, hitDamage: stats?.maxHit || 0,
       streak: r.streak, flawless: res.win && res.node === 'battle' && b.deaths[0] === 0
-    }, (m, progress) => {
+    };
+    update(r, facts, (m, progress) => {
       progress.saved ||= !!res.saved;
+      facts.runKills = progress.kills = (Number.isInteger(progress.kills) ? progress.kills : 0) + (Number(stats?.kills) | 0);
       if (b.bodies.some(u => u.team === 1 && u.boss && !u.alive)) add(m.bosses, plane + ':' + variant);
     });
   }
