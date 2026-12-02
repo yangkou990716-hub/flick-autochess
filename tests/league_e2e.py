@@ -1,5 +1,5 @@
 # 連線自走棋模式端對端測試（假 Firebase）：python3 tests/league_e2e.py [輸出資料夾=/tmp/r7net]
-# 先在 repo 根目錄開：python3 -m http.server 8851（或設 PORT=其他埠）
+# 先在 repo 根目錄開：python3 -m http.server 8851（或設 PORT=其他埠；NETLAG=毫秒 模擬網路延遲＋監聽亂序）
 # 3 個同源分頁（A 房主、B、C）：建房、加入、開始；第 1 回合用真的按鈕（選策略、準備）；奇數 → 1 對＋1 場幽靈戰；
 # 第 2 回合商店時關掉 C → C 保留上回合隊伍、由 AI 代打；B 在對戰中重新整理 → 自動接回；一路打到有人淘汰、遊戲結束、名次完整。
 # 網址帶 fast=1（畫面上的對戰也直接算完）、lghp=20（起始血量，加快淘汰）——只在 netmock 下有效
@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/r7net'
 os.makedirs(OUT, exist_ok=True)
-BASE = 'http://localhost:' + os.environ.get('PORT', '8851') + '/index.html?netmock=1&fast=1&lghp=20&who='
+BASE = 'http://localhost:' + os.environ.get('PORT', '8851') + '/index.html?netmock=1&netlag=' + os.environ.get('NETLAG', '0') + '&fast=1&lghp=20&who='
 errors = []
 PAGES = {}
 
@@ -107,10 +107,23 @@ with sync_playwright() as pw:
     wait(lambda: st(a)['phase'] == 'battle', 10, '第 1 回合開戰')
     s = st(a); print('第 1 回合配對：', [(x['a'], x['b'], x['src']) for x in s['pairs']])
     assert s['np'] == 2 and sum(1 for x in s['pairs'] if x['b'] == '#ghost') == 1, '3 人應有 1 場幽靈戰'
+    # 房主 A 斷線 6 秒 → 房主轉移；A 重連後要標回在線（不然 A 之後每發都被 AI 代打）
+    a.evaluate('FA.netMock._drop(6000)')
+    wait(lambda: st(b)['host'] != pids['A'], 10, 'A 斷線後房主轉移')
+    wait(lambda: st(b)['players'][pids['A']]['online'], 15, 'A 重連後標回在線')
+    b.evaluate(f'FA.netMock.database().ref("leagues/{code}/players/{pids["A"]}").update({{online: false}})')  # 遲到的 onDisconnect
+    wait(lambda: st(b)['players'][pids['A']]['online'], 10, '遲到的 onDisconnect 後 A 補標在線')
+    # 同時觸發兩次進房（啟動自動接回＋按按鈕）：監聽器不能變兩份（會重複觸發）
+    n0 = a.evaluate('FA.netMock._nListeners()')
+    a.evaluate(f'Promise.all([FA.leagueNet.join("{code}"), FA.leagueNet.join("{code}")])')
+    wait(lambda: st(a)['code'] == code and st(a)['phase'] == 'battle', 10, 'A 重複進房後接回')
+    time.sleep(1); n1 = a.evaluate('FA.netMock._nListeners()')
+    assert n1 == n0, f'重複進房後監聽器從 {n0} 變成 {n1}'
+    print('A 斷線重連：房主', st(b)['host'] == pids['B'] and 'B' or st(b)['host'], '，A 已標回在線')
 
     bys = set()
     rounds_seen = set(); closed = False; reloaded = False; shots_png = False; spect_png = False
-    handed = False; spec_need = False; spec_seen = ''
+    handed = False; spec_need = False; spec_seen = ''; bg_done = False
     def handoff(before):
         # 換裝置：B 送出隊伍（雲端已備份）→ 關掉 B → 新分頁 B2（空的 localStorage）用接手連結接回 → 商店進度要和 B 一樣
         global b
@@ -161,6 +174,14 @@ with sync_playwright() as pw:
                 c.close(); closed = True; live.pop('C')
                 wait(lambda: not st(a)['players'][pids['C']]['online'], 10, 'A 看到 C 離線')
                 print('C 已離線')
+            if r == 2 and not bg_done and st(a)['scr'] == 'shop' and st(a)['me'].get('rdy') != r:
+                # A 在商店切出 App 超過 3 秒再回來（重新進房）：之後在商店的修改要進到送出的隊伍（商店和連線要用同一份 run）
+                hid = lambda v: a.evaluate(f"Object.defineProperty(document, 'hidden', {{configurable: true, get: () => {'true' if v else 'false'}}}); document.dispatchEvent(new Event('visibilitychange'))")
+                hid(True); time.sleep(3.3); hid(False)
+                wait(lambda: st(a)['code'] == code and st(a)['scr'] == 'shop' and st(a)['run'], 15, 'A 切回 App 後回到商店')
+                a.evaluate('FA.shopHost.run().gold = 77')
+                assert st(a)['run']['gold'] == 77, '切回 App 後商店和連線用的不是同一份 run（修改不會送出）'
+                print('A 商店中切出 App 再回來：商店修改有進到連線的 run'); bg_done = True
             for k, p in live.items():
                 s = st(p)
                 if s['scr'] == 'shop' and s['me'] and not s['me'].get('out') and s['me'].get('rdy') != r:
@@ -199,6 +220,7 @@ with sync_playwright() as pw:
     print('幽靈 AI 出手的回合', sorted({x[0] for x in ghost_ai}), '｜C 掉線 AI 代打的回合', sorted({x[0] for x in c_ai}))
     assert ghost_ai, '幽靈應由 AI 出手'
     assert handed, '沒有測到換裝置接手'
+    assert bg_done, '沒有測到商店中切出 App'
     print('觀戰列：', spec_seen.replace('\n', ' ') if spec_seen else '（沒看到）', '｜需要', spec_need)
     if spec_need: assert spec_seen and '離開房間' in spec_seen and 'vs' in spec_seen, '淘汰者觀戰時應有觀戰列'
     res = a.evaluate(f'FA.netMock._dump().leagues["{code}"].res || {{}}')
