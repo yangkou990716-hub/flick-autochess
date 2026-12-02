@@ -7,7 +7,7 @@
   const TAU = Math.PI * 2, FONT = '-apple-system,"PingFang TC","Noto Sans TC",sans-serif';
   const V = FA.view = { trails: {}, bolts: [], parts: [], texts: [], rings: [], flashes: [], decals: [], walls: [], fx: [], ripples: [], shake: 0, banner: null, cutin: null, edge: null, shrinkT: 0, chainShow: 0, chainN: 0, chainPulse: 0, screenFlash: 0 };
   let cv, ctx, W, H, RW, RH, VW, VH, dpr, S, CX, CY, bgCache = null, lastB = null, pillarCache = {}, battleArt = null;
-  let aimPreview = null, fastFrames = 0, lastDraw = 0, labelWarmup = null;
+  let aimPreview = null, fastFrames = 0, lastDraw = 0, labelWarmup = null, lastPaint = 0, idleDt = 0, idleSig = '';
   const dead = {}, hpLag = {}, spawnIn = {}, ghosts = {}, ripT = {}, pHit = {}, emitT = {}, vis = {}; // vis：棋子的視覺變形（壓扁回彈、跳起高度），不影響物理
   const motionPreference = g.matchMedia && g.matchMedia('(prefers-reduced-motion: reduce)');
   const reducedMotion = () => !!(FA.settings?.reduceMotion || motionPreference?.matches);
@@ -77,7 +77,7 @@
     shot = record = null; bestDamage = koTime = 0; koHold = false;
     battleArt = aimPreview = labelWarmup = null;
     if (fastFrames >= 120 && V.drawMs < 3) V.lowFx = false;
-    lastDraw = fastFrames = 0;
+    lastDraw = fastFrames = lastPaint = idleDt = 0; idleSig = '';
     lastB = null;
     if (ctx) ctx.clearRect(0, 0, RW, RH);
     V.trails = {}; V.bolts = []; V.parts = []; V.texts = []; V.rings = []; V.flashes = []; V.decals = []; V.walls = []; V.fx = []; V.ripples = [];
@@ -881,10 +881,16 @@
   const labelCache = new Map();
   const textDpr = Math.min(2, devicePixelRatio || 1);
   let measureCtx, textBuilds = 0;
+  const widthCache = new Map(); // 血量數字反覆出現：量過的寬度直接用
   function textWidth(font, text) {
+    const k = font + '|' + text; let w = widthCache.get(k);
+    if (w !== undefined) return w;
     if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d');
     measureCtx.font = font;
-    return measureCtx.measureText(text).width;
+    w = measureCtx.measureText(text).width;
+    if (widthCache.size >= 600) widthCache.delete(widthCache.keys().next().value);
+    widthCache.set(k, w);
+    return w;
   }
   function bodyLabel(o) {
     const name = o.name + (o.star > 1 ? '★'.repeat(o.star) : '');
@@ -944,6 +950,14 @@
     let c = glowCache[rgb]; if (c) return c;
     c = glowCache[rgb] = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 64 * 0.41, 64, 64, 64);
     g.addColorStop(0, `rgba(${rgb},0.6)`); g.addColorStop(1, `rgba(${rgb},0)`); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return c;
+  }
+  let decalC = null; // 焦痕：預先畫好的放射漸層（每幀每個焦痕建一個漸層 → 貼圖＋透明度）
+  function decalSprite() {
+    if (decalC) return decalC;
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(10,5,5,0.45)'); gr.addColorStop(1, 'rgba(10,5,5,0)'); x.fillStyle = gr; x.beginPath(); x.arc(64, 64, 64, 0, TAU); x.fill();
+    return decalC = c;
   }
   const flashCache = new Map();
   function flashSprite(f) {
@@ -1036,6 +1050,13 @@
       if (performance.now() - t0 > 12) V.lowFx = true;
       return;
     }
+    // 省電：瞄準階段畫面靜止（沒有粒子、飄字、移動、變形、受擊、拖曳）時只畫 30fps；
+    // 只有呼吸類循環動畫會變慢一半，畫面內容不變。跳過的 dt 累積到下一張再一起推進。
+    if (dt) idleDt += dt;
+    const sig = (ui.selIdx ?? '') + '|' + (ui.msg || '') + '|' + b.turn + '|' + b.shotCount + '|' + V.lowFx;
+    if (sig === idleSig && t0 - lastPaint < 28 && isIdle(b, ui)) return;
+    idleSig = sig; lastPaint = t0;
+    dt = dt ? idleDt : 0; idleDt = 0;
     textBuilds = 0;
     drawFrame(b, ui, dt, bossArena);
     const ms = performance.now() - t0;
@@ -1044,6 +1065,21 @@
     fastFrames = gap > 0 && gap < 24 && ms < 6 ? fastFrames + 1 : 0;
     if (V.drawMs > 12 || (gap > 42 && dt > 0 && b.phase === 'moving')) V.lowFx = true;
   };
+  function isIdle(b, ui) {
+    if (b.phase !== 'aim' || ui.aim || V.parts.length || V.texts.length || V.rings.length || V.flashes.length || V.bolts.length || V.fx.length || V.walls.length) return false;
+    if (V.cutin || V.banner || V.edge || record || V.chainShow > 0 || V.shake > 0.5 || V.screenFlash > 0 || koTime > 0 || shot) return false;
+    for (const k in spawnIn) return false;
+    for (const k in pHit) return false;
+    // 瞄準階段不跑物理：殘留速度、拖尾只會畫成固定的樣子，不算在動
+    for (const o of b.bodies) {
+      if (o.hurt > 0) return false;
+      const v = vis[o.i];
+      if (v && (v.q || v.qv || v.z || v.zv)) return false;
+      if (!o.alive) { if (!o.temp && (dead[o.i] == null || dead[o.i] < 0.55)) return false; continue; }
+      if (hpLag[o.i] == null || hpLag[o.i] > Math.max(0, o.hp / o.maxHp)) return false;
+    }
+    return true;
+  }
   function drawFrame(b, ui, dt, bossArena) {
     lastB = b;
     if (shot && b.shotCount > shot.n) finishShotFX(); // 線上預演結束後換回已結算的棋盤
@@ -1071,7 +1107,7 @@
     }
     drawShrinkWarn(b, t);
     // 焦痕
-    V.decals.forEach(d => { const gr = ctx.createRadialGradient(CX + d.x * S, CY + d.y * S, 0, CX + d.x * S, CY + d.y * S, d.r * S); gr.addColorStop(0, `rgba(10,5,5,${0.45 * Math.min(1, d.life / 1.5)})`); gr.addColorStop(1, 'rgba(10,5,5,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(CX + d.x * S, CY + d.y * S, d.r * S, 0, TAU); ctx.fill(); });
+    if (V.decals.length) { const dc = decalSprite(); V.decals.forEach(d => { const rr = d.r * S; ctx.globalAlpha = Math.min(1, d.life / 1.5); ctx.drawImage(dc, CX + d.x * S - rr, CY + d.y * S - rr, rr * 2, rr * 2); }); ctx.globalAlpha = 1; }
     // 牆面閃光
     if (fullFx() && V.walls.length) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
       V.walls.forEach(w => { const k = w.life / w.max, g = ctx.createRadialGradient(CX + w.x * S, CY + w.y * S, 0, CX + w.x * S, CY + w.y * S, 30 * (1.4 - k)); g.addColorStop(0, `rgba(220,210,255,${0.8 * k})`); g.addColorStop(1, 'rgba(220,210,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX + w.x * S, CY + w.y * S, 30 * (1.4 - k), 0, TAU); ctx.fill(); });
@@ -1351,7 +1387,7 @@
       if (tx.tier === 3 && (!V.lowFx || tx.txt === 'KO')) { // 暴擊：背後爆星
         ctx.fillStyle = '#ffcf3a'; ctx.strokeStyle = '#7a2a00'; ctx.lineWidth = 2; ctx.beginPath(); for (let k = 0; k < 16; k++) { const a = k / 16 * TAU + age * 2, rr = k % 2 ? tx.size * 0.55 : tx.size * 1.1; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr - tx.size * 0.35); } ctx.closePath(); ctx.stroke(); ctx.fill();
       }
-      if (tx.pill) { ctx.font = `900 ${tx.size}px ${FONT}`; const pw = ctx.measureText(tx.txt).width + tx.size; rrect(-pw / 2, -tx.size * 1.05, pw, tx.size * 1.45, tx.size * 0.7); ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fill(); ctx.strokeStyle = tx.pill; ctx.lineWidth = 2.5; ctx.stroke(); }
+      if (tx.pill) { const pw = tx.pw ??= textWidth(`900 ${tx.size}px ${FONT}`, tx.txt) + tx.size; rrect(-pw / 2, -tx.size * 1.05, pw, tx.size * 1.45, tx.size * 0.7); ctx.fillStyle = 'rgba(0,0,0,0.62)'; ctx.fill(); ctx.strokeStyle = tx.pill; ctx.lineWidth = 2.5; ctx.stroke(); }
       outTextC(tx.txt, 0, 0, tx.size, tx.col, tx.tier >= 2 ? 5 : 3);
       if (tx.tier === 3 && !V.lowFx) { ctx.globalAlpha *= 0.6; ctx.font = `900 ${tx.size}px ${FONT}`; ctx.fillStyle = '#fff'; ctx.save(); ctx.beginPath(); ctx.rect(-80, -tx.size, 160, tx.size * 0.45); ctx.clip(); ctx.fillText(tx.txt, 0, 0); ctx.restore(); }
       ctx.restore();
@@ -1422,12 +1458,12 @@
     if (ui.msg) {
       // 提示字：場地下方有空間就放下方；沒空間（橫屏）就放成底部膠囊，棋子靠近時變淡，不擋棋子
       const SH = V.rot ? RH : H, SW = V.rot ? RW : W, fb = V.rot ? CX + b.hw0 * S : CY + b.hh0 * S, my = Math.min(SH - 10, fb + 30), fs = 17;
-      ctx.font = `bold ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-      const tw = ctx.measureText(ui.msg).width, cramped = my - fb < 26;
+      const tw = textWidth(`bold ${fs}px ${FONT}`, ui.msg), cramped = my - fb < 26;
       let al = 1;
       if (cramped) { const x0 = SW / 2 - tw / 2 - 14, x1 = SW / 2 + tw / 2 + 14, y0 = my - fs - 6, y1 = my + 8, pr = S * PIECE_SCALE;
         if (b.bodies.some(o => { if (!o.alive || o.temp) return false; const p = V.toScreen(o.x, o.y), r = o.r * pr; return p.x + r > x0 && p.x - r < x1 && p.y + r + 26 > y0 && p.y - r < y1; })) al = 0.25;
         ctx.globalAlpha = al * 0.85; rrect(x0, y0, x1 - x0, y1 - y0, (y1 - y0) / 2); ctx.fillStyle = '#3b2a20'; ctx.fill(); }
+      ctx.font = `bold ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
       ctx.globalAlpha = al; ctx.strokeStyle = '#000a'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeText(ui.msg, SW / 2, my); ctx.fillStyle = ui.msgCol || '#fff'; ctx.fillText(ui.msg, SW / 2, my); ctx.globalAlpha = 1;
     }
   }
