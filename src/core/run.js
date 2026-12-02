@@ -146,10 +146,11 @@
   function buy(r, i) {
     const id = r.shop[i]; if (!id) return false;
     const cost = unitCost(r, id); if (r.gold < cost) return false;
-    const slot = r.bench.indexOf(null);
-    if (slot < 0 && count(r, id, 1) < 2) return false;
+    const slot = r.bench.indexOf(null), star = count(r, id, 1) >= 2, auto = slot < 0 && !star ? autoField(r, id) : null;
+    if (slot < 0 && !star && !auto) return false;
     r.gold -= cost; r.shop[i] = null; r.spentNode = true;
-    if (slot < 0) {
+    if (auto) { r[auto.zone][auto.i] = { uid: r.uid++, id, star: 1, items: [], weapon: null }; merge(r); }
+    else if (slot < 0) {
       const locs = []; ZONES.forEach(z => r[z].forEach((x, k) => { if (x && x.id === id && x.star === 1) locs.push({ zone: z, i: k }); }));
       const keep = unitAt(r, locs[0]), o = unitAt(r, locs[1]);
       r[locs[1].zone][locs[1].i] = null; keep.star = 2; absorb(r, keep, [o]); merge(r);
@@ -177,6 +178,12 @@
     r.gold += sellPrice(u, r); r.items.push(...u.items); if (u.weapon) r.weapons.push(u.weapon); r[l.zone][l.i] = null; return true;
   }
 
+  // 備戰區滿了但場上還有空位：買來的角色直接上場（先前台後後台；同名已在場上就不行）
+  function autoField(r, id) {
+    if (onField(r) >= lv(r).total || ['front', 'back'].some(z => r[z].some(u => u && u.id === id))) return null;
+    for (const zone of ['front', 'back']) for (let i = 0; i < lv(r)[zone]; i++) if (!r[zone][i]) return { zone, i };
+    return null;
+  }
   function slotOk(r, l) {
     if (l.zone === 'front') return l.i < lv(r).front;
     if (l.zone === 'back') return l.i < lv(r).back;
@@ -835,7 +842,7 @@
   }
 
   FA.run = { newRun, rollShop, reroll, buyXp, buy, sell, move, equip, equipWeapon, merge, makeItem, startBattle, endBattle, enemyTeam,
-    bossInfo: r => D().enemies.bosses[r.plane - 1][r.bossVar || 0], sellPrice, unitCost, lv, isBoss, isInvest, openInvest, fieldOver, dupOnField, onField, rerollEncounter, steps, unitAt, choose, advance, sfx, efx, nodeOptions,
+    bossInfo: r => D().enemies.bosses[r.plane - 1][r.bossVar || 0], sellPrice, unitCost, lv, isBoss, isInvest, openInvest, fieldOver, dupOnField, onField, autoField, rerollEncounter, steps, unitAt, choose, advance, sfx, efx, nodeOptions,
     exportTeam, importTeam, duelBattle, shopIds,
     cons, giveCons, useCons, consNeeds, carrierPending, rerollCarrier, carrierRerollCost }; // ---- 道具 ---- / ---- 補給 ----
   Object.assign(FA.run, { rollAffixes, rerollAffixes, affixExt, affixEnemy }); // ---- 敵人詞綴 ----

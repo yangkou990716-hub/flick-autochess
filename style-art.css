@@ -914,3 +914,10 @@ body.fa-rm #shop .card.owned-copy { animation: none; }
 #modal .run-end p{margin:2px 0;font-size:13px}
 @keyframes resPop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
 @media (max-height:340px){#modal .run-end .re-t{font-size:24px}#modal .re-u b{display:none}}
+/* 備戰欄格子小：只顯示頭像、星級、費用；數值在場上與詳情看 */
+#bench .u .ns{display:none}
+#bench .u img{width:88%;height:auto}
+/* 羈絆太多時直列可捲動，不鑽到底部條後面 */
+#shop .trpanel .traits{max-height:calc(100dvh - 195px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;-webkit-mask-image:linear-gradient(#000 85%,transparent)}
+#shop .trpanel .traits::-webkit-scrollbar{display:none}
+#bXp>b{white-space:nowrap}

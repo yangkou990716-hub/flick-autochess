@@ -347,7 +347,7 @@
       if (!id) return '<div class="card empty" aria-hidden="true"></div>';
       const U = D.units[id], cost = RUN.unitCost(run, id), c = owned(id), canStar = c[0] >= 2;
       const hasCopy = c.some(Boolean), matches = track.filter(t => U.traits.includes(t));
-      const poor = run.gold < cost, full = !benchFree && !canStar, upgrades = canStar && !poor;
+      const poor = run.gold < cost, full = !benchFree && !canStar && !RUN.autoField(run, id), upgrades = canStar && !poor;
       const ic = icon(id, 1, 64), matchNames = matches.map(t => D.traits[t].name).join('、');
       const border = matches.length ? `;--track-color:${D.traits[matches[0]].color};--track-color-end:${D.traits[matches.at(-1)].color}` : '';
       const higherStars = c.slice(1).map((n, k) => n ? `${'★'.repeat(k + 2)}×${n}` : '').filter(Boolean).join(' ');
