@@ -321,7 +321,6 @@ img.gi.tg{width:1.35em;height:1.35em}
   gap:6px;
   color:var(--cr);
   font-family:Huninn,system-ui,sans-serif;
-  background:linear-gradient(#23171bbb,#30202488 52%,#25191ccc),url(assets/art/web/board-bg.jpg) center/cover no-repeat;
 }
 #shop button{
   color:var(--ink);background:var(--cr);border:1px solid var(--ink);border-radius:8px;
@@ -892,19 +891,84 @@ body.fa-rm #shop .card.owned-copy { animation: none; }
 /* 窄螢幕（iPhone SE 類）：棋子下方生命／攻擊小字不得超出格子 */
 #shop .u .ns{max-width:100%;overflow:hidden;white-space:nowrap}
 @media (max-width:600px){#shop .u .ns{font-size:10px;gap:3px;letter-spacing:-.6px}#shop .u .ns img{display:none}#shop .u .ns span:last-child{color:#B9541F}}
-/* ===== v1.10 美術統一：備戰底欄與商店抽屜改成跟卡片、按鈕同一套奶油面板，不再用大片深棕色塊壓畫面 ===== */
-#shop .dock{background:#fff6e4f0;border:2px solid var(--ink);box-shadow:0 3px 0 #4e2a2e40}
-#shop .drawer{background:#fff6e4f7;border:2px solid var(--ink);box-shadow:0 4px 0 #4e2a2e40,0 6px 18px #4e2a2e33}
-#shop .dock .zl,#shop .dock .zt,#shop .zbench .zl b,#shop .drawer .dr-h,#shop .drawer .dr-h *{color:var(--ink)!important;text-shadow:none!important}
-#shop .zbench .row>*{background:#4e2a2e14;border-color:#4e2a2e40}
-#shop .drawer .dr-h span{background:#4e2a2e14;border-radius:6px}
-.stage-track{background:#fff6e4f0;border:2px solid var(--ink);box-shadow:0 3px 0 #4e2a2e40}
-#shop .stage-track .pill{color:var(--ink)}
-#shop .stage-track #tHp{border-left-color:#4e2a2e40;color:#C8432F}
-#shop .zbench .row>*{background:#4e2a2e0d;border:2px dashed #4e2a2e38}
-#shop .chip{background:#fff6e4f0!important;color:var(--ink)!important;border:1.5px solid #4e2a2e80!important;text-shadow:none!important}
-#shop .stage-track #tHp,#shop .stage-track #tHp b{color:#C8432F!important;text-shadow:none!important}
-#shop #bench .slot{background:#4e2a2e0f!important;border:2px dashed #4e2a2e45!important;border-radius:8px}
+/* 泳池備戰：池面、棋位、浮出的商店依次提高對比。 */
+#shop{
+  --shop-paper:#fff1d6;
+  --shop-ink:#343b50;
+  --shop-edge:#343b5073;
+  --shop-shadow:#213a4940;
+  --shop-coral:#ef795b;
+  --shop-gold-wash:#e9b64d3d;
+  color:var(--shop-paper);
+  background:linear-gradient(150deg,#2e64696b,#213e51ba),url(assets/art/web/board-bg.jpg) center/cover no-repeat;
+}
+#shop button,
+#shop .packpanel .item,
+#shop #lgBar{
+  color:var(--shop-ink);
+  background:var(--shop-paper);
+  border:1px solid var(--shop-edge);
+}
+#shop button{box-shadow:0 1px 2px var(--shop-shadow)}
+#shop .dock,
+#shop .drawer,
+#shop .stage-track{
+  background:var(--shop-paper);
+  border:1px solid var(--shop-edge);
+  box-shadow:0 2px 5px var(--shop-shadow);
+}
+#shop .drawer{
+  background:linear-gradient(155deg,#fff7e7,var(--shop-paper));
+  box-shadow:0 5px 16px var(--shop-shadow);
+}
+#shop :is(.dock .zl,.zbench .zl b,.drawer .dr-h,.drawer .dr-h *,.stage-track .pill){
+  color:var(--shop-ink);
+  text-shadow:none;
+}
+#shop .drawer .dr-h span{background:#343b5010;border-radius:6px}
+#shop .trpanel .trait-row:not(.tracked){
+  background:#16394591;
+  border-radius:7px;
+}
+#shop .trpanel .trait-row .tr:not(.act){color:var(--shop-paper)}
+#shop .stage-track #tHp{border-left-color:#343b5040}
+#shop .stage-track #tHp,#shop .stage-track #tHp b{color:#9f342b}
+#shop .pm-node{background:#dce2d9;border-color:#343b502e}
+#shop .pm-node.done{background:#a8cbc2}
+#shop .pm-node.now{background:#f9c5b4;border-color:#a44a3a;box-shadow:none}
+#shop .board .slot{
+  background:#fff1d617;
+  border-color:#fff1d66b;
+  box-shadow:inset 0 1px 2px #213a4952;
+}
+#shop .board .slot.lock{background:#223e491c;border-color:#fff1d63b}
+#shop #bench .slot{background:#343b5009;border:1px dashed #343b5073}
+#shop .chip{
+  background:var(--shop-paper)!important;color:var(--shop-ink)!important;
+  border:1px solid var(--shop-edge)!important;text-shadow:none!important;
+}
+#shop .slot .u,
+#shop .u .ns,
+#shop :is(.u,.card) .cc{
+  color:var(--shop-ink);
+  background-color:var(--shop-paper);
+}
+#shop .card{
+  background:#fff7e7!important;
+  color:var(--shop-ink);
+}
+#shop .card.empty{background:#343b5009!important;border-color:#343b5040!important}
+#shop .card:not(.tracked-card) .cc{background:#f7df9e}
+#shop .c-r .c-go{background:var(--shop-coral);color:#22293a}
+#shop .c-r .c-go.locked{background:#d9cdc0;color:var(--shop-ink);filter:none}
+#shop .c-r .c-shop{background:var(--shop-paper)}
+#shop .c-r .c-shop[aria-expanded="true"]{background:#e3ebdb;border-color:#466b68}
+#shop #tGold{
+  padding:1px 4px;border-radius:5px;
+  background:var(--shop-gold-wash);color:var(--shop-ink);
+}
+#shop .c-xp .xpb{background:#343b5026}
+#shop .pack-empty{background:#fff1d617;border-color:#fff1d66b}
 /* v1.11 一局結束畫面 */
 #modal .run-end{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;text-align:center}
 #modal .run-end .re-t{margin:0;font-size:30px;letter-spacing:4px;color:#fff;-webkit-text-stroke:2px var(--ink);paint-order:stroke;text-shadow:0 3px 0 var(--ink);animation:resPop .5s cubic-bezier(.2,1.6,.4,1) both}
