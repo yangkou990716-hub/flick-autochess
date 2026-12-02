@@ -1321,7 +1321,20 @@
       el.textContent = t;
     });
   }
-  (function () { const base = renderShop; renderShop = function () { base(); obShopTags(); showFirstShopStep(); }; })();
+
+  (function () {
+    const base = renderShop;
+    renderShop = function () {
+      const dock = $('shop').querySelector('.dock');
+      if (firstShopLesson() && dock.dataset.firstStep === 'buy' && run.bench.some(Boolean)) {
+        FA.settings.shopFold = true;
+        saveSet();
+      }
+      base();
+      obShopTags();
+      showFirstShopStep();
+    };
+  })();
   let obKOEl = null, obKOT = 0;
   function obKO(n) { // 戰鬥中第一次有我方被擊倒
     if (!obOn() || ob.ko) return;
