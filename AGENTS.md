@@ -24,7 +24,7 @@
 - `src/online.js`、`src/league.js`：連線 1v1、連線自走棋（Firebase RTDB）
 - `src/netmock.js`：測試用假 Firebase，會照正式規則拒絕多餘欄位
 - `data/`：所有數值（config、units、ults、traits、run、meta）
-- `sw.js`：改任何檔案都要把 `VERSION` 加 1（目前 'fa-v81'），新檔案要加進 FILES
+- `sw.js`：改任何檔案都要把 `VERSION` 加 1（目前 'fa-v88'），新檔案要加進 FILES
 
 ## 重要規則（容易改壞）
 - 碰撞傷害：只有「輪到的一方」造成傷害；力道不影響傷害（攻擊 × config.hitFlat 1.45），只有 config.speedDmgTypes 的角色照速度算。
@@ -50,4 +50,4 @@ league_e2e 在電腦忙時可能超時，單獨重跑即可。
 - 一個任務開一個分支、一個 PR，不要直接推 main。
 - 同時做的任務盡量不要改同一個檔案（尤其 src/main.js、style-art.css），避免衝突。
 - 合併前先 rebase 最新 main，再跑一次測試；sw.js 的 VERSION 以合併當下最新的再加 1。
-4. 戰鬥標籤：已做「靠太近往下錯開」（render.js labDy），但碰撞瞬間棋子被撞飛、或上方棋子的大招名仍可能蓋到數值；橫屏旋轉模式（V.rot）沒做避讓。
+4. 戰鬥標籤已改成螢幕座標避讓（render.js labDy／ultDy），橫豎屏都生效；撞擊瞬間棋子重疊時仍可能疊一下，屬正常。
