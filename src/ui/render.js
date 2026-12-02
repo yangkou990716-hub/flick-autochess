@@ -892,6 +892,8 @@
   }
   const statCache = new Map(), statIc = {};
   ['heart', 'swords'].forEach(n => { const im = new Image(); im.onload = () => { statIc[n] = im; statCache.clear(); }; im.src = 'assets/art/icons/' + n + '.png'; });
+  // 數值標籤大小：跟棋子一樣放大 1.5 倍，但小螢幕（短邊 < 390）跟著縮，避免標籤比場地還擠（最小 0.75 倍）
+  const labScale = () => PIECE_SCALE * Math.max(0.75, Math.min(1, Math.min(RW, RH) / 390));
   function statSprite(hp, atk) {
     const k = hp + '|' + atk; let L = statCache.get(k);
     if (!L) {
@@ -1185,7 +1187,7 @@
       const hit = a => boxes.find(q => a.x0 < q.x1 && a.x1 > q.x0 && a.y0 < q.y1 && a.y1 > q.y0);
       const place = (a, dir) => { for (let n = 0; n < 6; n++) { const q = hit(a); if (!q) break; const d = dir > 0 ? q.y1 - a.y0 + 1 : q.y0 - a.y1 - 1; a.y0 += d; a.y1 += d; if (a.y1 > SH - 2 || a.y0 < 2) dir = -dir; } boxes.push(a); return a; };
       live.filter(q => !q.o.boss).sort((p, q) => p.y - q.y).forEach(q => {
-        const o = q.o, lb = statSprite(Math.max(0, Math.ceil(o.hp)), Math.round((o.atk || 0) * hf)), w = lb.w * PS, h = lb.h * PS;
+        const o = q.o, lb = statSprite(Math.max(0, Math.ceil(o.hp)), Math.round((o.atk || 0) * hf)), w = lb.w * labScale(), h = lb.h * labScale();
         const y0 = q.y + q.r + 5 + 4 * PS - 1, up0 = q.y - q.r - h - 2, hh = h * 0.8;
         // 候選位置：正下方 → 正上方 → 下方再錯開一格 → 上方再錯開一格；選第一個不撞、不出畫面的
         const cands = [y0, up0, y0 + hh + 1, up0 - hh - 1], ok = ty => ty > 2 && ty + hh < SH - 2 && !hit({ x0: q.x - w / 2, x1: q.x + w / 2, y0: ty, y1: ty + hh });
@@ -1293,7 +1295,7 @@
       ctx.fillStyle = '#ffffff40'; ctx.fillRect(bx, by, bw * hp, bh / 2);
       if (!o.boss) { // 照豹豹碰碰：血條下方顯示 ♥生命 ⚔攻擊（取代名字）
         const lb = statSprite(Math.max(0, Math.ceil(o.hp)), Math.round((o.atk || 0) * (FA.DATA.config.hitFlat || 1)));
-        const w = lb.w * PIECE_SCALE, h = lb.h * PIECE_SCALE;
+        const w = lb.w * labScale(), h = lb.h * labScale();
         ctx.drawImage(lb.c, x - w / 2, by + bh - 1 + (labDy[o.i] || 0), w, h);
       }
     }
