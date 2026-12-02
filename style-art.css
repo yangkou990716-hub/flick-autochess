@@ -1036,7 +1036,9 @@ body.fa-rm #shop .card.owned-copy { animation: none; }
 #modal .run-end p{margin:0;font-size:12px;color:var(--result-muted)}
 #modal .run-end .res-more p{padding:0 10px 6px;text-align:left}
 @media (max-height:340px){
-  #modal .run-end{gap:4px}
+  #modal .box.run-end-box{max-height:94dvh}
+  #modal .run-end{gap:3px}
+  #modal .re-line{padding-block:2px}
   #modal .run-end .re-t{font-size:24px;line-height:1.2}
   #modal .run-end :is(.re-sub,.re-loss){font-size:11px;line-height:1.2}
   #modal .re-stats div{min-width:56px;padding:2px 6px}
