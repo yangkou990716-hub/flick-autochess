@@ -106,12 +106,14 @@
   });
   const flash = f => { if (fullFx() && V.flashes.length < 48) V.flashes.push(f); };
   const particleLimit = () => V.lowFx ? MAXP_LOW : MAXP;
-  const add = p => { if (V.parts.length < particleLimit()) V.parts.push(p); };
+  // upv：往螢幕上方飄的速度（橫屏時場地轉 90°，上方是 -x，原本的橫向亂數改當成左右飄）
+  const upify = p => { if (p.upv) { if (V.rot) { p.vy = p.vx || 0; p.vx = -p.upv; } else p.vy = -p.upv; } return p; };
+  const add = p => { if (V.parts.length < particleLimit()) V.parts.push(upify(p)); };
   const burst = (x, y, col, n, sp, o) => {
     const count = Math.min(V.lowFx ? Math.ceil(n * 0.65) : n, particleLimit() - V.parts.length);
     for (let i = 0; i < count; i++) {
       const a = Math.random() * TAU, s = sp * (0.3 + Math.random());
-      V.parts.push(Object.assign({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.4, max: 0.9, col, k: 'dot', sz: 2 + Math.random() * 2.5, drag: 0.9 }, o));
+      V.parts.push(upify(Object.assign({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + Math.random() * 0.4, max: 0.9, col, k: 'dot', sz: 2 + Math.random() * 2.5, drag: 0.9 }, o)));
     }
   };
   const sparks = (x, y, col, n, sp) => burst(x, y, col, n, sp, { k: 'streak', life: 0.25 + Math.random() * 0.2, max: 0.45, drag: 0.86, add: true });
@@ -165,7 +167,7 @@
       burst(x, y, '#7e57c2', 18, 200, { k: 'smoke', sz: 18, life: 0.9, max: 0.9, drag: 0.94 });
     } else if (type === 'heal') {
       fx({ k: 'beam', x, y, r: 46, life: 0.9, max: 0.9, rgb: '255,240,170' });
-      burst(x, y, '#fff6c2', 18, 160, { k: 'plus', vy: -90, drag: 0.94, life: 1, max: 1 }); burst(x, y, '#ffffff', 10, 220, { k: 'feather', life: 1.2, max: 1.2, drag: 0.95 });
+      burst(x, y, '#fff6c2', 18, 160, { k: 'plus', upv: 90, drag: 0.94, life: 1, max: 1 }); burst(x, y, '#ffffff', 10, 220, { k: 'feather', life: 1.2, max: 1.2, drag: 0.95 });
     }
   }
   // 大招移動中：光暈＋拖尾粒子（每幀呼叫，依 dt 噴發）
@@ -203,7 +205,7 @@
     else if (type === 'overdrive') { add({ x: bx + j(), y: by + j(), vx: j() * 5, vy: j() * 5, life: 0.3, max: 0.3, col: '#fff176', k: 'streak', drag: 0.85, add: true }); }
     else if (type === 'deadeye') { add({ x: bx + j() * 0.5, y: by + j() * 0.5, vx: -o.vx * 0.2, vy: -o.vy * 0.2, life: 0.25, max: 0.25, col: '#ff8fa6', k: 'streak', drag: 0.9, add: true }); }
     else if (type === 'eclipse') { add({ x: bx + j(), y: by + j(), vx: j(), vy: j(), life: 0.7, max: 0.7, col: '#4a3a6a', k: 'smoke', sz: 12 + Math.random() * 8, drag: 0.95 }); }
-    else if (type === 'heal') { add({ x: bx + j(), y: by + j(), vx: j(), vy: -50, life: 0.8, max: 0.8, col: '#fff6c2', k: Math.random() < 0.5 ? 'plus' : 'feather', drag: 0.95, add: true }); }
+    else if (type === 'heal') { add({ x: bx + j(), y: by + j(), vx: j(), upv: 50, life: 0.8, max: 0.8, col: '#fff6c2', k: Math.random() < 0.5 ? 'plus' : 'feather', drag: 0.95, add: true }); }
   }
   function hexPath(x, y, r, rot) { ctx.beginPath(); for (let k = 0; k < 6; k++) { const a = rot + k * Math.PI / 3; k ? ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r) : ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.closePath(); }
 
@@ -356,7 +358,7 @@
       else if (e.t === 'freeze') { SND('freeze'); V.texts.push({ x: e.x, y: e.y, up: 24, txt: '❄ 冰凍', life: 0.9, max: 0.9, col: '#8df', size: 14, tier: 1, vy: 30 }); burst(e.x, e.y, '#dff4ff', 14, 200); ring(e.x, e.y, 34, '#bdf', 0.3); }
       else if (e.t === 'poison') { SND('poison'); burst(e.x, e.y, '#9ccc65', 8, 110, { k: 'bubble', life: 0.8, max: 0.8, drag: 0.92 }); }
       else if (e.t === 'bolt') { SND('zap'); V.bolts.push({ x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, life: 0.28, seed: Math.random() * 1000 }); sparks(e.x2, e.y2, '#fff59d', 6, 260); }
-      else if (e.t === 'heal') { SND('heal'); V.texts.push({ x: e.x, y: e.y, up: 22, txt: '+治療', life: 0.9, max: 0.9, col: '#7f7', size: 14, tier: 1, vy: 35 }); burst(e.x, e.y, '#7f7', 10, 120, { k: 'plus', vy: -60, drag: 0.94 }); }
+      else if (e.t === 'heal') { SND('heal'); V.texts.push({ x: e.x, y: e.y, up: 22, txt: '+治療', life: 0.9, max: 0.9, col: '#7f7', size: 14, tier: 1, vy: 35 }); burst(e.x, e.y, '#7f7', 10, 120, { k: 'plus', upv: 60, drag: 0.94 }); }
       else if (e.t === 'revive') { SND('revive'); V.banner = { txt: '復活！', life: 1.1, max: 1.1, col: '#fff3c4' }; burst(e.x, e.y, '#fff3c4', 30, 300, { add: true }); ring(e.x, e.y, 90, '#fff3c4', 0.6); }
       else if (e.t === 'ult') {
         const o = e.i == null ? caster : b.bodies[e.i], type = e.type || 'nova';
@@ -374,7 +376,7 @@
         if (o) { spawnIn[o.i] = 0.7; delete dead[o.i]; hpLag[o.i] = 1; V.trails[o.i] = []; delete ghosts[o.i]; }
         fx({ k: 'beam', x: e.x, y: e.y, r: (o ? o.r : 26) * 1.1, life: 1, max: 1, rgb: e.team === 0 ? '90,210,255' : '255,110,110' });
         ring(e.x, e.y, 60, e.team === 0 ? '#7cf' : '#f87', 0.5, { w: 4, dl: 0.25 }); sparks(e.x, e.y, '#fff', 10, 260); ripple(e.x, e.y, 50, 0.9, 0.7);
-        burst(e.x, e.y, e.team === 0 ? '#bdf' : '#fbb', 14, 60, { vy: -120, k: 'ember', life: 0.9, max: 0.9, drag: 0.97, add: true });
+        burst(e.x, e.y, e.team === 0 ? '#bdf' : '#fbb', 14, 60, { upv: 120, k: 'ember', life: 0.9, max: 0.9, drag: 0.97, add: true });
         textPush(e.x, [e.y, 40], '復活', e.team === 0 ? '#9fe3ff' : '#ffb0b0', 15, 1, { vy: 26 }); }
       else if (e.t === 'death') {
         SND('death');
@@ -463,7 +465,7 @@
   // 原地移除過期項目（不每幀配置新陣列）
   const keep = a => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i].life > 0) a[n++] = a[i]; a.length = n; return a; };
   V.update = dt => {
-    for (const p of V.parts) { p.x += p.vx * dt; p.y += p.vy * dt; const d = Math.pow(p.drag, dt * 60); p.vx *= d; p.vy *= d; if (p.k === 'ember') p.vy -= 40 * dt; p.life -= dt; }
+    for (const p of V.parts) { p.x += p.vx * dt; p.y += p.vy * dt; const d = Math.pow(p.drag, dt * 60); p.vx *= d; p.vy *= d; if (p.k === 'ember') { if (V.rot) p.vx -= 40 * dt; else p.vy -= 40 * dt; } p.life -= dt; } // 火星往螢幕上方飄（橫屏時上方是 -x）
     keep(V.parts);
     if (V.parts.length > particleLimit()) V.parts.length = particleLimit();
     // 新飄字（非傷害數字）若跟還在畫面上的飄字疊在一起，往上錯開一行（用螢幕方向比較：橫屏時「上」是 -x）
