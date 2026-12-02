@@ -9,7 +9,14 @@
 
   // ---------- 設定（震動、播放速度）：FA.settings 給 render.js 共用 ----------
   const SET_KEY = 'fa_settings';
-  FA.settings = Object.assign({ vibrate: true, speed: 1, aim: 'short', hand: 'right', reduceMotion: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), lang: 'zh-Hant', onboard: true, shopFold: true }, (() => { try { return JSON.parse(localStorage.getItem(SET_KEY)) || {}; } catch (e) { return {}; } })());
+  const SET_DEF = { vibrate: true, speed: 1, aim: 'short', hand: 'right', reduceMotion: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches), lang: 'zh-Hant', onboard: true, shopFold: true };
+  const SET_OK = { speed: v => v === 1 || v === 2, aim: v => v === 'short' || v === 'long', hand: v => v === 'left' || v === 'right' }; // 損毀值（如 speed:"abc"）回預設
+  FA.settings = (() => {
+    let raw; try { raw = JSON.parse(localStorage.getItem(SET_KEY)); } catch (e) { }
+    const s = Object.assign({}, SET_DEF, raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {});
+    for (const k in SET_DEF) if (typeof s[k] !== typeof SET_DEF[k] || (SET_OK[k] && !SET_OK[k](s[k]))) s[k] = SET_DEF[k];
+    return s;
+  })();
   const saveSet = FA.saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(FA.settings)); } catch (e) { } };
   const vib = ms => { if (FA.settings.vibrate) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) { } };
 
@@ -223,8 +230,8 @@
     if (p && p.type === 'env' && run.affixSeen === false && run.affixes && run.affixes.length && affixIntro()) return; // 開局詞綴 → 敵人詞綴 → 投資環境
     if (p) {
       if (['opener', 'env'].includes(p.type) && p.options.some(id => !META.unlocked(p.type, id))) {
-        const catalog = p.type === 'opener' ? RD.openers : RD.envs;
-        p.options = [...new Set([...p.options, ...Object.keys(catalog)])].filter(id => META.unlocked(p.type, id)).slice(0, 3);
+        if (p.type === 'env') p.options = RUN.envOptions(run, META.unlocked); // 重抽：概念股最多 1 個、順序隨機
+        else p.options = [...new Set([...p.options, ...Object.keys(RD.openers)])].filter(id => META.unlocked(p.type, id)).slice(0, 3);
       }
       const sub = p.type === 'env' ? '開局選一次，整局都生效' : p.type === 'path' ? `第 ${run.plane} 位面・節點 ${run.step + 1}/${RUN.steps(run).length}` : p.type === 'strategy' ? (p.invest ? `投資節點（第 ${run.plane} 位面・節點 ${run.step + 1}）・選完照常出戰` : p.tier ? RD.tiers[p.tier].name + '投資策略' : '黃金、稜彩越強，之後敵人也越強') : p.type === 'encounter' ? `只有遭遇節點能選難度${p.rerolls > 0 ? '・可刷新 1 次' : ''}` : '';
       $('modalBox').className = 'box pick pick-' + p.type;
@@ -1071,8 +1078,8 @@
   });
   addEventListener('popstate', () => { if (!history.state?.[traitBackKey]) closeTraitDetail(true); });
   const achHTML = () => { const m2 = META.state(); return D.meta.achievements.map(a => { const earned = m2.achievements.includes(a.id);
-    return `<div class="choice"><b>${earned ? '✓' : '🔒'} ${a.name}</b><div>${a.desc}</div>${a.id === 'styles' ? '<small>' + m2.styles.length + '/' + Object.keys(D.traits).length + ' 種流派</small>' : ''}<div class="meta-reward"><i style="background:${a.color}"></i>稱號與商店卡背</div>${earned ? `<button data-equip="${a.id}" ${m2.cosmetic === a.id ? 'disabled' : ''}>${m2.cosmetic === a.id ? '使用中' : '使用獎勵'}</button>` : ''}</div>`; }).join(''); };
-  const codexEntries = { env: RD.envs, opener: RD.openers, strategy: RD.strategies, affix: D.enemies.affixes };
+    return `<div class="choice"><b>${earned ? '✓' : '🔒'} ${a.name}</b><div>${a.desc}</div>${a.id === 'styles' ? '<small>' + m2.styles.length + '/' + Object.keys(D.traits).length + ' 種流派</small>' : ''}${a.id === 'tenKills' && Number.isInteger(run?.meta?.kills) && /單局/.test(a.desc) ? '<small>本局 ' + run.meta.kills + '/' + ((a.desc.match(/(\d+)\s*次/) || [])[1] || '?') + '</small>' : ''}<div class="meta-reward"><i style="background:${a.color}"></i>稱號與商店卡背</div>${earned ? `<button data-equip="${a.id}" ${m2.cosmetic === a.id ? 'disabled' : ''}>${m2.cosmetic === a.id ? '使用中' : '使用獎勵'}</button>` : ''}</div>`; }).join(''); };
+  const codexEntries = { env: RD.envs, strategy: RD.strategies, affix: D.enemies.affixes };
   const codexIcon = (type, id) => FA.gi(type === 'strategy' ? 'medal' : type === 'affix' ? 'skull' : ENV_IC[id] || 'globe');
   const runCards = type => Object.entries(codexEntries[type]).map(([id, entry]) => {
     const st = !META.unlocked(type, id) ? 'lock' : META.picked(type, id) ? 'ok' : 'q';
@@ -1081,7 +1088,7 @@
     if (st === 'q') return cxCard({ st: 'unknown', av: qIc(), name: type === 'affix' ? '尚未遇過' : '還沒選過', attr });
     return cxCard({ st: 'got', av: codexIcon(type, id), name: entry.name, sub: entry.desc, attr, col: RD.tiers[entry.tier]?.color });
   }).join('');
-  const GRID = { 角色: 1, 裝備: 1, 首領: 1, 環境: 1, 開局: 1, 策略: 1, 詞綴: 1 };
+  const GRID = { 角色: 1, 裝備: 1, 首領: 1, 環境: 1, 策略: 1, 詞綴: 1 };
   const TABS = {
     角色: () => RUN.shopIds().sort((a, b) => D.units[a].cost - D.units[b].cost).map(id => {
       const bits = META.state().units[id] || 0, U = D.units[id];
