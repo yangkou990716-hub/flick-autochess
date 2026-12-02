@@ -7,20 +7,22 @@
   const clone = b => { const c = JSON.parse(JSON.stringify(b)); c.events = []; return c; };
   const EVAL_STEPS = 1000; // 預演最多約 8 秒（固定步長 1/120），大部分傷害都在前段，換取效能
   // 總動數制：擊倒對手＝對方動數 -deathCost，自己被打倒同理，所以擊殺／陣亡以「動數價值」move 計分
-  const W = { own: 0.9, move: 60, killHp: 0.15, dieHp: 0.15, combo: 35, freeze: 45, poison: 0.7, spike: 1.6, zone: 0.4, expose: 20, ring: 12, win: 2000, lose: 2000, fear: 30, rhythm: 35, beat: 30 };
+  const W = { own: 0.9, move: 60, killHp: 0.15, dieHp: 0.15, combo: 35, freeze: 45, poison: 0.7, spike: 1.6, zone: 0.4, expose: 20, ring: 12, win: 2000, lose: 2000, fear: 30, rhythm: 35, beat: 30, ultWaste: 40 };
 
   const CHUNK = 16; // 每批固定物理步數；批次之間才檢查畫面預算
   function* evalShotWork(b, team, idx, ang, pw, ult, tap, expert, sliced) {
-    const c = clone(b);
+    const c = clone(b), ultOn = FA.battle.ultReady(b, b.bodies[idx]);
     if (!FA.battle.launch(c, idx, ang, pw, ult, tap)) return -1e9;
     // 全場都慢於最低傷害速度時，直接歸零（仍會觸發「停下時」能力），省下尾段滑行的計算
     const ab = c.bodies[idx].ab;
     const usesLines = (ab && (ab.type === 'rampDrop' || ab.type === 'ropeDrop')) || c.zones.some(z => z.kind === 'ramp' || z.kind === 'rope');
     const slow = usesLines ? FA.DATA.config.stopV : FA.DATA.config.minHitSpeed;
-    for (let k = 0; !FA.battle.step(c) && k < EVAL_STEPS; k++) {
-      if ((k & 3) === 3 && !c.pending.length && c.bodies.every(o => !o.alive || (o.vx * o.vx + o.vy * o.vy) < slow * slow)) c.bodies.forEach(o => { o.vx = o.vy = 0; });
-      if (sliced && (k + 1) % CHUNK === 0) yield;
-    }
+    try { // 物理丟例外（例：首領分裂後的分身帶著大招狀態）時把這發當成不可選，避免整個 AI 當掉
+      for (let k = 0; !FA.battle.step(c) && k < EVAL_STEPS; k++) {
+        if ((k & 3) === 3 && !c.pending.length && c.bodies.every(o => !o.alive || (o.vx * o.vx + o.vy * o.vy) < slow * slow)) c.bodies.forEach(o => { o.vx = o.vy = 0; });
+        if (sliced && (k + 1) % CHUNK === 0) yield;
+      }
+    } catch (e) { return -1e9; }
     const cfg = FA.DATA.config, dc = cfg.deathCost, foe = 1 - team, noRev = b.sides[foe].noRevive;
     let s = 0, foesLeft = 0, kills = 0, deaths = 0, bossDown = false;
     b.bodies.forEach((o0, i) => {
@@ -61,6 +63,7 @@
     }
     const z0 = b.zones.length;
     for (let i = z0; i < c.zones.length; i++) if (c.zones[i].team === team) s += (c.zones[i].dmg || 0) * W.zone;
+    if (ultOn && s < W.ultWaste) s -= W.ultWaste; // 滿能量大招打空（沒什麼收穫）：寧可換別隻、留給下一個好角度
     return s;
   }
 
@@ -69,12 +72,22 @@
   }
 
   // 反彈球（長方形牆）：把目標對四面牆做鏡射，直接瞄鏡像點
-  function bankAngles(b, m, f) {
+  function bankShots(b, m, f) {
     const lx = b.hw - m.r, ly = b.hh - m.r, out = [];
     [[2 * lx - f.x, f.y], [-2 * lx - f.x, f.y], [f.x, 2 * ly - f.y], [f.x, -2 * ly - f.y]].forEach(([x, y]) => {
-      out.push({ a: Math.atan2(y - m.y, x - m.x), d: Math.hypot(x - m.x, y - m.y) });
+      out.push({ a: Math.atan2(y - m.y, x - m.x), d: Math.hypot(x - m.x, y - m.y), x, y });
     });
-    return out.sort((p, q) => p.d - q.d).slice(0, 2).map(o => o.a);
+    return out.sort((p, q) => p.d - q.d).slice(0, 2);
+  }
+  function bankAngles(b, m, f) { return bankShots(b, m, f).map(o => o.a); }
+  // 反彈球第一段（出手到撞牆點）：鏡像線與牆的交點
+  function bankWall(b, m, o) {
+    const lx = b.hw - m.r, ly = b.hh - m.r, dx = o.x - m.x, dy = o.y - m.y;
+    let t = 1;
+    if (Math.abs(o.x) > lx + 1e-6) t = Math.min(t, ((o.x > 0 ? lx : -lx) - m.x) / (dx || 1e-9));
+    if (Math.abs(o.y) > ly + 1e-6) t = Math.min(t, ((o.y > 0 ? ly : -ly) - m.y) / (dy || 1e-9));
+    t = Math.max(0, Math.min(1, t));
+    return { x: m.x + dx * t, y: m.y + dy * t };
   }
 
   // 柱子反彈：在柱子（半徑 p.r+m.r）上找一點，入射方向反射後朝向目標；回傳角度或 null
@@ -170,8 +183,12 @@
         const a = Math.atan2(f.y - m.y, f.x - m.x), d = Math.hypot(f.x - m.x, f.y - m.y);
         const h = kill(m, f) + d / 400 + (blocked(b, m, f.x, f.y, f) ? 1.5 : 0) + (spikeOnPath(b, m, f.x, f.y) ? 2 : 0) + jit();
         cat.direct.push({ c: [m.i, a, 1], h }, { c: [m.i, a, 0.72], h: h + 0.4 });
-        bankAngles(b, m, f).forEach(ba => cat.bank.push({ c: [m.i, ba, 1], h: kill(m, f) + 0.5 + jit() }));
-        rings.forEach(p => { const ra = pillarAngle(m, p, f); if (ra != null) cat.ring.push({ c: [m.i, ra, 1], h: kill(m, f) * 0.85 + 0.3 + jit() }); });
+        // 反彈球／泳圈柱：路徑越長，瞄準誤差放大越多；第一段撞到尖刺柱或被擋住就往後排
+        bankShots(b, m, f).forEach(bs => { const w = bankWall(b, m, bs);
+          cat.bank.push({ c: [m.i, bs.a, 1], h: kill(m, f) + 0.5 + bs.d / 500 + (spikeOnPath(b, m, w.x, w.y) ? 2 : 0) + (blocked(b, m, w.x, w.y) ? 1 : 0) + jit() }); });
+        rings.forEach(p => { const ra = pillarAngle(m, p, f); if (ra == null) return;
+          const L = Math.hypot(p.x - m.x, p.y - m.y);
+          cat.ring.push({ c: [m.i, ra, 1], h: kill(m, f) * 0.85 + 0.3 + (L + Math.hypot(f.x - p.x, f.y - p.y)) / 600 + (spikeOnPath(b, m, p.x, p.y) || spikeOnPath(b, { x: p.x, y: p.y, r: m.r }, f.x, f.y) ? 2 : 0) + jit() }); });
         if (sliced) yield;
       }
       for (const al of allies) {
@@ -198,6 +215,12 @@
     // 沒用完的名額依序回填，再補隨機角度
     ['direct', 'ring', 'bank', 'push', 'combo'].forEach(k => cat[k].forEach(e => { if (list.length < N - 1 && !list.includes(e.c)) list.push(e.c); }));
     while (list.length < N) list.push([FA.rng.pick(r, mine).i, FA.rng.range(r, -Math.PI, Math.PI), FA.rng.range(r, 0.6, 1)]);
+    // 滿能量角色至少預演 2 個最好的瞄法（換掉排在最後的候選），避免候選少時根本沒考慮放大招
+    let rp = list.length - 1;
+    for (const m of mine) {
+      if (!FA.battle.ultReady(b, m) || list.some(c => c[0] === m.i)) continue;
+      cat.direct.concat(cat.bank).filter(e => e.c[0] === m.i).sort((x, y) => x.h - y.h).slice(0, 2).forEach(e => { if (rp >= 1) list[rp--] = e.c; });
+    }
     const EX = !!diff.expert;
     if (EX) for (const m of mine) { // 高手：替神技角色加專屬候選（甜蜜點力道、3～4 次反彈、撞球連撞線）
       const t = m.ab && m.ab.type; if (!t) continue;
