@@ -1246,6 +1246,7 @@
         } else drawPiece(o, 0, 0, baseR, t);
         ctx.restore();
       }
+      if (o.acted && !o.boss && !o.temp && b.phase !== 'over') { ctx.fillStyle = 'rgba(40,24,28,0.38)'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); } // 本輪已出手：變暗（照豹豹碰碰，一眼看出誰還能動）
       if (si && fullFx()) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = si / 0.7; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.restore(); }
       if (!o.temp && !o.boss || o.boss) { // 能量環
         ctx.lineWidth = 2.5; ctx.strokeStyle = '#0008'; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, TAU); ctx.stroke();
