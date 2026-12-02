@@ -1,5 +1,6 @@
 """Landscape UI checks. Start python3 -m http.server 8891, then run this file.
 
+Notch sizes emulate iPhone safe-area insets.
 Use --screenshots DIR to save each screen and --size WIDTHxHEIGHT to run one viewport.
 """
 import argparse
@@ -10,8 +11,10 @@ import shutil
 from playwright.sync_api import sync_playwright
 
 SIZES = [(844, 390), (667, 375), (932, 430), (568, 320)]
+# iPhone landscape safe-area (left, right, bottom) for notch / Dynamic Island sizes.
+SAFE = {(844, 390): (47, 47, 21), (932, 430): (59, 59, 21)}
 SAVE = "flick_autochess_save_v2"
-AUDIT = r"""rootSelector => {
+AUDIT = r"""([rootSelector, [insetLeft, insetRight, insetBottom]]) => {
   const root = document.querySelector(rootSelector);
   const control = 'button, a[href], input:not([type=hidden]), select, textarea, summary, '
     + '[role=button], [data-c], [data-tab], .cx-card, [data-b], [data-z]:not(.lock), '
@@ -70,6 +73,13 @@ AUDIT = r"""rootSelector => {
   };
   const visibleControls = controls.map(clip);
   const visibleText = text.map(clip);
+  // Controls and text must stay inside the iPhone safe area.
+  for (const {el, rect} of [...visibleControls, ...visibleText]) {
+    if (rect.right - rect.left < 1 || rect.bottom - rect.top < 1) continue;
+    if (rect.left < insetLeft - 0.5 || rect.right > innerWidth - insetRight + 0.5 ||
+        rect.bottom > innerHeight - insetBottom + 0.5)
+      issues.add(`safe-area ${name(el)}`);
+  }
   const overlaps = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
     Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
   const independent = (a, b) => !a.contains(b) && !b.contains(a) &&
@@ -104,6 +114,10 @@ def visit(browser, base_url, size, output):
       addEventListener('unhandledrejection', event => console.error(event.reason));
     """)
     page = context.new_page()
+    insets = SAFE.get(size, (0, 0, 0))
+    if any(insets):
+        context.new_cdp_session(page).send("Emulation.setSafeAreaInsetsOverride", {"insets": {
+            "top": 0, "left": insets[0], "right": insets[1], "bottom": insets[2]}})
     page.set_default_timeout(5000)
     errors = []
     page.on("pageerror", lambda error: errors.append(f"pageerror {error}"))
@@ -116,7 +130,7 @@ def visit(browser, base_url, size, output):
         page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
         if output:
             page.screenshot(path=output / dimensions / f"{label}.png", animations="disabled")
-        errors.extend(f"{label}: {issue}" for issue in page.evaluate(AUDIT, root))
+        errors.extend(f"{label}: {issue}" for issue in page.evaluate(AUDIT, [root, list(insets)]))
 
     def click(selector):
         page.locator(selector).first.click()
