@@ -4,7 +4,7 @@
   FA.DATA.ults = {
     spark: { name: '燎原火線', desc: '首次命中留下加大的火區，持續灼燒敵人。', type: 'fire', r: 90, mult: 0.36, turns: 3 },
     magnet: { name: '兩極合攏', desc: '停下時擴大磁極範圍，把附近敵人拉向自己。', type: 'vortex', r: 285, force: 420, mult: 0.22 },
-    shield: { name: '盾陣展開', desc: '起射時替全隊架起護盾。', type: 'bulwark', pct: 0.09 },
+    shield: { name: '盾陣展開', desc: '起射時替全隊架起護盾。', type: 'bulwark', pct: 0.12 },
     feather: { name: '順風起舞', desc: '加速起射，並給發射路線兩側的隊友順風推力。', type: 'tailwind', r: 100, launchSpeed: 1.24, force: 260 },
     barrel: { name: '滿桶炸藥', desc: '首次命中在自己周圍引爆油桶。', type: 'barrel', r: 110, mult: 0.5 },
     ironball: { name: '隕石衝撞', desc: '本發重量變成 3 倍，推飛每個撞到的敵人。', type: 'quake', mass: 3, force: 480 },
@@ -26,7 +26,7 @@
     vampire: { name: '血月盛宴', desc: '本發提升吸血，起射時恢復部分已損失生命。', type: 'drain', val: 0.28, pct: 0.15 },
     turret: { name: '支援齊射', desc: '隨隊友出手，炮擊離出手隊友最近的敵人與其周圍。', type: 'barrage', r: 95, mult: 0.75 },
     thunder: { name: '雷翼連閃', desc: '首次命中時在敵人之間追加連鎖電擊。', type: 'lightning', n: 3, r: 290, mult: 0.46 },
-    angel: { name: '聖翼庇護', desc: '起射時治療全隊，並清除隊友身上的毒。', type: 'cleanse', pct: 0.075 },
+    angel: { name: '聖翼庇護', desc: '起射時治療全隊，並清除隊友身上的毒。', type: 'cleanse', pct: 0.06 },
     curler: { name: '鏡冰長滑', desc: '本發降低滑行阻力，並減少撞牆時的速度損失。', type: 'glide', friction: 0.65 },
     drill: { name: '破甲深鑽', desc: '首次命中額外加深破甲，並對護盾目標造成追加傷害。', type: 'breach', amp: 0.28, turns: 3, mult: 0.32 },
     quake: { name: '地裂回聲', desc: '停下時追加一次範圍震波，把周圍敵人震開。', type: 'shockwave', r: 175, force: 380, mult: 0.58 },
