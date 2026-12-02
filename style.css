@@ -187,6 +187,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{-webkit-touch-callout:none;touch-action:manipulation}
 *{touch-action:manipulation}
 input,textarea,select{-webkit-touch-callout:default}
+/* 彈窗避開瀏海／動態島與底部橫條 */
+#modal{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#modal>#modalBox{max-width:100%}
 .screen,.box,.modal{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .box{max-height:85dvh}
 #uxRotate{display:none}
@@ -443,6 +446,10 @@ button:disabled{filter:grayscale(.8) brightness(.85);opacity:.6}
   #title>button.big{width:100%;padding:7px 12px;font-size:17px;min-height:44px}
   #title .asc select{min-height:40px}
   #title .trow{max-width:none;flex-wrap:nowrap;gap:6px}#title .trow button{flex:1 0 auto;padding:6px 4px;font-size:13px}
+  /* 有存檔時「繼續遊戲」與「單人新遊戲」並排，免得矮螢幕把底排按鈕擠進 safe-area */
+  #title:has(#btnCont:not(.hidden)) :is(#btnCont,#btnNew){grid-row:1;width:calc(50% - 3px);padding-inline:6px}
+  #title:has(#btnCont:not(.hidden)) #btnCont{justify-self:start}
+  #title:has(#btnCont:not(.hidden)) #btnNew{justify-self:end}
   #title .vertag{position:absolute!important;bottom:calc(env(safe-area-inset-bottom) + 8px);left:calc(env(safe-area-inset-left) + 8px);right:auto}
   #title .row button{background:linear-gradient(180deg,#fffaf0,#f3e2c2);color:#0f3d5e;white-space:nowrap;font-size:12.5px}
   .box.codex{width:min(94vw,760px)}
