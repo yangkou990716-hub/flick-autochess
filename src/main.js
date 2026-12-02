@@ -472,7 +472,7 @@
     pd.timer = setTimeout(() => {
       if (!pd || pd.drag) return;
       if (pd.src.buy != null) { const s2 = pd.src; endDrag(); noClickUntil = performance.now() + 600; vib(10); detail(s2); return; }
-      vib(12); startDrag(); pd.ghost.style.left = pd.cx + 'px'; pd.ghost.style.top = pd.cy + 'px'; // 拿起來
+      vib(12); startDrag(); pd.lp = true; pd.ghost.style.left = pd.cx + 'px'; pd.ghost.style.top = pd.cy + 'px'; // 拿起來
     }, 300);
   });
   addEventListener('pointermove', e => {
@@ -487,6 +487,7 @@
   addEventListener('pointerup', e => {
     if (!pd || e.pointerId !== pd.id) return;
     const d = pd, tg = d.drag ? dropAt(e.clientX, e.clientY) : null; endDrag(); // 先找目標，再收起出售區
+    if (d.lp && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10) { noClickUntil = performance.now() + 400; return detail(d.src); } // 長按後原地放開＝看詳情；長按後拖動＝搬移
     if (d.drag) { noClickUntil = performance.now() + 250; doDrop(d.src, tg); }
   });
   addEventListener('pointercancel', e => { if (pd && e.pointerId === pd.id) endDrag(); });
@@ -996,7 +997,7 @@
   const bossHTML = (i, v) => { const B = D.enemies.bosses[i][v]; return `<b>位面${i + 1}：${B.name}</b><br>生命 ${B.hp}｜攻擊 ${B.atk}<br>${B.rules.map(r => D.enemies.ruleText[r]).join('、')}${B.split ? '、半血分裂' : ''}${B.ability ? '、' + ({ magnetStop: '停下吸附', freezeHit: '撞到冰凍', poisonHit: '撞到下毒', chainHit: '連鎖閃電' }[B.ability.type] || '') : ''}${B.zap ? '、每回合電擊' : ''}`; };
   const traitBackKey = 'flickTraitDetail';
   let traitOpener = null;
-  function showTraitDetail(id, opener) {
+  function showTraitDetail(id, opener, silent) {
     const view = $('modalBox').querySelector('.trait-view');
     const panel = view.querySelector('.trait-detail');
     const T = D.traits[id], track = canTrackTraits() ? trackedTraits(run) : [];
@@ -1004,7 +1005,7 @@
     const members = Object.keys(D.units).filter(k => D.units[k].traits.includes(id));
     const listItem = view.querySelector(`[data-ct="${id}"]`);
     if (opener) traitOpener = opener;
-    if (!history.state?.[traitBackKey]) history.pushState({ ...history.state, [traitBackKey]: true }, '');
+    if (!silent && !history.state?.[traitBackKey]) history.pushState({ ...history.state, [traitBackKey]: true }, '');
     view.querySelectorAll('[data-ct]').forEach(button => button.setAttribute('aria-pressed', button === listItem));
     panel.dataset.trait = id;
     panel.style.setProperty('--tc', T.color);
@@ -1015,7 +1016,7 @@
       <button data-trait-return aria-label="關閉羈絆詳情">✕</button></header>
       <div class="trait-effects" tabindex="0" aria-label="各階效果">${T.tiers.map(t => `<div class="trait-tier"><b>${t.n} 隻</b><span>${modsText(t.mods)}${t.lottery ? '　' + lotText(t.lottery) : ''}</span></div>`).join('')}${counterLine(T)}</div>
       <div class="trait-members" aria-label="${T.name}角色">${members.map(k => `<figure>${gem(k)}<figcaption>${D.units[k].name}</figcaption></figure>`).join('')}</div>`;
-    panel.querySelector('[aria-label="關閉羈絆詳情"]').focus({ preventScroll: true });
+    if (!silent) panel.querySelector('[aria-label="關閉羈絆詳情"]').focus({ preventScroll: true });
   }
   function closeTraitDetail(fromHistory = false) {
     const panel = $('modalBox').querySelector('.trait-detail[data-trait]');
@@ -1105,6 +1106,7 @@
       `<div class="traits cx-tabs">${Object.keys(TABS).map(k => `<span class="tr ${k === tab ? 'act' : ''}" data-tab="${k}">${k}</span>`).join('')}</div>` +
       `<div class="choices cx-body ${GRID[tab] ? 'cx-grid' : ''}">${TABS[tab]()}</div>${isTraitTab ? '' : close}`;
     $('modal').classList.remove('hidden'); const body = $('modalBox').querySelector('.cx-body'); if (body) body.scrollTop = 0;
+    if (isTraitTab && innerWidth > 600) { const f = $('modalBox').querySelector('.trait-view [data-ct]'); if (f) showTraitDetail(f.dataset.ct, null, true); } // 寬螢幕預設顯示第一個羈絆，右側不留白
     const act = $('modalBox').querySelector('.cx-tabs .act'); if (act && act.scrollIntoView) act.scrollIntoView({ inline: 'center', block: 'nearest' });
     $('modalBox').onclick = e => {
       if (isTraitTab && traitViewClick(e)) return;
