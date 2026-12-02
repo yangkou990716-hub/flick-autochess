@@ -1168,10 +1168,27 @@
     });
     ctx.globalAlpha = 1;
     const SP = FA.sprites, canSel = b.phase === 'aim' && b.turn === 0 ? FA.battle.avail(b, 0) : null;
-    // 數值標籤避讓：兩隻靠太近時，下面那隻的標籤往下錯開，避免數字疊在一起
-    const labDy = {}, labs = V.rot ? [] : b.bodies.filter(o => o.alive && !o.boss && !o.temp).map(o => ({ i: o.i, x: CX + o.x * S, y: CY + (o.y + o.r) * S + 10 * PIECE_SCALE })).sort((p, q) => p.y - q.y);
-    const LW = 46 * PIECE_SCALE, LH = 11 * PIECE_SCALE;
-    labs.forEach((p, k) => { const y0 = p.y; for (let j = 0; j < k; j++) { const q = labs[j]; if (Math.abs(p.x - q.x) < LW && Math.abs(p.y - q.y) < LH) p.y = q.y + LH; } labDy[p.i] = p.y - y0; });
+    // 數值標籤避讓：標籤彼此、標籤與棋子、標籤與大招名都不重疊；被擋的往下（到底就往上）錯開
+    const labDy = {}, ultDy = {};
+    { // 用螢幕座標算（橫屏時場地轉 90°，標籤在 up() 框架內的位移＝螢幕位移）
+      const hf = FA.DATA.config.hitFlat || 1, PS = PIECE_SCALE, SH = V.rot ? RH : H, boxes = [];
+      const live = b.bodies.filter(o => o.alive && !o.temp).map(o => { const p = V.toScreen(o.x, o.y); return { o, x: p.x, y: p.y, r: o.r * S * PS }; });
+      live.forEach(q => boxes.push({ x0: q.x - q.r * 0.85, x1: q.x + q.r * 0.85, y0: q.y - q.r * 0.85, y1: q.y + q.r + 3 }));
+      const hit = a => boxes.find(q => a.x0 < q.x1 && a.x1 > q.x0 && a.y0 < q.y1 && a.y1 > q.y0);
+      const place = (a, dir) => { for (let n = 0; n < 6; n++) { const q = hit(a); if (!q) break; const d = dir > 0 ? q.y1 - a.y0 + 1 : q.y0 - a.y1 - 1; a.y0 += d; a.y1 += d; if (a.y1 > SH - 2 || a.y0 < 2) dir = -dir; } boxes.push(a); return a; };
+      live.filter(q => !q.o.boss).sort((p, q) => p.y - q.y).forEach(q => {
+        const o = q.o, lb = statSprite(Math.max(0, Math.ceil(o.hp)), Math.round((o.atk || 0) * hf)), w = lb.w * PS, h = lb.h * PS;
+        const y0 = q.y + q.r + 5 + 4 * PS - 1, up0 = q.y - q.r - h - 2, hh = h * 0.8;
+        // 候選位置：正下方 → 正上方 → 下方再錯開一格 → 上方再錯開一格；選第一個不撞、不出畫面的
+        const cands = [y0, up0, y0 + hh + 1, up0 - hh - 1], ok = ty => ty > 2 && ty + hh < SH - 2 && !hit({ x0: q.x - w / 2, x1: q.x + w / 2, y0: ty, y1: ty + hh });
+        const ty = cands.find(ok) ?? (y0 + h > SH - 2 ? up0 : y0), a = { x0: q.x - w / 2, x1: q.x + w / 2, y0: ty, y1: ty + hh };
+        boxes.push(a); labDy[o.i] = ty - y0;
+      });
+      live.filter(q => !q.o.boss && !q.o.ultOn && FA.battle.ultReady(b, q.o)).forEach(q => {
+        const yc = q.y - q.r - 10, w = 13 * ((FA.battle.ultFor(q.o).name || '').length + 1);
+        const a = place({ x0: q.x - w / 2, x1: q.x + w / 2, y0: yc - 8, y1: yc + 8 }, -1); if (a.y0 < 2) { a.y0 = 2; } ultDy[q.o.i] = a.y0 - (yc - 8);
+      });
+    }
     b.bodies.forEach(o => { ctx.save(); up(CX + o.x * S, CY + o.y * S); drawBody(o); ctx.restore(); });
     function drawBody(o) {
       if (o.hurt > 0) o.hurt -= dt * 3;
@@ -1236,7 +1253,7 @@
             ctx.restore();
           }
           const name = FA.battle.ultFor(o).name;
-          outTextC(name, Math.max(38, Math.min(W - 38, x)), Math.max(12, y - r - 10), 12, fc, 3);
+          outTextC(name, Math.max(38, Math.min(W - 38, x)), y - r - 10 + (ultDy[o.i] || 0), 12, fc, 3);
         } else { ctx.strokeStyle = o.ultOn ? (ULT[o.ultOn] || ULT0).col : foe ? '#ff9a7a' : '#7fd8ff'; ctx.beginPath(); ctx.arc(x, y, r + 3, -Math.PI / 2, -Math.PI / 2 + TAU * (o.ultOn ? 1 : en)); ctx.stroke(); }
       }
       if (o.shield > 0) { // 護盾泡泡
@@ -1393,6 +1410,16 @@
       ctx.restore();
     }
     if (V.cutin) drawCutin(V.cutin);
-    if (ui.msg) { ctx.font = `bold 17px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.strokeStyle = '#000a'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeText(ui.msg, W / 2, (V.rot ? RH - 14 : CY + b.hh0 * S + 30)); ctx.fillStyle = ui.msgCol || '#fff'; ctx.fillText(ui.msg, W / 2, (V.rot ? RH - 14 : CY + b.hh0 * S + 30)); }
+    if (ui.msg) {
+      // 提示字：場地下方有空間就放下方；沒空間（橫屏）就放成底部膠囊，棋子靠近時變淡，不擋棋子
+      const SH = V.rot ? RH : H, SW = V.rot ? RW : W, fb = V.rot ? CX + b.hw0 * S : CY + b.hh0 * S, my = Math.min(SH - 10, fb + 30), fs = 17;
+      ctx.font = `bold ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      const tw = ctx.measureText(ui.msg).width, cramped = my - fb < 26;
+      let al = 1;
+      if (cramped) { const x0 = SW / 2 - tw / 2 - 14, x1 = SW / 2 + tw / 2 + 14, y0 = my - fs - 6, y1 = my + 8, pr = S * PIECE_SCALE;
+        if (b.bodies.some(o => { if (!o.alive || o.temp) return false; const p = V.toScreen(o.x, o.y), r = o.r * pr; return p.x + r > x0 && p.x - r < x1 && p.y + r + 26 > y0 && p.y - r < y1; })) al = 0.25;
+        ctx.globalAlpha = al * 0.85; rrect(x0, y0, x1 - x0, y1 - y0, (y1 - y0) / 2); ctx.fillStyle = '#3b2a20'; ctx.fill(); }
+      ctx.globalAlpha = al; ctx.strokeStyle = '#000a'; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeText(ui.msg, SW / 2, my); ctx.fillStyle = ui.msgCol || '#fff'; ctx.fillText(ui.msg, SW / 2, my); ctx.globalAlpha = 1;
+    }
   }
 })(globalThis);
