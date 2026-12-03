@@ -4,6 +4,19 @@
   const FA = g.FA, $ = id => document.getElementById(id);
   const VERSION = FA.VERSION = '1.1';
   const S = FA.settings, save = () => FA.saveSettings && FA.saveSettings();
+  // 設定值損毀（手改、舊版、寫一半）時逐項回預設：型別或選項不合就換掉；字串／陣列被展開出的 "0","1"… 也清掉
+  (function sanitize() {
+    const OK = { vibrate: 'b', reduceMotion: 'b', onboard: 'b', shopFold: 'b', speed: [1, 2], aim: ['short', 'long'], hand: ['left', 'right'], lang: ['zh-Hant'] };
+    const DEF = { vibrate: true, onboard: true, shopFold: true, speed: 1, aim: 'short', hand: 'right', lang: 'zh-Hant',
+      reduceMotion: !!(g.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
+    let bad = false;
+    Object.keys(S).forEach(k => { if (/^\d+$/.test(k)) { delete S[k]; bad = true; } });
+    Object.keys(OK).forEach(k => {
+      const ok = OK[k] === 'b' ? typeof S[k] === 'boolean' : OK[k].includes(S[k]);
+      if (!ok) { S[k] = DEF[k]; bad = true; }
+    });
+    if (bad) { save(); try { FA.ui && FA.ui.setBtns && FA.ui.setBtns(); } catch (e) { } }
+  })();
 
   // ---------- 語言：目前只有繁中；新增語言＝在 LANGS 加一項、在 STR 加同 key 的字串表，介面文字逐步改用 FA.t(key) ----------
   const LANGS = { 'zh-Hant': '繁體中文' };
@@ -58,8 +71,8 @@
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.tg) {
         const k = t.dataset.tg;
-        if (k === 'music') { FA.sound.init && FA.sound.init(); FA.sound.toggleMusic(); }
-        else if (k === 'sound') { FA.sound.init && FA.sound.init(); FA.sound.toggle(); }
+        if (k === 'music') { if (FA.sound) { FA.sound.init && FA.sound.init(); FA.sound.toggleMusic(); } }
+        else if (k === 'sound') { if (FA.sound) { FA.sound.init && FA.sound.init(); FA.sound.toggle(); } }
         else { S[k] = !S[k]; save(); if (k === 'vibrate' && S.vibrate) try { navigator.vibrate && navigator.vibrate(30); } catch (er) { } }
       } else if (t.dataset.sk) { const k = t.dataset.sk, v = t.dataset.sv; S[k] = k === 'speed' ? +v : v; save(); }
       else if (t.dataset.act === 'fb') return feedback(() => settings(back));
