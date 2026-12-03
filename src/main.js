@@ -566,7 +566,7 @@
   const paras = s => String(s || '').split(/(?<=[。；])/).map(x => x.trim()).filter(Boolean).map(x => `<p>${boldNums(x)}</p>`).join('');
   function unitDetailHTML(u, extra, body = FA.battle.makeBody(u)) {
     const id = u.id, U = D.units[id], art = icon(id, u.star, 96), atk = FA.battle.collisionStat(body);
-    const role = { front: '前台', back: '後台', both: '前後台' }[U.role];
+    const role = { front: '擅長前台', back: '擅長後台', both: '前後台皆可' }[U.role];
     const stat = (ic, n, v) => `<div class="ud-s">${FA.gi(ic)}<b>${v}</b><small>${n}</small></div>`;
     const tr = U.traits.map(t => `<span class="ud-tr">${tIc(t)}${D.traits[t].name}</span>`).join('') + (U.faction ? `<span class="ud-tr">${facName(id)}</span>` : '');
     let h = `<h2 class="ud-title">${U.name}</h2><div class="ud"><div class="ud-head"><div class="ud-av" style="--cc:${COST_COL[U.cost - 1]}">${art ? `<img src="${art}" alt="">` : ''}</div>` +
@@ -1261,7 +1261,6 @@
     return true;
   }
   const firstShopLesson = () => obOn() && !tutSeen.skip && !tutSeen.shop && run.stage === 0;
-  const firstFrontReady = () => run.bench.some(u => u && D.units[u.id].role !== 'back');
   function showFirstShopStep() {
     const dock = $('shop').querySelector('.dock');
     const benchTitle = dock.querySelector('.zbench .zt');
@@ -1272,7 +1271,7 @@
     if (!firstShopLesson()) return;
     if (run.front.some(Boolean)) {
       dock.dataset.firstStep = 'fight';
-    } else if (firstFrontReady()) {
+    } else if (run.bench.some(Boolean)) {
       dock.dataset.firstStep = 'deploy';
       benchTitle.textContent = '拖到前台，或點兩下';
     } else if (FA.settings.shopFold) {
@@ -1280,7 +1279,7 @@
       shopTitle.textContent = '打開商店';
     } else {
       dock.dataset.firstStep = 'buy';
-      $('shopHead').querySelector('.odds').textContent = run.bench.some(Boolean) ? '買一隻可上前台的角色' : '點一張角色卡購買';
+      $('shopHead').querySelector('.odds').textContent = '點一張角色卡購買';
     }
   }
   const tutResult = () => tutor('result');
@@ -1364,7 +1363,7 @@
     const base = renderShop;
     renderShop = function () {
       const dock = $('shop').querySelector('.dock');
-      if (firstShopLesson() && dock.dataset.firstStep === 'buy' && firstFrontReady()) {
+      if (firstShopLesson() && dock.dataset.firstStep === 'buy' && run.bench.some(Boolean)) {
         FA.settings.shopFold = true;
         saveSet();
       }

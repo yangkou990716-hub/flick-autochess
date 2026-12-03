@@ -510,7 +510,7 @@ body.fa-rm #modal :is(.res-t,.run-end .re-t,.re-u,.res-hp,.res-gold){animation:n
 }
 #shop .side .info:empty{display:none}
 #shop [data-first-step="open"] #bShop,
-#shop [data-first-step="deploy"] #bench .slot:has(.posic:is(.p-front,.p-both)),
+#shop [data-first-step="deploy"] #bench .slot:has(.u),
 #shop:has([data-first-step="deploy"]) #front .slot:nth-child(1 of .slot:not(.lock):not([data-unit])),
 #shop [data-first-step="fight"] #bFight{outline:2px solid #ffcf56;outline-offset:2px}
 #shop .side .info .k{color:var(--co2)}
