@@ -571,7 +571,7 @@
     const tr = U.traits.map(t => `<span class="ud-tr">${tIc(t)}${D.traits[t].name}</span>`).join('') + (U.faction ? `<span class="ud-tr">${facName(id)}</span>` : '');
     let h = `<h2 class="ud-title">${U.name}</h2><div class="ud"><div class="ud-head"><div class="ud-av" style="--cc:${COST_COL[U.cost - 1]}">${art ? `<img src="${art}" alt="">` : ''}</div>` +
       `<div class="ud-id"><div class="ud-nm"><span class="ud-star">${'★'.repeat(u.star)}</span><span class="ud-cost" style="--cc:${COST_COL[U.cost - 1]}">${U.cost}費</span><span class="ud-role">${role}</span></div><div class="ud-trs">${tr}</div>` +
-      `<div class="ud-stats">${stat('heart', '生命', Math.ceil(body.maxHp))}${stat('swords', atk === '—' ? '依撞擊速度' : '碰撞傷害', atk)}${stat('i-hammer', '重量', +body.m.toFixed(2))}${stat('bolt', '速度', +body.speed.toFixed(2))}</div></div></div>`;
+      `<div class="ud-stats">${stat('heart', '生命', Math.ceil(body.maxHp))}${stat('swords', '碰撞傷害', atk === '—' ? '隨撞速' : atk)}${stat('i-hammer', '重量', +body.m.toFixed(2))}${stat('bolt', '速度', +body.speed.toFixed(2))}</div></div></div>`;
     const front = U.role !== 'back' && U.ability ? U.ability.desc : '—';
     const back = U.role !== 'front' && U.back ? backText(U) : '—';
     h += `<section class="ud-sec"><h4>角色賦能</h4><p><b>前台：</b>${boldNums(front)}</p><p><b>後台：</b>${boldNums(back)}</p></section>`;
@@ -587,7 +587,8 @@
     const shopCard = src.buy != null, id = shopCard ? run.shop[src.buy] : RUN.unitAt(run, src).id;
     const u = shopCard ? { id, star: 1, items: [], weapon: null } : RUN.unitAt(run, src), c = owned(id);
     const prog = `<p><span class="k">升星：</span>1星 ${c[0]}/3　2星 ${c[1]}/3${c[2] ? `　3星 ×${c[2]}` : ''}</p>`;
-    const tr = D.units[id].traits.map(t => { const T = D.traits[t]; return `<p><span class="k">${T.name}：</span>` + T.tiers.map(x => `${x.n}隻 ${modsText(x.mods)}${x.lottery ? '（🎰抽獎）' : ''}`).join('；') + '</p>'; }).join('') +
+    const progress = teamTraitProgress();
+    const tr = D.units[id].traits.map(t => { const T = D.traits[t]; return `<p><span class="k">${T.name}：</span>${traitGap(T, progress.count[t] || 0)}<br>` + T.tiers.map(x => `${x.n}隻 ${modsText(x.mods)}${x.lottery ? '（🎰抽獎）' : ''}`).join('；') + '</p>'; }).join('') +
       (D.units[id].faction ? '<p>' + facInfo(D.units[id].faction) + '</p>' : '');
     const btns = shopCard ? [{ t: `購買 ${RUN.unitCost(run, id)}💰`, cls: 'go', f: () => { const n0 = unitN(); if (!RUN.buy(run, src.buy)) flash('金幣或空位不足'); else buySnd(n0); renderShop(); save(); } }, { t: '關閉' }]
       : [{ t: `賣出 +${RUN.sellPrice(u, run)}`, f: () => { RUN.sell(run, src); renderShop(); save(); } }, { t: '關閉', cls: 'go' }];
@@ -694,7 +695,10 @@
   };
   $('bQuit').onclick = () => { save(); if (lgHost) return lgHost.quit(); toTitle(); };
   function startFight() {
-    if (guideWanted()) return guideOffer(startFight);
+    if (guideWanted()) {
+      if (!firstBattleLesson()) return guideOffer(startFight);
+      tutSeen.guide = 1; saveTut(); // 首戰直接練習，木樁關仍可從教學選單重玩
+    }
     mode = 'run';
     const b = RUN.startBattle(run, enemies => META.observe(run, { deployed: true, enemies })); if (!b) { run.node = null; show('shop'); renderShop(); return flash('前台至少要放 1 隻'); }
     battle = b; bst = newStats(); V.reset(); ai = null; ui.aim = null; hideBInfo(); show('battle'); V.resize(); save();
@@ -737,7 +741,10 @@
     const tp = tap; tap = null;
     const isTap = tp && Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 12 && performance.now() - tp.t < 500;
     if (drag != null) {
-      if (!isTap && ui.aim && ui.aim.power > 0.1) { FA.battle.launch(battle, ui.aim.idx, ui.aim.angle, ui.aim.power); hideBInfo(); }
+      if (!isTap && ui.aim && ui.aim.power > 0.1 && FA.battle.launch(battle, ui.aim.idx, ui.aim.angle, ui.aim.power)) {
+        if (firstBattleLesson()) { tutSeen.battle = 1; saveTut(); }
+        hideBInfo();
+      }
       ui.aim = null; drag = null;
     }
     if (isTap && tp.body && battle) showBInfo(tp.body);
@@ -781,7 +788,7 @@
     if (ready && bst && mode === 'run') bst.ultReady = 1;
     ui.msg = b.phase === 'over' ? (pigs ? '挑戰結束' : b.winner === 0 ? '勝利！' : '落敗…')
       : b.phase === 'moving' && b.turn === 0 && FA.battle.canTap(b) ? FA.view.tapHint(b)
-      : b.phase === 'aim' ? (b.turn === 0 ? (ready ? '⚡ 彈出發光的棋子會自動放大招' : '你的回合：按住棋子往後拉') : ai && (ai.job || ai.preview) ? '敵方思考中…' : '敵方瞄準中…（點空白快轉）') : '';
+      : b.phase === 'aim' ? (b.turn === 0 ? (ready ? '⚡ 彈出發光的棋子會自動放大招' : ui.firstAim?.end ? '從金圈拉到圓點，再放開' : '你的回合：按住棋子往後拉') : ai && (ai.job || ai.preview) ? '敵方思考中…' : '敵方瞄準中…（點空白快轉）') : '';
     ui.msgCol = b.turn === 0 ? '#ffe066' : '#f99';
     FA.sound.edge('turn', b.phase === 'aim' && b.turn === 0 && !tutOn && !paused);
   }
@@ -852,11 +859,11 @@
       const loot = res.drops.map(itemText).concat(res.weapons.map(weaponText)).concat((res.cons || []).map(k => CS[k] ? CS[k].icon + CS[k].name : '')); // ---- 道具 ----
       // 結算（照貨幣戰爭）：大標題「挑戰完成／失敗」→ 小隊血量條動畫 → 金幣一行 → 「詳情」（預設收起：勝負原因與戰鬥數據）
       const ok = res.node === 'reward' ? true : res.win, mx = run.maxHp || C.squadHp, d = run.hp - hp0;
-      const parts = [['基本', res.income], ['連' + (run.streak > 0 ? '勝' : '敗'), res.streakBonus], ['利息', res.interest], ['戰利', res.gold]].filter(x => x[1]);
-      const goldLine = `<div class="res-gold"><strong>${FA.gi('coin')} 入帳 +${run.gold - g0} 金</strong><span>${parts.map(x => x[0] + ' ' + x[1]).join('＋')}</span><i>餘額 ${run.gold}</i></div>`;
-      const notes = (res.saved ? '<b class="n-y">🛡 鎖血免死觸發！剩 1 血</b>' : '') + (res.retry ? '<b class="n-o">👑 終局首領還在！整頓後再挑戰</b>' : '') + (res.flawless ? '<b class="n-p">🐷 完勝！招財豬加碼</b>' : '');
       const pigs = res.node === 'reward' ? pigScore(b) : null;
-      const hpBox = pigs ? `<div class="res-pig"><b>擊破 ${pigs.cracked}/${pigs.total}</b><strong>+${res.gold} 金</strong><span>小隊血量不變</span></div>`
+      const parts = [['基本', res.income], ['連' + (run.streak > 0 ? '勝' : '敗'), res.streakBonus], ['利息', res.interest], [pigs ? '撲滿戰利' : '戰利', res.gold]].filter(x => x[1]);
+      const goldLine = `<div class="res-gold"><strong>${FA.gi('coin')} 本輪入帳 +${run.gold - g0} 金</strong><span>${parts.map(x => x[0] + ' ' + x[1]).join('＋')}</span><i>目前餘額 ${run.gold}</i></div>`;
+      const notes = (res.saved ? '<b class="n-y">🛡 鎖血免死觸發！剩 1 血</b>' : '') + (res.retry ? '<b class="n-o">👑 終局首領還在！整頓後再挑戰</b>' : '') + (res.flawless ? '<b class="n-p">🐷 完勝！招財豬加碼</b>' : '');
+      const hpBox = pigs ? `<div class="res-pig"><b>${res.win ? '全破' : '擊破'} ${pigs.cracked}/${pigs.total}</b><strong>撲滿戰利 +${res.gold} 金</strong><span>小隊不扣血</span></div>`
         : `<div class="res-hp ${d < 0 ? 'loss' : d > 0 ? 'gain' : ''}"><span class="hl">小隊</span><div class="hbar"><i class="ghost" style="width:${Math.round(hp0 / mx * 100)}%"></i><i class="cur" style="width:${Math.round(hp0 / mx * 100)}%"></i></div><b class="hn">${hp0}</b><em class="hd">${d ? (d > 0 ? '+' : '') + d : '±0'}</em></div>`;
       const detail = `<details class="res-more"><summary class="res-det">詳情</summary><div class="res-detail">`
         + (pigs ? '' : `<div class="lbl">${endReason(b)}</div>${obWhy(b, S0, res)}${!res.win ? `<div class="lbl">${lossText(res)}</div>` : ''}`)
@@ -885,8 +892,10 @@
   function movesRes(b) {
     if (!b.moves) return '';
     const n = t => Math.max(0, b.moves[t]);
+    const defeated = b.deaths?.[0] || 0;
+    const defeatCost = b.winner === 1 && defeated && !b.sides?.[0]?.noRevive && !b.sides?.[1]?.noAct ? `，共 -${defeated * C.deathCost} 動` : '';
     return `<div class="ux-stats"><div><b class="ally">${n(0)}/${b.movesMax[0]}</b>我方剩餘動數</div><div><b class="enemy">${b.movesMax[1] ? n(1) + '/' + b.movesMax[1] : '—'}</b>敵方剩餘動數</div></div>` +
-      `<div class="lbl">我方被打倒 ${(b.deaths || [0])[0]} 次（每次 -${C.deathCost} 動）・敵方被打倒 ${(b.deaths || [0, 0])[1]} 次</div>`;
+      `<div class="lbl">我方被打倒 ${defeated} 次（每次 -${C.deathCost} 動${defeatCost}）・敵方被打倒 ${(b.deaths || [0, 0])[1]} 次</div>`;
   }
   function lossText(res) {
     const { base, moves, enemy, stage, boss, difficulty, subtotal, guard, multiplier, applied } = res.loss;
@@ -951,7 +960,7 @@
         if (battle) { consume(battle); V.update(dt); }
         if (binfoT > 0 && (binfoT -= dt0) <= 0) hideBInfo();
       }
-      if (battle) { hud(); V.draw(battle, ui, paused || tutOn ? 0 : dt); tutTick(); obTick(dt0); } else obHide();
+      if (battle) { firstAimTick(); hud(); V.draw(battle, ui, paused || tutOn ? 0 : dt); tutTick(); }
     }
     if (screen !== 'battle' || !battle) { ai = null; coach(null); }
     requestAnimationFrame(frame);
@@ -1040,6 +1049,15 @@
   const bossHTML = (i, v) => { const B = D.enemies.bosses[i][v]; return `<b>位面${i + 1}：${B.name}</b><br>生命 ${B.hp}｜攻擊 ${B.atk}<br>${B.rules.map(r => D.enemies.ruleText[r]).join('、')}${B.split ? '、半血分裂' : ''}${B.ability ? '、' + ({ magnetStop: '停下吸附', freezeHit: '撞到冰凍', poisonHit: '撞到下毒', chainHit: '連鎖閃電' }[B.ability.type] || '') : ''}${B.zap ? '、每回合電擊' : ''}`; };
   const traitBackKey = 'flickTraitDetail';
   let traitOpener = null;
+  function teamTraitProgress() {
+    const lv = RUN.lv(run);
+    const ids = run.front.slice(0, lv.front).concat(run.back.slice(0, lv.back)).filter(Boolean).map(u => u.id);
+    return FA.battle.traitTiers(ids, teamEmb());
+  }
+  function traitGap(trait, count) {
+    const next = trait.tiers.find(t => t.n > count);
+    return next ? `目前 ${count}/${next.n} 隻，還差 ${next.n - count} 隻` : '已達最高階';
+  }
   function showTraitDetail(id, opener, silent) {
     const view = $('modalBox').querySelector('.trait-view');
     const panel = view.querySelector('.trait-detail');
@@ -1057,7 +1075,7 @@
       <span>${canTrackTraits() ? `已追蹤 ${track.length}/${TRACK_LIMIT}` : '進入備戰後可追蹤'}</span></div>
       <button data-trait-return aria-label="返回">返回</button>
       <button data-trait-return aria-label="關閉羈絆詳情">✕</button></header>
-      <div class="trait-effects" tabindex="0" aria-label="各階效果">${T.tiers.map(t => `<div class="trait-tier"><b>${t.n} 隻</b><span>${modsText(t.mods)}${t.lottery ? '　' + lotText(t.lottery) : ''}</span></div>`).join('')}${counterLine(T)}</div>
+      <div class="trait-effects" tabindex="0" aria-label="各階效果">${canTrackTraits() ? `<p>${traitGap(T, teamTraitProgress().count[id] || 0)}</p>` : ''}${T.tiers.map(t => `<div class="trait-tier"><b>${t.n} 隻</b><span>${modsText(t.mods)}${t.lottery ? '　' + lotText(t.lottery) : ''}</span></div>`).join('')}${counterLine(T)}</div>
       <div class="trait-members" aria-label="${T.name}角色">${members.map(k => `<figure>${gem(k)}<figcaption>${D.units[k].name}</figcaption></figure>`).join('')}</div>`;
     if (!silent) panel.querySelector('[aria-label="關閉羈絆詳情"]').focus({ preventScroll: true });
   }
@@ -1255,7 +1273,7 @@
       dock.dataset.firstStep = 'fight';
     } else if (run.bench.some(Boolean)) {
       dock.dataset.firstStep = 'deploy';
-      benchTitle.textContent = '把角色拖到前台';
+      benchTitle.textContent = '拖到前台，或點兩下';
     } else if (FA.settings.shopFold) {
       dock.dataset.firstStep = 'open';
       shopTitle.textContent = '打開商店';
@@ -1278,7 +1296,7 @@
   function tutTick() {
     if (mode === 'guide') return guideTick();
     coach(null);
-    if (tutOn || paused || tutSeen.skip || !battle || battle.phase !== 'aim' || battle.turn !== 0 || drag != null || !$('modal').classList.contains('hidden')) return;
+    if (tutOn || paused || tutSeen.skip || !battle || battle.phase !== 'aim' || battle.turn !== 0 || drag != null || !$('modal').classList.contains('hidden') || firstBattleLesson()) return;
     // 每發結束才增加 shotCount，關掉泡泡後可以先完成這次瞄準。
     const shot = battle.shotCount || 0;
     if (tutAimBattle === battle && tutAimShot === shot) return;
@@ -1292,13 +1310,14 @@
     if (key && tutor(key)) { tutAimBattle = battle; tutAimShot = shot; }
   }
 
-  // ---- 新手前 3 分鐘 ----：結算原因＋建議、前 2 個節點的前台／後台標籤、第一次被擊倒泡泡、第一場 15 秒沒出手的手指示範
+  // ---- 新手前 3 分鐘 ----：結算原因＋建議、前 2 個節點的前台／後台標籤、第一次被擊倒及首發瞄準
   // 只出現在單人模式（連線 1v1、連線自走棋、同機多人都不顯示）；已看過的記在 localStorage 'fa_onboard'；設定裡「新手提示」可整個關掉
-  const OB_KEY = 'fa_onboard', OB_WHY_MAX = 3, OB_IDLE = 15; // 結算原因：前 3 場戰鬥顯示
+  const OB_KEY = 'fa_onboard', OB_WHY_MAX = 3; // 結算原因：前 3 場戰鬥顯示
   let ob = (() => { try { return JSON.parse(localStorage.getItem(OB_KEY)) || {}; } catch (e) { return {}; } })();
   const saveOb = () => { try { localStorage.setItem(OB_KEY, JSON.stringify(ob)); } catch (e) { } };
   const obReset = () => { ob = {}; saveOb(); };
   const obOn = () => FA.settings.onboard !== false && !lgHost && !hs && mode === 'run' && !!run;
+  const firstBattleLesson = () => obOn() && run.asc === 0 && run.stage === 0 && !tutSeen.skip && !tutSeen.battle;
   function obWhy(b, s, res) {
     if (!obOn() || !b.moves || (ob.why | 0) >= OB_WHY_MAX) return '';
     ob.why = (ob.why | 0) + 1; saveOb();
@@ -1361,22 +1380,53 @@
     obKOEl.textContent = `被擊倒，動數 -${n || C.deathCost}`; obKOEl.classList.add('show');
     clearTimeout(obKOT); obKOT = setTimeout(() => obKOEl.classList.remove('show'), 3200);
   }
-  let obFgEl = null, obIdle = 0, obBat = null;
-  function obHide() { if (obFgEl && !obFgEl.classList.contains('hidden')) obFgEl.classList.add('hidden'); }
-  function obTick(dt) { // 第一場戰鬥：輪到我方 15 秒沒出手 → 手指拖曳示範；只要出過手就不再顯示
-    if (!obOn() || ob.finger || run.stage > 0 || mode !== 'run') return obHide();
-    if (battle.phase === 'moving' && battle.turn === 0) { ob.finger = 1; saveOb(); obIdle = 0; return obHide(); }
-    if (obBat !== battle) { obBat = battle; obIdle = 0; }
-    const idle = battle.phase === 'aim' && battle.turn === 0 && !paused && !tutOn && drag == null && $('modal').classList.contains('hidden');
-    if (!idle) { obIdle = 0; return obHide(); }
-    obIdle += dt;
-    if (obIdle < OB_IDLE) return;
-    const o = myBody(x => FA.battle.avail(battle, 0).includes(x)); if (!o) return obHide();
-    if (!obFgEl) { obFgEl = document.createElement('div'); obFgEl.id = 'obFinger'; obFgEl.setAttribute('aria-hidden', 'true'); obFgEl.textContent = '👆'; document.body.appendChild(obFgEl); }
-    const p = scrOf(o), foe = battle.bodies.filter(x => x.alive && x.team === 1).sort((a, c) => Math.hypot(a.x - o.x, a.y - o.y) - Math.hypot(c.x - o.x, c.y - o.y))[0];
-    let dx = 0, dy = 1; if (foe) { const q = scrOf(foe), d = Math.hypot(p.x - q.x, p.y - q.y) || 1; dx = (p.x - q.x) / d; dy = (p.y - q.y) / d; }
-    obFgEl.classList.remove('hidden'); obFgEl.style.left = p.x + 'px'; obFgEl.style.top = p.y + 'px';
-    obFgEl.style.setProperty('--dx', Math.round(dx * 90) + 'px'); obFgEl.style.setProperty('--dy', Math.round(dy * 90) + 'px');
+  let firstAimSearch = null;
+  function* findFirstAim(b, available) {
+    const BT = FA.battle, targets = b.bodies.filter(o => o.alive && !o.temp && o.team === 1);
+    // 用戰鬥快照預演，戳中撲滿（含閃躲、障礙物）的軌跡才標為建議拉法。
+    for (const unit of available) {
+      const start = V.toScreen(unit.x, unit.y);
+      for (const target of targets) {
+        const base = Math.atan2(target.y - unit.y, target.x - unit.x);
+        for (const offset of [0, -0.12, 0.12, -0.24, 0.24]) {
+          const angle = base + offset, point = V.toScreen(unit.x - Math.cos(angle), unit.y - Math.sin(angle));
+          const scale = 100 / V.scale();
+          const end = { x: start.x + (point.x - start.x) * scale, y: start.y + (point.y - start.y) * scale };
+          if (end.x < 16 || end.y < 16 || end.x > innerWidth - 16 || end.y > innerHeight - 16) continue;
+          const sample = JSON.parse(JSON.stringify(b));
+          sample.events = [];
+          if (!BT.launch(sample, unit.i, angle, 1)) continue;
+          for (let step = 0; step < 300; step++) {
+            const done = BT.step(sample);
+            if (sample.events.some(e => e.t === 'dmg' && e.team === 1 && e.kind === 'hit')) return { idx: unit.i, start, end };
+            sample.events.length = 0;
+            if (done) break;
+            if ((step + 1) % 32 === 0) yield;
+          }
+          yield;
+        }
+      }
+    }
+    return null;
+  }
+  function firstAimTick() {
+    ui.firstAim = null;
+    if (!firstBattleLesson() || !battle || battle.phase !== 'aim' || battle.turn !== 0 || paused || tutOn || drag != null || !$('modal').classList.contains('hidden')) {
+      firstAimSearch = null;
+      return;
+    }
+    const available = FA.battle.avail(battle, 0);
+    if (!available.length) return;
+    const key = `${battle.shotCount}:${innerWidth}x${innerHeight}`;
+    if (firstAimSearch?.battle !== battle || firstAimSearch.key !== key) firstAimSearch = { battle, key, work: findFirstAim(battle, available) };
+    if (firstAimSearch.work) {
+      const deadline = performance.now() + 2;
+      do {
+        const step = firstAimSearch.work.next();
+        if (step.done) { firstAimSearch.work = null; firstAimSearch.result = step.value; break; }
+      } while (performance.now() < deadline);
+    }
+    if (!V.banner) ui.firstAim = firstAimSearch.result || { idx: available[0].i, start: V.toScreen(available[0].x, available[0].y) };
   }
   // 連線大廳：第一次進去時說明
   addEventListener('load', () => ['net', 'lg'].forEach(id => { const el = $(id); if (el) new MutationObserver(() => { if (!el.classList.contains('hidden')) setTimeout(() => { if (!el.classList.contains('hidden')) tutor(id); }, 250); }).observe(el, { attributes: true, attributeFilter: ['class'] }); }));
@@ -1583,7 +1633,7 @@
   toTitle();
   if (metaWarning) toast('⚠ 局外進度存檔損毀，已重置解鎖、圖鑑與成就。', 5500);
   setTimeout(() => { const intro = () => tutor('intro'); if (!(FA.a2hs && FA.a2hs(intro))) intro(); }, 300);
-  FA.debug = () => ({ run, battle, bst, mode }); // 測試／除錯用
+  FA.debug = () => ({ run, battle, bst, mode, firstAim: ui.firstAim }); // 測試／除錯用
   FA.ui = { modal, toTitle, clearSave, tutor, tutMenu, guide: () => guideStart(null), resetTut: () => { tutSeen = {}; saveTut(); obReset(); }, setBtns };
   // ---- 連線自走棋 ----：src/league.js 借用商店畫面。host = { save(run), ready(), quit(), title(), fightText(), locked(), decorate() }
   FA.shopHost = {
