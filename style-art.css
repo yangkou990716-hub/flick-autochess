@@ -582,7 +582,7 @@ body.fa-rm #modal :is(.res-t,.run-end .re-t,.re-u,.res-hp,.res-gold){animation:n
 #shop .card .cbody{width:100%;flex:0 1 auto;text-align:center}
 #shop .card .cn{white-space:normal;overflow-wrap:anywhere;font-size:clamp(10px,1.55vw,13px);line-height:1.15}
 #shop .card .t{display:flex;justify-content:center;gap:2px}
-#shop .card .t img.gi{display:block;width:13px;height:13px;margin:0}
+#shop .card .t img.gi{display:block;width:15px;height:15px;margin:0}
 #shop .card.full::after{display:none}
 #shop .card .cx{position:static;color:#9b362b}
 #shop .card .ux-hints{display:flex;justify-content:center;flex-wrap:wrap;gap:0 2px}
@@ -992,16 +992,36 @@ body.fa-rm #shop .card.owned-copy { animation: none; }
   color:var(--shop-ink);
 }
 #shop .card.empty{background:#343b5009!important;border-color:#343b5040!important}
-#shop .card:not(.tracked-card) .cc{background:#f7df9e}
+#shop .card .cc{
+  background:#fae2a4;
+  border-color:#6f522a;
+  color:#22293a;
+  font-size:11px;
+  font-variant-numeric:tabular-nums;
+}
+#shop .card.poor .cc{background:#f5dad0;border-color:#813429;color:#813429}
 #shop .c-r .c-go{background:var(--shop-coral);color:#22293a}
 #shop .c-r .c-go.locked{background:#d9cdc0;color:var(--shop-ink);filter:none}
 #shop .c-r .c-shop{background:var(--shop-paper)}
-#shop .c-r .c-shop[aria-expanded="true"]{background:#e3ebdb;border-color:#466b68}
+#shop .c-r .c-shop[aria-expanded="true"]{
+  background:#c7e3d6;
+  border-color:#325f5b;
+  box-shadow:inset 0 0 0 1px #325f5b;
+}
 #shop #tGold{
   padding:1px 4px;border-radius:5px;
   background:var(--shop-gold-wash);color:var(--shop-ink);
 }
-#shop .c-xp .xpb{background:#343b5026}
+#shop .c-xp{column-gap:4px}
+#shop .xp-progress{
+  padding:2px 3px;
+  border-radius:4px;
+  background:#fff8e9;
+  color:#315e57;
+  font-variant-numeric:tabular-nums;
+  text-align:center;
+}
+#shop .c-xp .xpb{background:#315e5738}
 #shop .pack-empty{background:#fff1d617;border-color:#fff1d66b}
 /* 整局結算的前後台陣容 */
 #modal .run-end{display:flex;flex-direction:column;align-items:center;gap:7px;width:100%;text-align:center}
