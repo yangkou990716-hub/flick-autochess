@@ -250,7 +250,7 @@
     if (f.gold) r.gold = Math.max(0, r.gold + f.gold);
     if (f.xp) addXp(r, f.xp);
     if (f.lastStand) r.lastStand += f.lastStand;
-    if (f.heal) r.hp = Math.min(r.maxHp || C().squadHp, r.hp + f.heal);
+    if (f.heal) r.hp = Math.max(r.hp, Math.min(r.maxHp || C().squadHp, r.hp + f.heal)); // 舊存檔血量可能高於上限：回血不倒扣
     if (f.freeReroll) { r.freeReroll += f.freeReroll; r.freeLeft += f.freeReroll; }
     if (f.freeRerolls) r.freeLeft += f.freeRerolls;
     if (f.swapHpGold) { const mx = r.maxHp || C().squadHp, hp = r.hp, gold = r.gold; r.hp = Math.max(1, Math.min(mx, gold)); r.gold = hp + Math.max(0, gold - mx); }
@@ -459,7 +459,7 @@
       r.hp = Math.max(0, r.hp - res.dmg);
       if (r.hp <= 0 && r.lastStand > 0) { r.lastStand--; r.hp = 1; res.saved = true; }
     } else {
-      res.heal = Math.min(c.winHeal, (r.maxHp || c.squadHp) - r.hp); r.hp += res.heal;
+      res.heal = Math.max(0, Math.min(c.winHeal, (r.maxHp || c.squadHp) - r.hp)); r.hp += res.heal; // 不超上限、也不倒扣
       res.gold = 1 + (e.winGold || 0);
       if (s.flawlessGold && !(b.deaths && b.deaths[0])) { res.gold += s.flawlessGold; res.flawless = true; }
       let rw = null;
@@ -475,7 +475,7 @@
         rewardCons(r, rw, res); // ---- 道具 ----
       }
     }
-    if (e.battleHeal && r.hp > 0) { const h = Math.min(e.battleHeal, r.maxHp - r.hp); r.hp += h; res.heal = (res.heal || 0) + h; }
+    if (e.battleHeal && r.hp > 0) { const h = Math.max(0, Math.min(e.battleHeal, (r.maxHp || C().squadHp) - r.hp)); r.hp += h; res.heal = (res.heal || 0) + h; }
     bondAfterBattle(r, b, res, win);
     bondQuest(r, b, res); // ---- 經濟擴充 ----：人脈進階
     res.gold += b.gold || 0; r.gold += res.gold;
@@ -590,7 +590,7 @@
   // 戰後：衛隊勝利多回血、工坊掉裝備／金幣、羈絆抽獎的金幣
   function bondAfterBattle(r, b, res, win) {
     const f = factionFx(r);
-    if (win && f.winHeal && r.hp > 0) { const h = Math.min(f.winHeal, (r.maxHp || C().squadHp) - r.hp); r.hp += h; res.heal = (res.heal || 0) + h; }
+    if (win && f.winHeal && r.hp > 0) { const h = Math.max(0, Math.min(f.winHeal, (r.maxHp || C().squadHp) - r.hp)); r.hp += h; res.heal = (res.heal || 0) + h; }
     if (f.drop && R().next(r.rng) < f.drop) { const it = makeItem(r, randomBase(r)); r.items.push(it); res.drops.push(it); res.workshop = true; }
     if (f.gold) res.gold += f.gold;
     if (b.lot && b.lot.gold) { res.gold += b.lot.gold; res.lotGold = b.lot.gold; }
