@@ -1261,6 +1261,7 @@
     return true;
   }
   const firstShopLesson = () => obOn() && !tutSeen.skip && !tutSeen.shop && run.stage === 0;
+  const firstFrontReady = () => run.bench.some(u => u && D.units[u.id].role !== 'back');
   function showFirstShopStep() {
     const dock = $('shop').querySelector('.dock');
     const benchTitle = dock.querySelector('.zbench .zt');
@@ -1271,7 +1272,7 @@
     if (!firstShopLesson()) return;
     if (run.front.some(Boolean)) {
       dock.dataset.firstStep = 'fight';
-    } else if (run.bench.some(Boolean)) {
+    } else if (firstFrontReady()) {
       dock.dataset.firstStep = 'deploy';
       benchTitle.textContent = '拖到前台，或點兩下';
     } else if (FA.settings.shopFold) {
@@ -1279,7 +1280,7 @@
       shopTitle.textContent = '打開商店';
     } else {
       dock.dataset.firstStep = 'buy';
-      $('shopHead').querySelector('.odds').textContent = '點一張角色卡購買';
+      $('shopHead').querySelector('.odds').textContent = run.bench.some(Boolean) ? '買一隻可上前台的角色' : '點一張角色卡購買';
     }
   }
   const tutResult = () => tutor('result');
@@ -1363,7 +1364,7 @@
     const base = renderShop;
     renderShop = function () {
       const dock = $('shop').querySelector('.dock');
-      if (firstShopLesson() && dock.dataset.firstStep === 'buy' && run.bench.some(Boolean)) {
+      if (firstShopLesson() && dock.dataset.firstStep === 'buy' && firstFrontReady()) {
         FA.settings.shopFold = true;
         saveSet();
       }
