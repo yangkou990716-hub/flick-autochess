@@ -181,14 +181,24 @@
   Object.assign(choiceTitle, { carrier: '補給：選 1 隻（連裝備）', armory: '武裝箱：3 選 1' }); // ---- 道具 ---- / ---- 補給 ----
   // 一局結束畫面：大標題＋難度／進度＋最終陣容頭像＋本局數據＋新解鎖
   function runEndHTML(r, won) {
-    const A = RD.ascensions[r.asc || 0], team = [...r.front, ...r.back].filter(Boolean);
-    const heads = team.map(u => { const src = icon(u.id, u.star, 64), U = D.units[u.id] || {}; return `<span class="re-u">${src ? `<img src="${src}" alt="">` : ''}<i>${'★'.repeat(u.star || 1)}</i><b>${U.name || ''}</b></span>`; }).join('');
+    const A = RD.ascensions[r.asc || 0], meta = metaSummary(r);
+    const rows = [['前台', r.front], ['後台', r.back]].map(([label, slots]) => {
+      const heads = slots.filter(Boolean).map(u => {
+        const src = icon(u.id, u.star, 64), U = D.units[u.id] || {};
+        return `<span class="re-u">${src ? `<img src="${src}" alt="">` : ''}<i aria-label="${u.star || 1} 星">${'★'.repeat(u.star || 1)}</i><b>${U.name || ''}</b></span>`;
+      }).join('');
+      return heads ? `<div class="re-line"><h3>${label}</h3><div class="re-units">${heads}</div></div>` : '';
+    }).join('');
+    const loss = !won && r.last?.loss;
+    const finalHit = loss?.applied > 0
+      ? `<p class="re-loss">末戰${loss.moves > 0 ? `敵方剩 ${loss.moves} 動，` : ''}小隊扣 ${loss.applied} 血</p>` : '';
     const stat = (k, v) => `<div><b>${v}</b><span>${k}</span></div>`;
-    return `<div class="run-end ${won ? 'win' : 'lose'}"><h2 class="re-t">${won ? '通關！' : '挑戰結束'}</h2>
-      <div class="re-sub">${A.name}・到達 ${r.plane}-${(r.step || 0) + 1}</div>
-      ${heads ? `<div class="re-team">${heads}</div>` : ''}
-      <div class="re-stats">${stat('投資策略', r.strats.length)}${stat('等級', 'Lv ' + (r.level || 1))}${stat('金幣', r.gold || 0)}</div>
-      ${metaSummary(r)}</div>`;
+    return `<div class="run-end ${won ? 'win' : 'lose'}">
+      <div class="re-header"><div><h2 class="re-t">${won ? '通關！' : '挑戰結束'}</h2>
+      <div class="re-sub">${A.name}・到達 ${r.plane}-${(r.step || 0) + 1}</div>${finalHit}</div>
+      <div class="re-stats">${stat('投資策略', r.strats.length)}${stat('等級', 'Lv ' + (r.level || 1))}${stat('金幣', r.gold || 0)}</div></div>
+      ${rows ? `<div class="re-team" role="group" aria-label="最終陣容">${rows}</div>` : ''}
+      ${meta ? `<details class="res-more"><summary class="res-det">本局解鎖與成就</summary>${meta}</details>` : ''}</div>`;
   }
   function metaSummary(r) {
     const achievements = D.meta.achievements.filter(a => r.meta?.achievements?.includes(a.id));
@@ -224,7 +234,7 @@
       }
     } else if (run.over) {
       const won = run.over === 'win'; META.finish(run);
-      return modal(runEndHTML(run, won), [{ t: '回標題', f: () => { clearSave(); run = null; toTitle(); } }, { t: '再來一局 ▶', cls: 'go', f: () => { clearSave(); run = null; toTitle(); setTimeout(() => $('btnNew').click(), 0); } }]);
+      return modal(runEndHTML(run, won), [{ t: '回標題', f: () => { clearSave(); run = null; toTitle(); } }, { t: '再來一局 ▶', cls: 'go', f: () => { clearSave(); run = null; toTitle(); setTimeout(() => $('btnNew').click(), 0); } }], 'run-end-box');
     }
     const p = run.pending;
     if (p && p.type === 'env' && run.affixSeen === false && run.affixes && run.affixes.length && affixIntro()) return; // 開局詞綴 → 敵人詞綴 → 投資環境
@@ -843,17 +853,18 @@
       // 結算（照貨幣戰爭）：大標題「挑戰完成／失敗」→ 小隊血量條動畫 → 金幣一行 → 「詳情」（預設收起：勝負原因與戰鬥數據）
       const ok = res.node === 'reward' ? true : res.win, mx = run.maxHp || C.squadHp, d = run.hp - hp0;
       const parts = [['基本', res.income], ['連' + (run.streak > 0 ? '勝' : '敗'), res.streakBonus], ['利息', res.interest], ['戰利', res.gold]].filter(x => x[1]);
-      const goldLine = `<div class="res-gold">💰 <b>+${run.gold - g0}</b><span>${parts.map(x => x[0] + ' ' + x[1]).join('＋')}</span><i>共 ${run.gold}</i></div>`;
+      const goldLine = `<div class="res-gold"><strong>${FA.gi('coin')} 入帳 +${run.gold - g0} 金</strong><span>${parts.map(x => x[0] + ' ' + x[1]).join('＋')}</span><i>餘額 ${run.gold}</i></div>`;
       const notes = (res.saved ? '<b class="n-y">🛡 鎖血免死觸發！剩 1 血</b>' : '') + (res.retry ? '<b class="n-o">👑 終局首領還在！整頓後再挑戰</b>' : '') + (res.flawless ? '<b class="n-p">🐷 完勝！招財豬加碼</b>' : '');
       const pigs = res.node === 'reward' ? pigScore(b) : null;
-      const hpBox = pigs ? `<div class="res-pig">🐷 擊破 ${pigs.cracked}/${pigs.total}　+${res.gold} 金　<span>小隊血量不變</span>${loot.length ? '　全破獎勵：' + loot.join('、') : ''}</div>`
+      const hpBox = pigs ? `<div class="res-pig"><b>擊破 ${pigs.cracked}/${pigs.total}</b><strong>+${res.gold} 金</strong><span>小隊血量不變</span></div>`
         : `<div class="res-hp ${d < 0 ? 'loss' : d > 0 ? 'gain' : ''}"><span class="hl">小隊</span><div class="hbar"><i class="ghost" style="width:${Math.round(hp0 / mx * 100)}%"></i><i class="cur" style="width:${Math.round(hp0 / mx * 100)}%"></i></div><b class="hn">${hp0}</b><em class="hd">${d ? (d > 0 ? '+' : '') + d : '±0'}</em></div>`;
-      const detail = `<div class="res-detail hidden"><div class="lbl">${res.node === 'reward' ? '' : endReason(b)}</div>${res.node === 'reward' ? '' : obWhy(b, S0, res)}${!res.win && res.node !== 'reward' ? `<div class="lbl">${lossText(res)}</div>` : ''}${stats}</div>`;
+      const detail = `<details class="res-more"><summary class="res-det">詳情</summary><div class="res-detail">`
+        + (pigs ? '' : `<div class="lbl">${endReason(b)}</div>${obWhy(b, S0, res)}${!res.win ? `<div class="lbl">${lossText(res)}</div>` : ''}`)
+        + `${stats}</div></details>`;
       modal(`<div class="res2"><h2 class="res-t ${ok ? 'win' : 'lose'}">${ok ? '挑戰完成' : '挑戰失敗'}</h2>${hpBox}${goldLine}${notes ? `<div class="res-notes">${notes}</div>` : ''}` +
-        (loot.length && res.node !== 'reward' ? `<div class="res-loot">🎁 ${loot.join('、')}</div>` : '') + `<button class="res-det" type="button">詳情 ▾</button>${detail}</div>`,
+        (loot.length ? `<div class="res-loot">${FA.gi('box')} ${pigs ? '全破獎勵 ' : ''}${loot.join('、')}</div>` : '') + `${detail}</div>`,
         [{ t: '繼續 ▶', cls: 'go', f: flow }], 'res');
-      const box = $('modalBox'), dt = box.querySelector('.res-det');
-      dt.onclick = () => { const o = box.querySelector('.res-detail'); o.classList.toggle('hidden'); dt.textContent = o.classList.contains('hidden') ? '詳情 ▾' : '詳情 ▴'; };
+      const box = $('modalBox');
       const hb = box.querySelector('.res-hp');
       if (hb && d) setTimeout(() => { // 血量動畫：血條縮短／回升、數字跳動、扣血時紅閃
         if (!run || !box.contains(hb)) return; // 已離開結算（例如直接回標題）
@@ -1383,7 +1394,7 @@
     guideNext = next || null; guideShots = 0;
     const mk = (id, i) => ({ id, star: 1, items: [], weapon: null, uid: 'g' + i });
     const b = FA.battle.create({ pFront: GUIDE.me.map(mk), pBack: [], eFront: GUIDE.foe.map(mk), eBack: [], rules: [], env: {}, eNoShots: true, first: 0, seed: 20261127 });
-    b.bodies.forEach(o => { if (o.team === 1) { o.maxHp = o.hp = Math.round(o.maxHp * GUIDE.hp); o.atk = 0; } });
+    b.bodies.forEach(o => { if (o.team === 1) { o.maxHp = o.hp = Math.round(o.maxHp * GUIDE.hp); o.atk = 0; o.practiceTarget = true; } });
     mode = 'guide'; battle = b; bst = newStats(); V.reset(); ai = null; ui.aim = null; hideBInfo(); paused = false; $('modal').classList.add('hidden'); show('battle'); V.resize();
     V.banner = { txt: '🎯 練習關', life: 1.2 };
   }

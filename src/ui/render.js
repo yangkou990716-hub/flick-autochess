@@ -4,6 +4,8 @@
   const FA = g.FA = g.FA || {};
   const SND = (n, k) => n && FA.sound && FA.sound.play(n, k);
   const PIECE_SCALE = 1.5; // 只放大渲染，物理半徑維持 o.r。
+  const CREAM = '#FFF1D6', INK = '#343B50', POOL = '#6CABA7', POOL_DEEP = '#2E6469';
+  const GOLD = '#E9B64D', CORAL = '#EF795B', MINT = '#72C7B2';
   const TAU = Math.PI * 2, FONT = '-apple-system,"PingFang TC","Noto Sans TC",sans-serif';
   const V = FA.view = { trails: {}, bolts: [], parts: [], texts: [], rings: [], flashes: [], decals: [], walls: [], fx: [], ripples: [], shake: 0, banner: null, cutin: null, edge: null, shrinkT: 0, chainShow: 0, chainN: 0, chainPulse: 0, screenFlash: 0 };
   let cv, ctx, W, H, RW, RH, VW, VH, dpr, S, CX, CY, bgCache = null, lastB = null, pillarCache = {}, battleArt = null;
@@ -525,11 +527,14 @@
     ['分裂巨像', 'split-colossus'], ['雷霆君王', 'thunder-king']
   ]);
   const BOSS_ICON = 'icons/skull.png';
+  const PIG_ART = 'units/s/piggy.webp';
   const PILLAR_ART = { ring: 'arena/pillar-swim-ring-top.webp', spike: 'arena/pillar-spikes-top.webp' }; // 俯視版
   const arenaArt = boss => 'arena/' + (boss ? 'arena-boss-dusk-top' : 'arena-riviera-top') + '.webp'; // 正上方俯視版：戰場轉 90° 也不會歪
   const images = new Map();
 
   function bodyArt(o) {
+    if (o.practiceTarget) return null;
+    if (o.id === 'piggy') return PIG_ART;
     if (o.id === 'boss') {
       const name = BOSS_ART.get(o.name.replace(/分身$/, ''));
       return name && 'bosses/' + name + '.webp';
@@ -542,21 +547,27 @@
   function loadArt(path) {
     let entry = images.get(path);
     if (entry) return entry;
-    entry = { ready: false, image: null, flash: null };
+    entry = { ready: false, image: null, lit: null, flash: null };
     images.set(path, entry);
     let tries = 0;
     const timeout = setTimeout(() => { entry.ready = true; }, 4000);
-    const ok = img => { clearTimeout(timeout); entry.image = img; entry.ready = true; };
+    const ok = img => {
+      clearTimeout(timeout);
+      if (path.startsWith('units/') || path.startsWith('bosses/') || path.startsWith('arena/pillar-')) entry.lit = lightSprite(img);
+      entry.image = img;
+      entry.ready = true;
+    };
     const loadImage = url => {
       const img = new Image();
       img.onload = () => { if (img.decode) img.decode().then(() => ok(img), () => ok(img)); else ok(img); };
       img.onerror = () => { if (++tries <= 2) setTimeout(start, 800 * tries); else { clearTimeout(timeout); entry.ready = true; } };
+      if (path === PIG_ART) img.fetchPriority = 'high';
       img.src = url;
     };
     const start = () => {
       const url = ART + path + (tries ? '?r=' + tries : '');
       if (typeof g.createImageBitmap !== 'function') return loadImage(url);
-      fetch(url).then(response => {
+      fetch(url, path === PIG_ART ? { priority: 'high' } : undefined).then(response => {
         if (!response.ok) throw new Error('Battle art unavailable');
         return response.blob();
       }).then(blob => g.createImageBitmap(blob)).then(ok, () => loadImage(url));
@@ -565,18 +576,77 @@
     return entry;
   }
 
+  // 撲滿通常是單人第一戰，進到備戰前就先下載並解碼。
+  loadArt(PIG_ART);
+
+  function lightSprite(img) {
+    const c = document.createElement('canvas'), scale = Math.min(1, 256 / Math.max(img.width, img.height));
+    c.width = Math.max(1, Math.round(img.width * scale));
+    c.height = Math.max(1, Math.round(img.height * scale));
+    const x = c.getContext('2d'), light = x.createLinearGradient(0, 0, c.width, c.height);
+    light.addColorStop(0, CREAM + '5C');
+    light.addColorStop(0.48, CREAM + '00');
+    light.addColorStop(1, INK + '46');
+    x.drawImage(img, 0, 0, c.width, c.height);
+    x.globalCompositeOperation = 'source-atop';
+    x.fillStyle = light;
+    x.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+
   function preloadBattleArt(b) {
     const boss = b.bodies.some(o => o.boss);
     const paths = [arenaArt(boss), ...b.bodies.map(bodyArt)];
     if (boss) paths.push(BOSS_ICON);
     for (const p of b.pillars || []) paths.push(PILLAR_ART[p.kind]);
     // 先啟動所有請求，再檢查有沒有仍在載入的圖片。
-    return [...new Set(paths.filter(Boolean))].map(loadArt);
+    // 撲滿若還在載入，先畫原有粉紅豬備援，避免阻擋首次瞄準。
+    return [...new Set(paths.filter(path => path && path !== PIG_ART))].map(loadArt);
+  }
+
+  let practiceArt;
+  function practiceSprite() {
+    if (practiceArt) return practiceArt;
+    const c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = c.height = 120;
+    x.translate(60, 60);
+    const disk = (radius, fill, stroke, width) => {
+      x.beginPath();
+      x.arc(0, 0, radius, 0, TAU);
+      x.fillStyle = fill;
+      x.fill();
+      x.strokeStyle = stroke;
+      x.lineWidth = width;
+      x.stroke();
+    };
+    const wood = x.createLinearGradient(-40, -40, 40, 40);
+    wood.addColorStop(0, '#F1CA8E');
+    wood.addColorStop(1, '#B1734E');
+    disk(47, '#916347', INK, 3);
+    disk(41, wood, '#6D4B39', 2);
+    [16, 26, 34].forEach(r => {
+      x.beginPath();
+      x.ellipse(1, 1, r, r * 0.91, -0.3, 0.65, 6.18);
+      x.strokeStyle = '#88573D99';
+      x.lineWidth = 2;
+      x.stroke();
+    });
+    x.beginPath();
+    x.moveTo(-40, 14); x.lineTo(-21, 10); x.lineTo(-15, 17);
+    x.moveTo(28, -29); x.lineTo(17, -15); x.lineTo(19, -6);
+    x.strokeStyle = '#6D4B39';
+    x.stroke();
+    x.beginPath();
+    x.arc(0, 0, 38, 3.55, 4.9);
+    x.strokeStyle = CREAM + 'AB';
+    x.stroke();
+    return practiceArt = c;
   }
 
   function drawPiece(o, x, y, r, t, deadK) {
     const path = bodyArt(o), entry = path && loadArt(path);
-    if (!entry || !entry.image) {
+    const art = o.practiceTarget ? practiceSprite() : entry?.lit || entry?.image;
+    if (!art) {
       if (FA.sprites) FA.sprites.draw(ctx, o, x, y, r, t, deadK, !fullFx());
       else plainBody(o, x, y, r);
       return;
@@ -598,7 +668,7 @@
         ctx.scale(1 + squash, 1 - squash);
       }
     }
-    ctx.drawImage(entry.image, -width / 2, -width / 2, width, width);
+    ctx.drawImage(art, -width / 2, -width / 2, width, width);
     if (deadK == null && o.poison) {
       ctx.fillStyle = `rgba(110,200,40,${0.22 + Math.sin(t * 4) * 0.06})`;
       ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
@@ -610,7 +680,7 @@
       ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 0.6); ctx.lineTo(-r * 0.2, -r * 0.1);
       ctx.lineTo(-r * 0.45, r * 0.3); ctx.moveTo(r * 0.5, -r * 0.7); ctx.lineTo(r * 0.3, -r * 0.3); ctx.stroke();
     }
-    if (deadK == null && hurt > 0.4 && fullFx()) {
+    if (entry && deadK == null && hurt > 0.4 && fullFx()) {
       if (!entry.flash) {
         const c = document.createElement('canvas');
         c.width = c.height = 160;
@@ -642,29 +712,35 @@
     rotateField(x);
     const hw = b.hw * S, hh = b.hh * S, hw0 = b.hw0 * S, hh0 = b.hh0 * S, L = CX - hw, T = CY - hh, L0 = CX - hw0, T0 = CY - hh0, rad = 18;
     const rr = (xx, yy, w, h, r) => { x.beginPath(); x.moveTo(xx + r, yy); x.arcTo(xx + w, yy, xx + w, yy + h, r); x.arcTo(xx + w, yy + h, xx, yy + h, r); x.arcTo(xx, yy + h, xx, yy, r); x.arcTo(xx, yy, xx + w, yy, r); x.closePath(); };
-    x.fillStyle = boss ? '#352232' : '#eed6b1';
+    x.fillStyle = boss ? '#403749' : CREAM;
     x.fillRect(-P, -P, VW + P * 2, VH + P * 2);
     const art = images.get(arenaArt(boss))?.image;
+    // 素材的池面約佔 x=8%–92%、y=18%–87%，其餘是池畔。
+    const aw = hw0 * 2 / 0.84, ah = hh0 * 2 / 0.69;
     if (art) {
-      // 素材的池面約佔 x=8%–92%、y=18%–87%，其餘是池畔。
-      const aw = hw0 * 2 / 0.84, ah = hh0 * 2 / 0.69;
+      x.globalAlpha = boss ? 0.32 : 0.28;
       x.drawImage(art, CX - aw / 2, T0 - ah * 0.18, aw, ah);
-      // 淡化池畔裝飾，讓視線集中在池面
-      x.save(); x.beginPath(); x.rect(-P, -P, VW + P * 2, VH + P * 2); rr(L0 - 6, T0 - 6, hw0 * 2 + 12, hh0 * 2 + 12, rad + 4); x.clip('evenodd');
-      x.fillStyle = boss ? 'rgba(53,34,50,.62)' : 'rgba(246,230,204,.62)'; x.fillRect(-P, -P, VW + P * 2, VH + P * 2); x.restore();
-    } else {
-      rr(L0, T0, hw0 * 2, hh0 * 2, rad);
-      x.fillStyle = boss ? '#553854' : '#56b5cb';
-      x.fill();
+      x.globalAlpha = 1;
     }
-    const buoy = boss ? ['#ff4d6d', '#ffe0e6'] : ['#f2b93b', '#fff3dc'];
+    x.save();
+    rr(L0, T0, hw0 * 2, hh0 * 2, rad);
+    x.clip();
+    x.fillStyle = boss ? POOL_DEEP : POOL;
+    x.fillRect(L0, T0, hw0 * 2, hh0 * 2);
+    if (art) {
+      // 壓低羅盤與水紋，保留首領場的暮色和一般場的淺水感。
+      x.globalAlpha = boss ? 0.48 : 0.4;
+      x.drawImage(art, CX - aw / 2, T0 - ah * 0.18, aw, ah);
+    }
+    x.restore();
+    const buoy = boss ? [CORAL + 'B3', CREAM + '99'] : [GOLD + 'AB', CREAM + 'AB'];
     // 中線：浮標水道繩
-    x.strokeStyle = '#0005'; x.lineWidth = 2; x.beginPath(); x.moveTo(L0, CY + 1); x.lineTo(L0 + hw0 * 2, CY + 1); x.stroke();
+    x.strokeStyle = INK + '4D'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(L0, CY + 1); x.lineTo(L0 + hw0 * 2, CY + 1); x.stroke();
     const nb = Math.max(10, Math.round(hw0 * 2 / 13)), bs = hw0 * 2 / nb;
     for (let k = 0; k < nb; k++) { const px = L0 + (k + 0.5) * bs, c0 = buoy[(k >> 1) & 1];
-      x.fillStyle = '#0004'; x.beginPath(); x.ellipse(px + 1, CY + 3, bs * 0.42, 3.6, 0, 0, TAU); x.fill();
-      x.fillStyle = c0; x.beginPath(); x.ellipse(px, CY, bs * 0.42, 3.6, 0, 0, TAU); x.fill();
-      x.fillStyle = '#ffffff99'; x.beginPath(); x.ellipse(px - bs * 0.1, CY - 1.4, bs * 0.18, 1.1, 0, 0, TAU); x.fill(); }
+      x.fillStyle = INK + '30'; x.beginPath(); x.ellipse(px + 1, CY + 2, bs * 0.34, 2.8, 0, 0, TAU); x.fill();
+      x.fillStyle = c0; x.beginPath(); x.ellipse(px, CY, bs * 0.34, 2.8, 0, 0, TAU); x.fill();
+      x.fillStyle = CREAM + '72'; x.beginPath(); x.ellipse(px - bs * 0.08, CY - 1, bs * 0.14, 0.8, 0, 0, TAU); x.fill(); }
     // 縮小後的危險區：紅色斜紋
     if (b.hw < b.hw0) {
       x.save(); rr(L - 1, T - 1, hw * 2 + 2, hh * 2 + 2, rad); x.rect(L0, T0, hw0 * 2, hh0 * 2); x.clip('evenodd');
@@ -673,8 +749,8 @@
       for (let k = -hh0 * 2; k < hw0 * 2 + hh0 * 2; k += 16) { x.moveTo(L0 + k, T0); x.lineTo(L0 + k - hh0 * 2, T0 + hh0 * 2); } x.stroke(); x.restore();
     }
     // 擂台邊（目前範圍）
-    rr(L - 1, T - 1, hw * 2 + 2, hh * 2 + 2, rad); x.lineWidth = 7; x.strokeStyle = '#0007'; x.stroke();
-    x.lineWidth = 2; x.strokeStyle = boss ? '#ffb3c4' : '#fff3dc'; x.stroke();
+    rr(L - 1, T - 1, hw * 2 + 2, hh * 2 + 2, rad); x.lineWidth = 6; x.strokeStyle = INK + '72'; x.stroke();
+    x.lineWidth = 2; x.strokeStyle = boss ? '#ffc1bf' : CREAM; x.stroke();
     if (b.rules.includes('spikes')) { // 牆面尖刺
       x.fillStyle = '#f6a';
       const tooth = (px, py, dx, dy) => { x.beginPath(); x.moveTo(px - dy * 6, py + dx * 6); x.lineTo(px + dx * 10, py + dy * 10); x.lineTo(px + dy * 6, py - dx * 6); x.fill(); };
@@ -711,7 +787,7 @@
 
   // 障礙柱（快取圖）
   function pillarSprite(kind, r) {
-    const key = kind + '|' + Math.round(r * 4), art = images.get(PILLAR_ART[kind])?.image;
+    const key = kind + '|' + Math.round(r * 4), art = images.get(PILLAR_ART[kind])?.lit;
     const cached = pillarCache[key];
     if (cached && cached.art === art) return cached;
     const sz = Math.ceil(r * 3.2), c = document.createElement('canvas'); c.width = c.height = Math.ceil(sz * dpr); const x = c.getContext('2d'); x.scale(dpr, dpr); x.translate(sz / 2, sz / 2);
@@ -744,15 +820,16 @@
   function drawPillars(b, t, dt) {
     (b.pillars || []).forEach((p, k) => {
       const x = CX + p.x * S, y = CY + p.y * S, r = p.r * S, h = (pHit[k] || 0) / 0.6, sp = pillarSprite(p.kind, r);
+      ctx.save(); up(x, y);
+      contactShadow(x, y + r * 0.64, r, 0.68);
+      ctx.restore();
       if (p.kind === 'ring') {
         const bob = Math.sin(t * 2.2 + k * 1.7) * r * 0.08, rot = Math.sin(t * 1.3 + k) * 0.2, sq = h > 0 ? Math.sin(h * Math.PI * 5) * 0.22 * h : 0;
         if (dt) { const rk = 'p' + k; ripT[rk] = (ripT[rk] == null ? k * 0.5 : ripT[rk]) - dt; if (ripT[rk] <= 0) { ripT[rk] = 1.5; ripple(p.x, p.y, p.r * 1.9, 1.6, 0.35); } }
-        ctx.fillStyle = 'rgba(0,25,55,0.3)'; ctx.beginPath(); ctx.ellipse(x + r * 0.1, y + r * 0.22, r * 1.06, r * 0.98, 0, 0, TAU); ctx.arc(x + r * 0.1, y + r * 0.22, r * 0.5, 0, TAU, true); ctx.fill();
         ctx.save(); up(x, y); ctx.translate(x, y + bob - h * r * 0.25); ctx.rotate(rot); ctx.scale(1 + sq, 1 - sq); ctx.drawImage(sp.c, -sp.sz / 2, -sp.sz / 2, sp.sz, sp.sz); ctx.restore();
         if (h > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y, r * 0.5, x, y, r * 1.8); g.addColorStop(0, `rgba(127,211,255,${0.55 * h})`); g.addColorStop(1, 'rgba(127,211,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.8, 0, TAU); ctx.fill(); ctx.restore(); }
       } else {
         const jx = h > 0 ? Math.sin(t * 90) * r * 0.08 * h : 0;
-        ctx.fillStyle = 'rgba(0,15,35,0.4)'; ctx.beginPath(); ctx.ellipse(x + r * 0.12, y + r * 0.3, r * 1.2, r * 1.0, 0, 0, TAU); ctx.fill();
         ctx.save(); up(x, y); ctx.drawImage(sp.c, x + jx - sp.sz / 2, y - sp.sz / 2, sp.sz, sp.sz); ctx.restore();
         if (h > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y, 0, x, y, r * 1.6); g.addColorStop(0, `rgba(255,40,60,${0.9 * h})`); g.addColorStop(1, 'rgba(255,40,60,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.6, 0, TAU); ctx.fill(); ctx.restore();
           ctx.strokeStyle = `rgba(255,70,90,${h})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r * (1.45 + (1 - h) * 0.4), 0, TAU); ctx.stroke(); }
@@ -853,7 +930,19 @@
   let shadowC = null;
   function shadowSprite() {
     if (shadowC) return shadowC; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    gr.addColorStop(0, 'rgba(4,10,24,0.85)'); gr.addColorStop(0.5, 'rgba(4,10,24,0.5)'); gr.addColorStop(1, 'rgba(4,10,24,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return shadowC = c;
+    gr.addColorStop(0, INK + 'D9');
+    gr.addColorStop(0.45, INK + '99');
+    gr.addColorStop(1, INK + '00');
+    x.fillStyle = gr;
+    x.fillRect(0, 0, 64, 64);
+    return shadowC = c;
+  }
+  // 以螢幕方向往右下短移，橫屏轉場時光源也從左上照。
+  function contactShadow(x, y, r, alpha, stretch = 1) {
+    const w = r * 1.15 * stretch, h = r * 0.46;
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(shadowSprite(), x + r * 0.14 - w, y - h, w * 2, h * 2);
+    ctx.globalAlpha = 1;
   }
   function deform(o, dt) {
     const vx = o.vx || 0, vy = o.vy || 0, sp = Math.hypot(vx, vy);
@@ -1134,7 +1223,7 @@
         }
         if (aimPreview.job.step(3)) pr = aimPreview.job.result;
       }
-      const col = ui.aim.enemy ? '#ff7a7a' : '#ffe066';
+      const col = ui.aim.enemy ? '#ff9e8a' : CREAM;
       const shortAim = !ui.aim.enemy && FA.settings && FA.settings.aim === 'short'; // 設定：瞄準線「短」＝只畫到第一次碰撞前、不畫被撞去向
       if (pr) {
         // 豹豹碰碰式：只從棋子往前畫一段方向線＋箭頭，碰到第一個棋子或牆就停；不畫反彈後路線與被撞棋子去向。
@@ -1149,10 +1238,10 @@
         if (pts.length > 1) {
           const L = (arr) => { ctx.beginPath(); arr.forEach((q, i) => i ? ctx.lineTo(CX + q[0] * S, CY + q[1] * S) : ctx.moveTo(CX + q[0] * S, CY + q[1] * S)); ctx.stroke(); };
           ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-          ctx.strokeStyle = col + '40'; ctx.lineWidth = 8; L(pts);
-          ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.setLineDash([8, 7]); ctx.lineDashOffset = -t * 40; L(pts); ctx.setLineDash([]); ctx.lineDashOffset = 0;
+          ctx.strokeStyle = INK + 'B3'; ctx.lineWidth = 5; L(pts);
+          ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.setLineDash([8, 7]); ctx.lineDashOffset = quiet ? 0 : -t * 40; L(pts); ctx.setLineDash([]); ctx.lineDashOffset = 0;
           const e1 = pts[pts.length - 1], e0 = pts[Math.max(0, pts.length - 2)], an = Math.atan2(e1[1] - e0[1], e1[0] - e0[0]), ax = CX + e1[0] * S, ay = CY + e1[1] * S, hs = Math.max(9, 14 * S);
-          ctx.fillStyle = col; ctx.strokeStyle = '#4E2A2E'; ctx.lineWidth = 1.5; ctx.beginPath();
+          ctx.fillStyle = ui.aim.enemy ? col : GOLD; ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath();
           ctx.moveTo(ax + Math.cos(an) * hs * 0.9, ay + Math.sin(an) * hs * 0.9);
           ctx.lineTo(ax + Math.cos(an + 2.5) * hs, ay + Math.sin(an + 2.5) * hs);
           ctx.lineTo(ax + Math.cos(an - 2.5) * hs, ay + Math.sin(an - 2.5) * hs); ctx.closePath(); ctx.fill(); ctx.stroke();
@@ -1188,7 +1277,6 @@
     ctx.lineCap = 'butt';
 
     // 棋子：先更新視覺變形，再畫地面投影（跳越高影子越小越淡、越偏；速度越快影子沿速度拉長）
-    const shC = shadowSprite();
     b.bodies.forEach(o => { if (!o.alive) return; const wasAirborne = vis[o.i]?.z > 0, v = deform(o, dt), x = CX + o.x * S, y = CY + o.y * S, r = o.r * S, z = v.z * S, k = 1 / (1 + z / (r * 1.1)), sp = Math.hypot(o.vx, o.vy);
       if (wasAirborne && v.z === 0) {
         const tier = traitTier(b, o, 'heavy');
@@ -1200,13 +1288,13 @@
       }
       ctx.save(); up(x, y);
       if (!V.lowFx) {
-        ctx.save(); ctx.translate(x + r * 0.26 + z * 0.4, y + r * 0.92 + z * 0.55);
+        ctx.save(); ctx.translate(x + z * 0.4, y + r * 0.92 + z * 0.55);
         if (sp > 60) { const a = Math.atan2(o.vy * 0.36, o.vx) + RA(), st = Math.min(0.3, sp / 3500); ctx.rotate(a); ctx.scale(1 + st, 1 - st * 0.3); ctx.rotate(-a); }
-        const w = r * 1.18 * k * (1 + Math.max(0, v.q) * 0.5), h = r * 0.46 * k;
-        ctx.globalAlpha = 0.8 * k; ctx.drawImage(shC, -w, -h, w * 2, h * 2); ctx.restore();
+        contactShadow(0, 0, r * k, 0.8 * k, 1 + Math.max(0, v.q) * 0.5);
+        ctx.restore();
       }
-      ctx.strokeStyle = o.team === 0 ? '#4ebcff' : '#ff685c';
-      ctx.fillStyle = o.team === 0 ? '#2f86c66b' : '#ef514f6b';
+      ctx.strokeStyle = o.team === 0 ? MINT : CORAL;
+      ctx.fillStyle = (o.team === 0 ? POOL_DEEP : CORAL) + '5C';
       ctx.lineWidth = Math.max(2, r * 0.11);
       ctx.beginPath(); ctx.ellipse(x, y + r * 0.72, r * 1.08, r * 0.47, 0, 0, TAU);
       ctx.fill(); ctx.stroke(); ctx.restore();
@@ -1214,21 +1302,27 @@
     ctx.globalAlpha = 1;
     const SP = FA.sprites, canSel = b.phase === 'aim' && b.turn === 0 ? FA.battle.avail(b, 0) : null;
     // 數值標籤避讓：標籤彼此、標籤與棋子、標籤與大招名都不重疊；被擋的往下（到底就往上）錯開
-    const labDy = {}, ultDy = {};
+    const labPos = {}, ultDy = {};
     { // 用螢幕座標算（橫屏時場地轉 90°，標籤在 up() 框架內的位移＝螢幕位移）
-      const PS = PIECE_SCALE, SH = V.rot ? RH : H, boxes = [];
+      const PS = PIECE_SCALE, SH = RH, SW = RW, boxes = [];
       const live = b.bodies.filter(o => o.alive && !o.temp).map(o => { const p = V.toScreen(o.x, o.y); return { o, x: p.x, y: p.y, r: o.r * S * PS }; });
-      live.forEach(q => boxes.push({ x0: q.x - q.r * 0.85, x1: q.x + q.r * 0.85, y0: q.y - q.r * 0.85, y1: q.y + q.r + 3 }));
-      { const SW = V.rot ? RW : W; boxes.push({ x0: 0, x1: 200, y0: 0, y1: 64 }, { x0: SW - 110, x1: SW, y0: 0, y1: 58 }); } // 左上 HUD、右上按鈕
+      live.forEach(q => boxes.push({ x0: q.x - q.r * 1.02, x1: q.x + q.r * 1.02, y0: q.y - q.r * 1.1, y1: q.y + q.r + 8 }));
+      boxes.push({ x0: 0, x1: 200, y0: 0, y1: 64 }, { x0: SW - 110, x1: SW, y0: 0, y1: 58 }); // 左上 HUD、右上按鈕
       const hit = a => boxes.find(q => a.x0 < q.x1 && a.x1 > q.x0 && a.y0 < q.y1 && a.y1 > q.y0);
       const place = (a, dir) => { for (let n = 0; n < 6; n++) { const q = hit(a); if (!q) break; const d = dir > 0 ? q.y1 - a.y0 + 1 : q.y0 - a.y1 - 1; a.y0 += d; a.y1 += d; if (a.y1 > SH - 2 || a.y0 < 2) dir = -dir; } boxes.push(a); return a; };
       live.filter(q => !q.o.boss).sort((p, q) => p.y - q.y).forEach(q => {
         const o = q.o, lb = statSprite(Math.max(0, Math.ceil(o.hp)), FA.battle.collisionStat(o)), w = lb.w * labScale(), h = lb.h * labScale();
         const y0 = q.y + q.r + 5 + 4 * PS - 1, up0 = q.y - q.r - h - 2, hh = h * 0.8;
-        // 候選位置：正下方 → 正上方 → 下方再錯開一格 → 上方再錯開一格；選第一個不撞、不出畫面的
-        const cands = [y0, up0, y0 + hh + 1, up0 - hh - 1], ok = ty => ty > 2 && ty + hh < SH - 2 && !hit({ x0: q.x - w / 2, x1: q.x + w / 2, y0: ty, y1: ty + hh });
-        const ty = cands.find(ok) ?? (y0 + h > SH - 2 ? up0 : y0), a = { x0: q.x - w / 2, x1: q.x + w / 2, y0: ty, y1: ty + hh };
-        boxes.push(a); labDy[o.i] = ty - y0;
+        const area = (cx, ty) => ({ x0: cx - w / 2, x1: cx + w / 2, y0: ty, y1: ty + hh });
+        // 下方、上方都被鄰近棋子蓋住時（例如小螢幕的撲滿列），靠血條外側顯示。
+        const side = w / 2 + Math.max(q.r * 1.1, 13 * PS) + 3, sideY = q.y + q.r + 5 - hh / 3;
+        const outward = q.x < SW / 2 ? -1 : 1;
+        const candidates = [area(q.x, y0), area(q.x, up0), area(q.x, y0 + hh + 1), area(q.x, up0 - hh - 1),
+          area(q.x + outward * side, sideY), area(q.x - outward * side, sideY)];
+        const a = candidates.find(v => v.x0 > 2 && v.x1 < SW - 2 && v.y0 > 2 && v.y1 < SH - 2 && !hit(v)) ??
+          area(q.x, y0 + h > SH - 2 ? up0 : y0);
+        boxes.push(a);
+        labPos[o.i] = { dx: a.x0 + w / 2 - q.x, dy: a.y0 - y0 };
       });
       live.filter(q => !q.o.boss && !q.o.ultOn && FA.battle.ultReady(b, q.o)).forEach(q => {
         const yc = q.y - q.r - 10, w = 13 * ((FA.battle.ultFor(q.o).name || '').length + 1);
@@ -1332,7 +1426,8 @@
       if (!o.boss) { // 照豹豹碰碰：血條下方顯示 ♥生命 ⚔攻擊（取代名字）
         const lb = statSprite(Math.max(0, Math.ceil(o.hp)), FA.battle.collisionStat(o));
         const w = lb.w * labScale(), h = lb.h * labScale();
-        ctx.drawImage(lb.c, x - w / 2, by + bh - 1 + (labDy[o.i] || 0), w, h);
+        const pos = labPos[o.i];
+        ctx.drawImage(lb.c, x - w / 2 + (pos?.dx || 0), by + bh - 1 + (pos?.dy || 0), w, h);
       }
     }
 
