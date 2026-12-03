@@ -588,7 +588,7 @@
     const u = shopCard ? { id, star: 1, items: [], weapon: null } : RUN.unitAt(run, src), c = owned(id);
     const prog = `<p><span class="k">升星：</span>1星 ${c[0]}/3　2星 ${c[1]}/3${c[2] ? `　3星 ×${c[2]}` : ''}</p>`;
     const progress = teamTraitProgress();
-    const tr = D.units[id].traits.map(t => { const T = D.traits[t]; return `<p><span class="k">${T.name}：</span>${traitGap(T, progress.count[t] || 0)}<br>` + T.tiers.map(x => `${x.n}隻 ${modsText(x.mods)}${x.lottery ? '（🎰抽獎）' : ''}`).join('；') + '</p>'; }).join('') +
+    const tr = D.units[id].traits.map(t => { const T = D.traits[t]; return `<p><span class="k">${T.name}：</span>${traitGap(T, progress.counts[t] || 0)}<br>` + T.tiers.map(x => `${x.n}隻 ${modsText(x.mods)}${x.lottery ? '（🎰抽獎）' : ''}`).join('；') + '</p>'; }).join('') +
       (D.units[id].faction ? '<p>' + facInfo(D.units[id].faction) + '</p>' : '');
     const btns = shopCard ? [{ t: `購買 ${RUN.unitCost(run, id)}💰`, cls: 'go', f: () => { const n0 = unitN(); if (!RUN.buy(run, src.buy)) flash('金幣或空位不足'); else buySnd(n0); renderShop(); save(); } }, { t: '關閉' }]
       : [{ t: `賣出 +${RUN.sellPrice(u, run)}`, f: () => { RUN.sell(run, src); renderShop(); save(); } }, { t: '關閉', cls: 'go' }];
@@ -1075,7 +1075,7 @@
       <span>${canTrackTraits() ? `已追蹤 ${track.length}/${TRACK_LIMIT}` : '進入備戰後可追蹤'}</span></div>
       <button data-trait-return aria-label="返回">返回</button>
       <button data-trait-return aria-label="關閉羈絆詳情">✕</button></header>
-      <div class="trait-effects" tabindex="0" aria-label="各階效果">${canTrackTraits() ? `<p>${traitGap(T, teamTraitProgress().count[id] || 0)}</p>` : ''}${T.tiers.map(t => `<div class="trait-tier"><b>${t.n} 隻</b><span>${modsText(t.mods)}${t.lottery ? '　' + lotText(t.lottery) : ''}</span></div>`).join('')}${counterLine(T)}</div>
+      <div class="trait-effects" tabindex="0" aria-label="各階效果">${canTrackTraits() ? `<p>${traitGap(T, teamTraitProgress().counts[id] || 0)}</p>` : ''}${T.tiers.map(t => `<div class="trait-tier"><b>${t.n} 隻</b><span>${modsText(t.mods)}${t.lottery ? '　' + lotText(t.lottery) : ''}</span></div>`).join('')}${counterLine(T)}</div>
       <div class="trait-members" aria-label="${T.name}角色">${members.map(k => `<figure>${gem(k)}<figcaption>${D.units[k].name}</figcaption></figure>`).join('')}</div>`;
     if (!silent) panel.querySelector('[aria-label="關閉羈絆詳情"]').focus({ preventScroll: true });
   }
