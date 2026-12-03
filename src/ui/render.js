@@ -1216,14 +1216,14 @@
     // 數值標籤避讓：標籤彼此、標籤與棋子、標籤與大招名都不重疊；被擋的往下（到底就往上）錯開
     const labDy = {}, ultDy = {};
     { // 用螢幕座標算（橫屏時場地轉 90°，標籤在 up() 框架內的位移＝螢幕位移）
-      const hf = FA.DATA.config.hitFlat || 1, PS = PIECE_SCALE, SH = V.rot ? RH : H, boxes = [];
+      const PS = PIECE_SCALE, SH = V.rot ? RH : H, boxes = [];
       const live = b.bodies.filter(o => o.alive && !o.temp).map(o => { const p = V.toScreen(o.x, o.y); return { o, x: p.x, y: p.y, r: o.r * S * PS }; });
       live.forEach(q => boxes.push({ x0: q.x - q.r * 0.85, x1: q.x + q.r * 0.85, y0: q.y - q.r * 0.85, y1: q.y + q.r + 3 }));
       { const SW = V.rot ? RW : W; boxes.push({ x0: 0, x1: 200, y0: 0, y1: 64 }, { x0: SW - 110, x1: SW, y0: 0, y1: 58 }); } // 左上 HUD、右上按鈕
       const hit = a => boxes.find(q => a.x0 < q.x1 && a.x1 > q.x0 && a.y0 < q.y1 && a.y1 > q.y0);
       const place = (a, dir) => { for (let n = 0; n < 6; n++) { const q = hit(a); if (!q) break; const d = dir > 0 ? q.y1 - a.y0 + 1 : q.y0 - a.y1 - 1; a.y0 += d; a.y1 += d; if (a.y1 > SH - 2 || a.y0 < 2) dir = -dir; } boxes.push(a); return a; };
       live.filter(q => !q.o.boss).sort((p, q) => p.y - q.y).forEach(q => {
-        const o = q.o, lb = statSprite(Math.max(0, Math.ceil(o.hp)), Math.round((o.atk || 0) * hf)), w = lb.w * labScale(), h = lb.h * labScale();
+        const o = q.o, lb = statSprite(Math.max(0, Math.ceil(o.hp)), FA.battle.collisionStat(o)), w = lb.w * labScale(), h = lb.h * labScale();
         const y0 = q.y + q.r + 5 + 4 * PS - 1, up0 = q.y - q.r - h - 2, hh = h * 0.8;
         // 候選位置：正下方 → 正上方 → 下方再錯開一格 → 上方再錯開一格；選第一個不撞、不出畫面的
         const cands = [y0, up0, y0 + hh + 1, up0 - hh - 1], ok = ty => ty > 2 && ty + hh < SH - 2 && !hit({ x0: q.x - w / 2, x1: q.x + w / 2, y0: ty, y1: ty + hh });
@@ -1330,7 +1330,7 @@
       const hc = o.team === 0 ? (hp > 0.3 ? '#5fe36a' : '#ffcf3a') : '#ff5a5a'; ctx.fillStyle = hc; ctx.fillRect(bx, by, bw * hp, bh);
       ctx.fillStyle = '#ffffff40'; ctx.fillRect(bx, by, bw * hp, bh / 2);
       if (!o.boss) { // 照豹豹碰碰：血條下方顯示 ♥生命 ⚔攻擊（取代名字）
-        const lb = statSprite(Math.max(0, Math.ceil(o.hp)), Math.round((o.atk || 0) * (FA.DATA.config.hitFlat || 1)));
+        const lb = statSprite(Math.max(0, Math.ceil(o.hp)), FA.battle.collisionStat(o));
         const w = lb.w * labScale(), h = lb.h * labScale();
         ctx.drawImage(lb.c, x - w / 2, by + bh - 1 + (labDy[o.i] || 0), w, h);
       }

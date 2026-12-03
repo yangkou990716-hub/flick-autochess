@@ -118,13 +118,13 @@
       p_rescue: { tier: 'prism', name: '天降救兵', desc: '立刻獲得 1 隻隨機 3 星 1 費角色、1 把武器與 8 金', fx: { units: { cost: 1, n: 1, star: 3 }, weapons: 1, gold: 8 } },
       p_rain: { tier: 'prism', name: '及時雨', desc: '立刻獲得 2 隻 2 星 4 費角色與 4 次免費刷新', fx: { units: { cost: 4, n: 2, star: 2 }, freeRerolls: 4 } },
       p_conquest: { tier: 'prism', name: '偉大征服', desc: '連勝獎勵變 3 倍，立刻 +16 經驗', fx: { streakMul: 3, xp: 16 } },
-      p_front: { tier: 'prism', name: '擴編', desc: '前台上限 +1（最多 7）', fx: { frontAdd: 1 } },
+      p_front: { tier: 'prism', name: '擴編', desc: '上場總人數上限最多 +1', fx: { frontAdd: 1 } },
       p_chain: { tier: 'prism', name: '連環爆', desc: '我方所有爆炸都會連鎖', fx: { chainAll: true } },
       p_swap: { tier: 'prism', name: '不等價交換', desc: '小隊生命和金幣數值互換（生命最多到上限，多的變金幣）', fx: { swapHpGold: true } },
-      p_double: { tier: 'prism', name: '雙響', desc: '每場我方多 2 次彈射', fx: { shots: 2 } },
+      p_double: { tier: 'prism', name: '雙響', desc: '每場我方多 2 次彈射', fx: { shots: 1 } },
       // ---- 經濟擴充 ----
       p_pinpoint: { tier: 'prism', name: '定點爆破', desc: '每場開打時，對生命最高的敵人造成其最大生命 40% 的傷害（首領 20%）', fx: { pinpoint: { pct: 0.4, bossPct: 0.2 } } },
-      p_expand: { tier: 'prism', name: '擴張的代價', desc: '前台上限 +2（最多 7）、全隊受到傷害 -10%；戰敗扣血 ×1.5', fx: { frontAdd: 2, dmgTaken: -0.1, lossMul: 1.5 } },
+      p_expand: { tier: 'prism', name: '擴張的代價', desc: '上場總人數上限最多 +2、全隊受到傷害 -10%；戰敗扣血 ×1.5', fx: { frontAdd: 2, dmgTaken: -0.1, lossMul: 1.5 } },
       p_vision: { tier: 'prism', name: '遠見', desc: '立刻 +15 金並選 1 張黃金策略；之後的投資策略全是稜彩，而且不再加敵人強度', fx: { gold: 15, pickNow: 'gold', lockTier: 'prism', noThreat: true } },
       p_network: { tier: 'prism', name: '人脈進階', desc: '單場啟動 2 個羈絆就領獎（8 金＋簡易武裝箱），之後門檻 +1、獎金 +4', fx: { bondQuest: { need: 2, gold: 8, cons: { armory: 1 }, step: 1, goldStep: 4 } } },
       p_headhunt: { tier: 'prism', name: '獵頭', desc: '立刻獲得 2 個完美投影儀（任何費用都能複製）與 10 金', fx: { cons: { projectorX: 2 }, gold: 10 } }

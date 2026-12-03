@@ -62,7 +62,11 @@ img.gi.tg{width:1.35em;height:1.35em}
 #modal .pick-path .pmap{margin:12px 0;gap:4px}
 #modal .pick-path .pmap i{width:clamp(30px,6vw,46px);height:clamp(30px,6vw,46px);font-size:19px}
 #modal .pick-path .pmap i.next{background:var(--cr2)}
-#modal .pick-path .choices.n1 .m-path{flex:0 1 240px;min-height:0;flex-direction:row;gap:12px;padding:10px 14px;text-align:left}
+#modal .pick-path .choices.n1 .m-path{flex:1 1 auto;min-width:0;max-width:440px;min-height:60px;flex-direction:row;justify-content:flex-start;gap:12px;margin:0;padding:10px 14px;text-align:left}
+#modal .path-node-text{display:grid;gap:3px}
+#modal .pick-path .mbtns{justify-content:center}
+#modal .pick-path .mbtns .pick-return{flex:none;min-height:36px;margin:0;padding:4px 12px;border:1px solid transparent;background:transparent;box-shadow:none}
+#modal .pick-path .pick-return:hover{border-color:var(--ink)}
 #modal .pick-path .choices.n1 .node-ic{width:44px;height:44px}
 #modal .pmap i.done{opacity:.7}
 #modal .pmap i.now{outline:2px solid var(--ink);outline-offset:1px;box-shadow:0 0 0 5px var(--go)}
@@ -138,6 +142,8 @@ img.gi.tg{width:1.35em;height:1.35em}
 #bhud .move-team.foe{--team:#a83f32}
 #bhud .move-team.current{font-weight:900}
 #bhud .move-round{margin-top:4px}
+#bhud .pig-score{gap:8px}
+#bhud .pig-score span{color:#865015;font-weight:900;font-variant-numeric:tabular-nums}
 #modalBox.battle-pause .pause-details{font-size:13px;line-height:1.45}
 .bhud .battle-ally{color:var(--se2)}
 .bhud .neton{color:#25694e}
@@ -468,6 +474,9 @@ img.gi.tg{width:1.35em;height:1.35em}
   background:var(--cr);color:var(--ink);border-color:var(--ink);overflow-wrap:anywhere;
 }
 #shop .side .info:empty{display:none}
+#shop [data-first-step="open"] #bShop,
+#shop [data-first-step="deploy"] #bench .slot:has(.u),
+#shop [data-first-step="fight"] #bFight{outline:2px solid #ffcf56;outline-offset:2px}
 #shop .side .info .k{color:var(--co2)}
 #shop .side .info .ib{margin:0 0 4px}
 #shop .side .info .ib button{font-size:11px;min-height:36px}
