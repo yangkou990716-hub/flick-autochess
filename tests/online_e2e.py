@@ -1,5 +1,5 @@
 # 連線對戰端對端測試（假 Firebase）：python3 tests/online_e2e.py [輸出資料夾]
-# 先在 repo 根目錄開：python3 -m http.server 8851（或設 PORT=其他埠）
+# 先在 repo 根目錄開：python3 -m http.server 8851（或設 PORT=其他埠；NETLAG=毫秒 模擬網路延遲＋監聽亂序）
 # 兩個同源分頁（同一個 context，共用 localStorage＋BroadcastChannel）：A 建房、B 加入、準備、輪流打完一場，
 # 中途 B 重新整理（模擬切出 App）、再來一場後 B 關閉 → A 顯示離線並由 AI 代打。
 import sys, os, time, json, math, shutil
@@ -7,7 +7,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_pla
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else '/tmp/nettest'
 os.makedirs(OUT, exist_ok=True)
-BASE = 'http://localhost:' + os.environ.get('PORT', '8851') + '/index.html?netmock=1&who='
+BASE = 'http://localhost:' + os.environ.get('PORT', '8851') + '/index.html?netmock=1&netlag=' + os.environ.get('NETLAG', '0') + '&who='
 errors = []
 
 PAGES = []
@@ -19,7 +19,7 @@ def wait(cond, timeout=60, msg=''):
         v = cond()
         if v: return v
         time.sleep(0.15)
-    raise AssertionError('逾時：' + msg + ' ' + str([{k: v for k, v in st(x).items() if k in ('phase','building','applied','gen','turn')} for x in PAGES]) + str(errors[:3]))
+    raise AssertionError('逾時：' + msg + ' ' + str([{k: v for k, v in st(x).items() if k in ('phase','building','applied','gen','turn')} for x in PAGES if not x.is_closed()]) + str(errors[:3]))
 
 def setup_run(p, k):
     p.click('#btnNew')
@@ -151,6 +151,16 @@ with sync_playwright() as pw:
     wait(lambda: st(a)['result'] and st(a)['result']['winner'] == sa['winner'], 5, 'result')
     time.sleep(1.2)
     a.screenshot(path=f'{OUT}/04_over_A.png'); b.screenshot(path=f'{OUT}/05_over_B.png')
+
+    # 房主 A 斷線 6 秒（伺服器跑 onDisconnect）→ B 接手房主；A 重連後要標回在線，否則「再來一場」永遠等不到 A
+    apid = st(a)['pid']
+    a.evaluate('FA.netMock._drop(6000)')
+    wait(lambda: st(b)['host'] == st(b)['pid'], 10, 'A 斷線後 B 接手房主')
+    wait(lambda: st(b)['players'][apid]['online'], 15, 'A 重連後標回在線')
+    # 舊連線的 onDisconnect 比重連晚到（真的 Firebase 會發生：伺服器過一陣子才判定舊連線斷了）→ A 要自己補標在線
+    b.evaluate(f'FA.netMock.database().ref("rooms/{code}/players/{apid}").update({{online: false}})')
+    wait(lambda: st(b)['players'][apid]['online'], 10, '遲到的 onDisconnect 後 A 補標在線')
+    print('A 斷線重連：房主轉給 B，A 已標回在線（含遲到的 onDisconnect）')
 
     # 再來一場 → B 關閉 → A 顯示離線＋AI 代打
     a.click('#noAgain'); b.click('#noAgain')
