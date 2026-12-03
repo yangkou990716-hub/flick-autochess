@@ -176,8 +176,6 @@ img.gi.tg{width:1.35em;height:1.35em}
 #shop .zone .zl .ob-tag{padding:0 4px;border:1.5px solid #4E2A2E;border-radius:8px;background:#ffd34d;color:#4E2A2E;font-size:10px;font-weight:900;line-height:1.3;white-space:nowrap}
 #obKO{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 58px);z-index:7;transform:translate(-50%,-8px);padding:6px 14px;border:3px solid #4E2A2E;border-radius:14px;background:#FFF3DC;color:#4E2A2E;font-weight:900;font-size:16px;box-shadow:0 3px 0 #4E2A2E;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s}
 #obKO.show{opacity:1;transform:translate(-50%,0)}
-#obFinger{position:fixed;z-index:6;pointer-events:none;font-size:44px;line-height:1;margin:-4px 0 0 -18px;filter:drop-shadow(0 3px 4px #000c);animation:fgPull 2s ease-in-out infinite}
-#obFinger.hidden{display:none}
 
 /* ---------- 投資節點：返回備戰／選擇投資策略／出發鎖住 ---------- */
 #modal .box.pick{position:relative}
@@ -513,6 +511,7 @@ body.fa-rm #modal :is(.res-t,.run-end .re-t,.re-u,.res-hp,.res-gold){animation:n
 #shop .side .info:empty{display:none}
 #shop [data-first-step="open"] #bShop,
 #shop [data-first-step="deploy"] #bench .slot:has(.u),
+#shop:has([data-first-step="deploy"]) #front .slot:nth-child(1 of .slot:not(.lock):not([data-unit])),
 #shop [data-first-step="fight"] #bFight{outline:2px solid #ffcf56;outline-offset:2px}
 #shop .side .info .k{color:var(--co2)}
 #shop .side .info .ib{margin:0 0 4px}
@@ -581,8 +580,8 @@ body.fa-rm #modal :is(.res-t,.run-end .re-t,.re-u,.res-hp,.res-gold){animation:n
 #shop .card .posic{top:2px;right:2px;width:13px;height:13px}
 #shop .card .cbody{width:100%;flex:0 1 auto;text-align:center}
 #shop .card .cn{white-space:normal;overflow-wrap:anywhere;font-size:clamp(10px,1.55vw,13px);line-height:1.15}
-#shop .card .t{display:flex;justify-content:center;gap:2px}
-#shop .card .t img.gi{display:block;width:15px;height:15px;margin:0}
+#shop .card .t{display:flex;justify-content:center;gap:3px}
+#shop .card .t img.gi{display:block;width:17px;height:17px;margin:0;filter:contrast(1.18)}
 #shop .card.full::after{display:none}
 #shop .card .cx{position:static;color:#9b362b}
 #shop .card .ux-hints{display:flex;justify-content:center;flex-wrap:wrap;gap:0 2px}

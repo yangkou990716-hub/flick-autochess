@@ -208,7 +208,7 @@ with sync_playwright() as pw:
             p.click('#btnNew'); s = scr(p)
             if s['modal'] and '開新局' in s['head']: p.click('#modalBox button.go')
             seen = set(); bubbles = 0
-            # v1.0 教學：情境式泡泡（#uxTut 內按鈕）＋練習關；記錄在商店／戰鬥／結算各看過泡泡
+            # 新手首發以畫布提示取代彈射泡泡，並可直接照提示拖曳。
             n = 0
             while not ('result' in seen and s.get('shop')) and n < 3000:
                 n += 1; s = scr(p)
@@ -222,14 +222,27 @@ with sync_playwright() as pw:
                     else:
                         p.evaluate("(document.querySelector('#modalBox button.go') || document.querySelector('#modalBox button') || {click(){}}).click()")
                     if 'battle' in seen: seen.add('result')
-                elif s['battle'] and s['phase'] == 'aim' and s['turn'] == 0: my_shot(p, False)
+                elif s['battle'] and s['phase'] == 'aim' and s['turn'] == 0:
+                    if 'firstAim' not in seen:
+                        p.wait_for_function('FA.debug().firstAim?.start', timeout=8000)
+                        aim = p.evaluate('FA.debug().firstAim')
+                        start = aim['start']
+                        end = aim.get('end', {'x': start['x'] - 50, 'y': start['y']})
+                        p.mouse.move(start['x'], start['y'])
+                        p.mouse.down()
+                        p.mouse.move(end['x'], end['y'], steps=6)
+                        p.mouse.up()
+                        p.wait_for_function("JSON.parse(localStorage.getItem('fa_tut')).battle")
+                        seen.update({'firstAim', 'battle'})
+                    else:
+                        my_shot(p, False)
                 elif s['shop']:
                     if 'battle' in seen: break
                     open_shop(p)
                     for kk in p.evaluate(SHOP): p.evaluate("k => document.querySelector('#shopRow [data-b=\"' + k + '\"]').click()", str(kk))
                     p.evaluate(PLACE); p.evaluate("document.getElementById('bFight').click()")
                 time.sleep(0.03)
-            print('教學重看：', sorted(seen), '泡泡數', bubbles); assert {'shop', 'battle'} <= seen and bubbles >= 4, (seen, bubbles)
+            print('教學重看：', sorted(seen), '泡泡數', bubbles); assert {'shop', 'firstAim', 'result'} <= seen, (seen, bubbles)
             p.evaluate("localStorage.setItem('fa_tut', JSON.stringify({skip: 1}))")
         ctx.close()
 

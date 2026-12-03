@@ -990,6 +990,7 @@
   // 數值標籤大小：跟棋子一樣放大 1.5 倍，但小螢幕（短邊 < 390）跟著縮，避免標籤比場地還擠（最小 0.75 倍）
   const labScale = () => PIECE_SCALE * Math.max(0.75, Math.min(1, Math.min(RW, RH) / 390));
   function statSprite(hp, atk) {
+    if (atk === '—') atk = '隨撞速';
     const k = hp + '|' + atk; let L = statCache.get(k);
     if (!L) {
       if (statCache.size >= 300) statCache.delete(statCache.keys().next().value);
@@ -1510,6 +1511,23 @@
     const CYs = V.rot ? RH / 2 : vCY;
 
     // ---- 不受震動影響的 UI ----
+    if (ui.firstAim) {
+      const { idx, start, end } = ui.firstAim;
+      const radius = (b.bodies[idx]?.r || 12) * S * PIECE_SCALE + 5;
+      ctx.save();
+      ctx.strokeStyle = '#ffde70';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(start.x, start.y, radius, 0, TAU); ctx.stroke();
+      if (end) {
+        const angle = Math.atan2(end.y - start.y, end.x - start.x);
+        ctx.beginPath();
+        ctx.moveTo(start.x + Math.cos(angle) * radius, start.y + Math.sin(angle) * radius);
+        ctx.lineTo(end.x, end.y); ctx.stroke();
+        ctx.beginPath(); ctx.arc(end.x, end.y, 7, 0, TAU);
+        ctx.fillStyle = '#704521'; ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
     const launchFlash = cinematic ? Math.max(0, 0.13 - (cinematic.max - cinematic.life)) * 2.8 : 0;
     const flashAlpha = fullFx() ? Math.max(launchFlash, V.screenFlash) : 0;
     if (flashAlpha > 0) { ctx.fillStyle = `rgba(255,245,220,${flashAlpha})`; ctx.fillRect(0, 0, W, H); }

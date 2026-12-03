@@ -1,5 +1,6 @@
 // 完整跑局（AI 代打雙方）：node sim/fullrun.js [每難度局數=5] [起始 seed=1]｜LV=0,1 只跑指定難度｜V=1 印每局｜STAT=1 印投資策略／環境／首領統計
 // CFG='{...}' 暫時覆蓋 config（同 simulate.js）｜OUT=x.json 輸出原始統計（給 sim/fullrun_merge.js 合併）
+// ROUTE=1 各難度使用同一組起始種子，並統計第一次到達關鍵節點時的血量、金幣和之前的平均每場發數
 // 商店：依羈絆／費用／星級估值自動買、刷新、升級、上陣、裝備武器、開武裝箱；選項隨機；戰鬥用 FA.ai 代打
 const path = require('path'), N = +process.argv[2] || 5, root = path.join(__dirname, '..'), S0 = +process.argv[3] || 1;
 ['data/config', 'data/units', 'data/ults', 'data/traits', 'data/items', 'data/enemies', 'data/run', 'src/core/battle', 'src/core/ai', 'src/core/run'].forEach(f => require(path.join(root, f + '.js')));
@@ -86,12 +87,28 @@ function fight(r) {
 }
 const out = [];
 const LVS = (process.env.LV || '0,1,2,3,4,5').split(',').map(Number); // LV=4,5 只跑指定難度
+const route = process.env.ROUTE === '1';
+const checkpoints = ['1-3', '1-9', '2-7', '3-7'];
+const routes = {};
 for (const a of LVS) {
   let wins = 0; const lines = [];
+  const reached = Object.fromEntries(checkpoints.map(node => [node, { n: 0, hp: 0, gold: 0, shots: 0, battles: 0 }]));
   for (let g = 0; g < N; g++) {
-    const seed = S0 * 7919 + a * 1000 + g * 77, r = RUN.newRun(seed, a), rr = { s: seed };
+    const seed = S0 * 7919 + (route ? 0 : a * 1000) + g * 77, r = RUN.newRun(seed, a), rr = { s: seed };
     const log = []; let guard = 0;
+    const visited = new Set();
     while (!r.over && guard++ < 300) {
+      if (route) {
+        const node = r.plane + '-' + (r.step + 1), stat = reached[node];
+        if (stat && !visited.has(node)) {
+          visited.add(node);
+          stat.n++;
+          stat.hp += r.hp;
+          stat.gold += r.gold;
+          stat.shots += r._sh || 0;
+          stat.battles += r._bt || 0;
+        }
+      }
       if (r.pending) {
         const p = r.pending, i = FA.rng.int(rr, p.options.length);
         const res = RUN.choose(r, i);
@@ -109,6 +126,14 @@ for (const a of LVS) {
   }
   out.push([a, wins]);
   console.log(`A${a}：${wins}/${N} 通關（${(wins / N * 100).toFixed(0)}%）`); if (process.env.V) console.log(lines.join('\n'));
+  if (route) {
+    routes[a] = reached;
+    for (const node of checkpoints) {
+      const { n, hp, gold, shots, battles } = reached[node];
+      const averages = n ? `｜血量 ${(hp / n).toFixed(1)}｜金幣 ${(gold / n).toFixed(1)}｜${(shots / Math.max(1, battles)).toFixed(1)} 發/場` : '';
+      console.log(`  ${node} 首次到達 ${n}/${N}${averages}`);
+    }
+  }
 }
 thinks.sort((x, y) => x - y);
 const rate = {}; out.forEach(([a, w]) => { rate[a] = w / N; });
@@ -119,6 +144,6 @@ if (process.env.STAT) for (const k of ['strat', 'env', 'opener']) {
 }
 if (process.env.STAT) { console.log('\n== 首領（勝率｜輸時首領剩血｜輸時我方陣亡｜發數）=='); for (const k in ST.boss) { const x = ST.boss[k], l = x.n - x.w; console.log(`${k.padEnd(10, '　')} ${(x.w / x.n * 100).toFixed(0)}% (${x.n})  剩血 ${l ? (x.hpLeft / l * 100).toFixed(0) : '-'}%  陣亡 ${l ? (x.deaths / l).toFixed(1) : '-'}  首領死但輸 ${x.splitLeft}  ${(x.shots / x.n).toFixed(1)} 發`); } }
 const avg = a => a.reduce((s, x) => s + x, 0) / a.length;
-if (process.env.OUT) require('fs').writeFileSync(process.env.OUT, JSON.stringify({ N, out, ST, runShots, runBattles })); // 多個行程分難度跑時，用 sim/fullrun_merge.js 合併
+if (process.env.OUT) require('fs').writeFileSync(process.env.OUT, JSON.stringify({ N, out, ST, runShots, runBattles, ...(route ? { routes } : {}) })); // 多個行程分難度跑時，用 sim/fullrun_merge.js 合併
 console.log(`每局平均 ${avg(runBattles).toFixed(1)} 場、${avg(runShots).toFixed(0)} 發`);
 console.log(`共 ${battles} 場戰鬥、${(shots / battles).toFixed(1)} 發/場、大招 ${(ults / battles).toFixed(2)} 次/場；AI 思考 p50 ${thinks[thinks.length >> 1].toFixed(1)}ms p95 ${thinks[Math.floor(thinks.length * 0.95)].toFixed(1)}ms max ${thinks[thinks.length - 1].toFixed(1)}ms`);
