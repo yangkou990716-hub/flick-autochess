@@ -13,7 +13,11 @@
     jetboots: { name: '彈射靴', tier: 'adv', icon: '🚀', recipe: ['spring', 'boots'],
       affix: { speedPct: [0.14, 0.20], wallAdd: [0.09, 0.16], bounces: [1, 1] } },
     vampboots: { name: '吸血疾靴', tier: 'adv', icon: '🦇', recipe: ['charm', 'boots'],
-      affix: { speedPct: [0.12, 0.2], lifesteal: [0.12, 0.2], hpPct: [0.1, 0.15] } }
+      affix: { speedPct: [0.12, 0.2], lifesteal: [0.12, 0.2], hpPct: [0.1, 0.15] } },
+    rushfist: { name: '衝鋒拳', tier: 'adv', icon: '🥊', recipe: ['fist', 'boots'],
+      affix: { atkPct: [0.12, 0.2], speedPct: [0.1, 0.15] } },
+    springward: { name: '回彈護符', tier: 'adv', icon: '🪃', recipe: ['spring', 'charm'],
+      affix: { bounces: [1, 1], wallAdd: [0.06, 0.12], hpPct: [0.12, 0.2] } }
   };
   // ---- 道具 ----
   // 消耗品（放在物品欄，點或拖到目標使用）：target unit=角色 / item=裝備 / none=直接打開
@@ -36,8 +40,8 @@
     dynamite: { name: '炸藥包', icon: '🧨', mods: {}, fx: { everyN: { n: 3, r: 110, mult: 1.05 } }, desc: '每第 3 次碰撞大爆炸' },
     featherW: { name: '輕羽', icon: '🪶', mods: { massPct: -0.3, speedPct: 0.16 }, fx: {}, desc: '重量-30%，速度+16%' },
     needle: { name: '毒針', icon: '💉', mods: {}, fx: { poisonHit: { mult: 0.3, turns: 3 } }, desc: '撞到敵人下毒 3 回合' },
-    icepick: { name: '冰錐', icon: '🧊', mods: { atkPct: 0.1 }, fx: { freezeEvery: 2 }, desc: '攻擊+10%，每第 2 次碰撞冰凍對手' },
-    rod: { name: '雷擊棒', icon: '⚡', mods: { atkPct: 0.05 }, fx: { chainHit: { n: 1, mult: 0.75, r: 200 } }, desc: '撞到時閃電連鎖 1 隻敵人' },
+    icepick: { name: '冰錐', icon: '🧊', mods: { atkPct: 0.1 }, fx: { freezeEvery: 3 }, desc: '攻擊+10%，每第 3 次碰撞冰凍對手' },
+    rod: { name: '雷擊棒', icon: '⚡', mods: {}, fx: { chainHit: { n: 1, mult: 0.65, r: 200 } }, desc: '撞到時閃電連鎖 1 隻敵人' },
     hammer: { name: '重錘', icon: '🔨', mods: { massPct: 0.24, atkPct: 0.06 }, fx: {}, desc: '重量+24%，攻擊+6%' },
     hover: { name: '磁浮板', icon: '🛹', mods: { speedPct: 0.12 }, fx: { glide: 0.65 }, desc: '自身摩擦力 -35%，滑更遠；速度+12%' },
     breaker: { name: '破甲鑽', icon: '🪛', mods: {}, fx: { exposeHit: { turns: 2, amp: 0.2 } }, desc: '撞到的敵人受傷 +20%（2 回合）' }

@@ -250,7 +250,7 @@
     if (f.gold) r.gold = Math.max(0, r.gold + f.gold);
     if (f.xp) addXp(r, f.xp);
     if (f.lastStand) r.lastStand += f.lastStand;
-    if (f.heal) r.hp = Math.min(r.maxHp || C().squadHp, r.hp + f.heal);
+    if (f.heal) r.hp = Math.max(r.hp, Math.min(r.maxHp || C().squadHp, r.hp + f.heal)); // 舊存檔血量可能高於上限：回血不倒扣
     if (f.freeReroll) { r.freeReroll += f.freeReroll; r.freeLeft += f.freeReroll; }
     if (f.freeRerolls) r.freeLeft += f.freeRerolls;
     if (f.swapHpGold) { const mx = r.maxHp || C().squadHp, hp = r.hp, gold = r.gold; r.hp = Math.max(1, Math.min(mx, gold)); r.gold = hp + Math.max(0, gold - mx); }
@@ -393,6 +393,13 @@
     return { name: (enc ? `遭遇${enc.name}・` : '') + a.name, rules: [], front: fr.map(mk), back: a.back.slice(0, df.back).map(mk) };
   }
 
+  const playerBattleExt = (r, s) => econExt(r, battleExt(s));
+  function fieldPreview(r, s = sfx(r)) {
+    const front = r.front.filter(Boolean);
+    const { bodies } = FA.battle.buildSide(front, r.back, 0, r.league ? battleExt(s) : playerBattleExt(r, s), efx(r));
+    return new Map(front.map((unit, i) => [unit, bodies[i]]));
+  }
+
   function startBattle(r, onDeploy) {
     const en = enemyTeam(r), s = sfx(r);
     affixEnemy(r, en); // ---- 敵人詞綴 ----
@@ -402,7 +409,7 @@
     const eExt = en.reward ? { mods: { hpPct: (RD().piggy.hpBase + RD().piggy.hpPerStage * r.stage) / D().units.piggy.hp - 1 } } : { threat: r.threat };
     if (en.affix) eExt.affix = en.affix; // ---- 敵人詞綴 ----
     const b = FA.battle.create({ pFront: front, pBack: r.back.slice(0, lv(r).back), eFront: en.front, eBack: en.back, rules: en.rules, env: efx(r),
-      pExt: econExt(r, battleExt(s)), eExt, eNoShots: !!en.reward, extraMoves: en.boss ? C().bossMovesAdd : 0,
+      pExt: playerBattleExt(r, s), eExt, eNoShots: !!en.reward, extraMoves: en.boss ? C().bossMovesAdd : 0,
       seed: Math.floor(R().next(r.rng) * 2 ** 31) });
     if (!en.reward) pinpoint(r, b); // ---- 經濟擴充 ----：定點爆破
     onDeploy?.(en.front.concat(en.back));
@@ -452,14 +459,19 @@
     }
     r.streak = win ? Math.max(1, r.streak + 1) : Math.min(-1, r.streak - 1);
     if (!win) {
-      const left = b.moves ? Math.ceil(Math.max(0, b.moves[1]) / c.deathCost) : FA.battle.alive(b, 1).length, L = c.lossDamage, A = RD().ascensions ? RD().ascensions[r.asc || 0] : { lossAdd: 0 };
-      res.dmg = Math.round(L.base + left * L.perEnemy + (r.stage + 1) * L.perStage + (node === 'boss' ? 4 : 0) + A.lossAdd);
-      res.dmg = Math.max(1, res.dmg - (factionFx(r).lossRed || 0));
-      if (hasFx(r, 'lossMul')) res.dmg = Math.round(res.dmg * hasFx(r, 'lossMul')); // ---- 經濟擴充 ----：擴張的代價
+      const hpBefore = r.hp, moves = b.moves ? Math.max(0, b.moves[1]) : null;
+      const left = moves == null ? FA.battle.alive(b, 1).length : Math.ceil(moves / c.deathCost);
+      const L = c.lossDamage, base = L.base, enemy = left * L.perEnemy, stage = (r.stage + 1) * L.perStage;
+      const boss = node === 'boss' ? 4 : 0, difficulty = RD().ascensions?.[r.asc || 0]?.lossAdd || 0;
+      const subtotal = Math.round(base + enemy + stage + boss + difficulty);
+      const reduced = Math.max(1, subtotal - (factionFx(r).lossRed || 0));
+      const guard = subtotal - reduced, multiplier = hasFx(r, 'lossMul') || 1;
+      res.dmg = Math.round(reduced * multiplier);
       r.hp = Math.max(0, r.hp - res.dmg);
       if (r.hp <= 0 && r.lastStand > 0) { r.lastStand--; r.hp = 1; res.saved = true; }
+      res.loss = { base, moves, enemy, stage, boss, difficulty, subtotal, guard, multiplier, applied: hpBefore - r.hp };
     } else {
-      res.heal = Math.min(c.winHeal, (r.maxHp || c.squadHp) - r.hp); r.hp += res.heal;
+      res.heal = Math.max(0, Math.min(c.winHeal, (r.maxHp || c.squadHp) - r.hp)); r.hp += res.heal; // 不超上限、也不倒扣
       res.gold = 1 + (e.winGold || 0);
       if (s.flawlessGold && !(b.deaths && b.deaths[0])) { res.gold += s.flawlessGold; res.flawless = true; }
       let rw = null;
@@ -475,7 +487,7 @@
         rewardCons(r, rw, res); // ---- 道具 ----
       }
     }
-    if (e.battleHeal && r.hp > 0) { const h = Math.min(e.battleHeal, r.maxHp - r.hp); r.hp += h; res.heal = (res.heal || 0) + h; }
+    if (e.battleHeal && r.hp > 0) { const h = Math.max(0, Math.min(e.battleHeal, (r.maxHp || C().squadHp) - r.hp)); r.hp += h; res.heal = (res.heal || 0) + h; }
     bondAfterBattle(r, b, res, win);
     bondQuest(r, b, res); // ---- 經濟擴充 ----：人脈進階
     res.gold += b.gold || 0; r.gold += res.gold;
@@ -590,7 +602,7 @@
   // 戰後：衛隊勝利多回血、工坊掉裝備／金幣、羈絆抽獎的金幣
   function bondAfterBattle(r, b, res, win) {
     const f = factionFx(r);
-    if (win && f.winHeal && r.hp > 0) { const h = Math.min(f.winHeal, (r.maxHp || C().squadHp) - r.hp); r.hp += h; res.heal = (res.heal || 0) + h; }
+    if (win && f.winHeal && r.hp > 0) { const h = Math.max(0, Math.min(f.winHeal, (r.maxHp || C().squadHp) - r.hp)); r.hp += h; res.heal = (res.heal || 0) + h; }
     if (f.drop && R().next(r.rng) < f.drop) { const it = makeItem(r, randomBase(r)); r.items.push(it); res.drops.push(it); res.workshop = true; }
     if (f.gold) res.gold += f.gold;
     if (b.lot && b.lot.gold) { res.gold += b.lot.gold; res.lotGold = b.lot.gold; }
@@ -850,7 +862,7 @@
 
   FA.run = { newRun, rollShop, reroll, buyXp, buy, sell, move, equip, equipWeapon, merge, makeItem, startBattle, endBattle, enemyTeam,
     bossInfo: r => D().enemies.bosses[r.plane - 1][r.bossVar || 0], sellPrice, unitCost, lv, isBoss, isInvest, openInvest, fieldOver, dupOnField, onField, autoField, autoDeploy, rerollEncounter, steps, unitAt, choose, advance, sfx, efx, nodeOptions,
-    exportTeam, importTeam, duelBattle, shopIds,
+    exportTeam, importTeam, duelBattle, shopIds, fieldPreview,
     cons, giveCons, useCons, consNeeds, carrierPending, rerollCarrier, carrierRerollCost }; // ---- 道具 ---- / ---- 補給 ----
   Object.assign(FA.run, { rollAffixes, rerollAffixes, affixExt, affixEnemy }); // ---- 敵人詞綴 ----
   Object.assign(FA.run, { factionFx, rerollCost, teamUnits }); // ---- 陣營 ----

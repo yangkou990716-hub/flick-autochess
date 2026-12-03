@@ -1,4 +1,4 @@
-// 一局結構（參考貨幣戰爭）：開局詞綴 → 敵人詞綴 → 投資環境（整局持續）→ 3 個位面的節點；投資策略在固定節點選（1-3、2-2、3-2）
+// 一局結構（參考貨幣戰爭）：敵人詞綴（A2 起）→ 投資環境（整局持續）→ 3 個位面的節點；投資策略在固定節點選（1-3、2-2、3-2）
 // 節點：戰鬥 / 遭遇（選難度，越難獎勵越好）/ 獎勵（打撲滿拿錢，不扣血）/ 補給（3 選 1 角色或裝備）/ 首領
 (function (g) {
   const FA = g.FA = g.FA || {}; FA.DATA = FA.DATA || {};
@@ -12,12 +12,12 @@
     ],
     // 難度等級（開局選）：敵人強化、扣血加重、開局血量；affixN 敵人詞綴數（affixSoft 只抽 soft）
     ascensions: [
-      { name: 'A0 新手', desc: '敵人生命/攻擊 -6%', threat: -0.06, lossAdd: 0, hp: 80, wrench: 'wrench' },
-      { name: 'A1', desc: '敵人生命/攻擊 -5%', threat: -0.05, lossAdd: 0, hp: 80, wrench: 'wrench' },
-      { name: 'A2', desc: '敵人 -2%，敵人詞綴 1（溫和）', threat: -0.02, lossAdd: 0, hp: 80, affixN: 1, affixSoft: true, wrench: 'wrench' },
-      { name: 'A3', desc: '敵人 +1%，戰敗多扣 2 血，敵人詞綴 1', threat: 0.01, lossAdd: 2, hp: 80, affixN: 1, wrench: 'wrench1' },
-      { name: 'A4', desc: '敵人 +1%，戰敗多扣 2 血，敵人詞綴 2', threat: 0.01, lossAdd: 2, hp: 80, affixN: 2, wrench: 'wrench1' },
-      { name: 'A5 地獄', desc: '敵人 +1%，戰敗多扣 2 血，開局 75 血，敵人詞綴 3', threat: 0.01, lossAdd: 2, hp: 75, affixN: 3, wrench: 'wrench1' }
+      { name: 'A0 新手', desc: '敵人生命/攻擊 -2%', threat: -0.02, lossAdd: 0, hp: 80, wrench: 'wrench' },
+      { name: 'A1', desc: '敵人生命/攻擊 +2%', threat: 0.02, lossAdd: 0, hp: 80, wrench: 'wrench' },
+      { name: 'A2', desc: '敵人 +4%，敵人詞綴 1（溫和）', threat: 0.04, lossAdd: 0, hp: 80, affixN: 1, affixSoft: true, wrench: 'wrench' },
+      { name: 'A3', desc: '敵人 +10%，戰敗多扣 2 血，敵人詞綴 1', threat: 0.1, lossAdd: 2, hp: 80, affixN: 1, wrench: 'wrench1' },
+      { name: 'A4', desc: '敵人 +10%，戰敗多扣 2 血，敵人詞綴 2', threat: 0.1, lossAdd: 2, hp: 80, affixN: 2, wrench: 'wrench1' },
+      { name: 'A5 地獄', desc: '敵人 +11%，戰敗多扣 2 血，開局 75 血，敵人詞綴 3', threat: 0.11, lossAdd: 2, hp: 75, affixN: 3, wrench: 'wrench1' }
     ],
     nodeWeights: { battle: 4, encounter: 3, reward: 2, supply: 1 },
     nodeInfo: {
@@ -118,13 +118,13 @@
       p_rescue: { tier: 'prism', name: '天降救兵', desc: '立刻獲得 1 隻隨機 3 星 1 費角色、1 把武器與 8 金', fx: { units: { cost: 1, n: 1, star: 3 }, weapons: 1, gold: 8 } },
       p_rain: { tier: 'prism', name: '及時雨', desc: '立刻獲得 2 隻 2 星 4 費角色與 4 次免費刷新', fx: { units: { cost: 4, n: 2, star: 2 }, freeRerolls: 4 } },
       p_conquest: { tier: 'prism', name: '偉大征服', desc: '連勝獎勵變 3 倍，立刻 +16 經驗', fx: { streakMul: 3, xp: 16 } },
-      p_front: { tier: 'prism', name: '擴編', desc: '前台上限 +1（最多 7）', fx: { frontAdd: 1 } },
+      p_front: { tier: 'prism', name: '擴編', desc: '上場總人數上限最多 +1', fx: { frontAdd: 1 } },
       p_chain: { tier: 'prism', name: '連環爆', desc: '我方所有爆炸都會連鎖', fx: { chainAll: true } },
       p_swap: { tier: 'prism', name: '不等價交換', desc: '小隊生命和金幣數值互換（生命最多到上限，多的變金幣）', fx: { swapHpGold: true } },
-      p_double: { tier: 'prism', name: '雙響', desc: '每場我方多 2 次彈射', fx: { shots: 2 } },
+      p_double: { tier: 'prism', name: '雙響', desc: '每場我方多 2 次彈射', fx: { shots: 1 } },
       // ---- 經濟擴充 ----
       p_pinpoint: { tier: 'prism', name: '定點爆破', desc: '每場開打時，對生命最高的敵人造成其最大生命 40% 的傷害（首領 20%）', fx: { pinpoint: { pct: 0.4, bossPct: 0.2 } } },
-      p_expand: { tier: 'prism', name: '擴張的代價', desc: '前台上限 +2（最多 7）、全隊受到傷害 -10%；戰敗扣血 ×1.5', fx: { frontAdd: 2, dmgTaken: -0.1, lossMul: 1.5 } },
+      p_expand: { tier: 'prism', name: '擴張的代價', desc: '上場總人數上限最多 +2、全隊受到傷害 -10%；戰敗扣血 ×1.5', fx: { frontAdd: 2, dmgTaken: -0.1, lossMul: 1.5 } },
       p_vision: { tier: 'prism', name: '遠見', desc: '立刻 +15 金並選 1 張黃金策略；之後的投資策略全是稜彩，而且不再加敵人強度', fx: { gold: 15, pickNow: 'gold', lockTier: 'prism', noThreat: true } },
       p_network: { tier: 'prism', name: '人脈進階', desc: '單場啟動 2 個羈絆就領獎（8 金＋簡易武裝箱），之後門檻 +1、獎金 +4', fx: { bondQuest: { need: 2, gold: 8, cons: { armory: 1 }, step: 1, goldStep: 4 } } },
       p_headhunt: { tier: 'prism', name: '獵頭', desc: '立刻獲得 2 個完美投影儀（任何費用都能複製）與 10 金', fx: { cons: { projectorX: 2 }, gold: 10 } }

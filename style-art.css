@@ -62,7 +62,11 @@ img.gi.tg{width:1.35em;height:1.35em}
 #modal .pick-path .pmap{margin:12px 0;gap:4px}
 #modal .pick-path .pmap i{width:clamp(30px,6vw,46px);height:clamp(30px,6vw,46px);font-size:19px}
 #modal .pick-path .pmap i.next{background:var(--cr2)}
-#modal .pick-path .choices.n1 .m-path{flex:0 1 240px;min-height:0;flex-direction:row;gap:12px;padding:10px 14px;text-align:left}
+#modal .pick-path .choices.n1 .m-path{flex:1 1 auto;min-width:0;max-width:440px;min-height:60px;flex-direction:row;justify-content:flex-start;gap:12px;margin:0;padding:10px 14px;text-align:left}
+#modal .path-node-text{display:grid;gap:3px}
+#modal .pick-path .mbtns{justify-content:center}
+#modal .pick-path .mbtns .pick-return{flex:none;min-height:36px;margin:0;padding:4px 12px;border:1px solid transparent;background:transparent;box-shadow:none}
+#modal .pick-path .pick-return:hover{border-color:var(--ink)}
 #modal .pick-path .choices.n1 .node-ic{width:44px;height:44px}
 #modal .pmap i.done{opacity:.7}
 #modal .pmap i.now{outline:2px solid var(--ink);outline-offset:1px;box-shadow:0 0 0 5px var(--go)}
@@ -138,6 +142,8 @@ img.gi.tg{width:1.35em;height:1.35em}
 #bhud .move-team.foe{--team:#a83f32}
 #bhud .move-team.current{font-weight:900}
 #bhud .move-round{margin-top:4px}
+#bhud .pig-score{gap:8px}
+#bhud .pig-score span{color:#865015;font-weight:900;font-variant-numeric:tabular-nums}
 #modalBox.battle-pause .pause-details{font-size:13px;line-height:1.45}
 .bhud .battle-ally{color:var(--se2)}
 .bhud .neton{color:#25694e}
@@ -358,8 +364,8 @@ img.gi.tg{width:1.35em;height:1.35em}
 #shop .trpanel{order:0;align-items:stretch}
 #shop #lgBar{
   position:static;transform:none;flex:none;max-width:none;max-height:45%;overflow:auto;
-  margin:0;padding:4px 5px;background:#40282ce8;border-color:#fff3dc55;
-  font-size:10px;overflow-wrap:anywhere;
+  margin:0;padding:4px 6px;background:#FFF7E6f0;color:var(--ink);border:2px solid var(--ink);border-radius:10px;
+  font-size:11px;line-height:1.5;overflow-wrap:anywhere;
 }
 #shop #shopMenu{left:auto;right:calc(env(safe-area-inset-right) + 8px)}
 #shop .trfold{align-self:flex-start;padding:3px 7px;font-size:12px;min-height:36px}
@@ -468,6 +474,9 @@ img.gi.tg{width:1.35em;height:1.35em}
   background:var(--cr);color:var(--ink);border-color:var(--ink);overflow-wrap:anywhere;
 }
 #shop .side .info:empty{display:none}
+#shop [data-first-step="open"] #bShop,
+#shop [data-first-step="deploy"] #bench .slot:has(.u),
+#shop [data-first-step="fight"] #bFight{outline:2px solid #ffcf56;outline-offset:2px}
 #shop .side .info .k{color:var(--co2)}
 #shop .side .info .ib{margin:0 0 4px}
 #shop .side .info .ib button{font-size:11px;min-height:36px}
@@ -976,3 +985,61 @@ html .screen .nethud{width:auto;max-width:min(280px,42vw);white-space:nowrap}
 #shop .trait-pin[aria-pressed="false"]:hover,#shop .trait-pin[aria-pressed="false"]:focus-visible{opacity:1}
 /* 選了裝備時，可裝備的角色卡整張發光（空格不亮） */
 #shop .slot.tgt .u{box-shadow:0 0 0 3px #FFD45C,0 0 14px #FFD45Caa;animation:tgtPulse 1.2s ease-in-out infinite}
+
+/* 觸控目標 ≥44px：外觀尺寸不變，用透明 ::before 補足點擊區。
+   相鄰鍵只分掉彼此間距、不蓋到對方外框；橫向只往左長（往右長會被算成文字溢出）。
+   ::before 以 padding box 定位，所以 inset 要再加上該鍵的邊框寬。 */
+#shop .hud-top .ic-btn::before,#shop .dr-side button::before,#shop .c-r button::before,
+#shop .trpanel .traits .tr::before,#shop .trait-pin::before,#shop .packpanel .item::before,
+#modal .box.codex>.cx-tabs .tr::before,#modal .trait-heading button::before,#modal .trait-list button::before,
+#modal .pk-back::before,#title>button.big::before,#title .trow button::before{
+  content:"";display:block;position:absolute;inset:-4px 0;border-radius:0;background:none
+}
+/* 備戰頂部：右上 3 顆間距 8px（原本 2～4px），每顆往左借 8px；左上離開鍵借到螢幕左緣 */
+#shop .ht-r,#shop .badges{gap:8px}
+#shop .hud-top .ic-btn::before{inset:-9px 0 -3px -9px}
+/* 出戰／商店方塊：上下各自往外長，中間 3px 平分 */
+#shop .c-r .c-go::before{inset:-7px 0 -3px}
+#shop .c-r .c-shop::before{inset:-2px 0 -8px;font-size:0}
+/* 商店刷新／鎖定：間距 8px */
+#shop .dr-side{gap:8px}
+#shop .dr-side button::before{inset:-5px 0}
+/* 左側羈絆列與圖釘：列距 8px，點擊區往下長到下一列；圖釘往左借 8px（羈絆鍵仍有 ≥47px 寬） */
+#shop .trpanel .traits{gap:8px;padding-bottom:8px}
+#shop .trpanel .traits .tr{position:relative}
+#shop .trpanel .traits .tr::before{inset:0 0 -8px}
+#shop .trait-pin::before{inset:0 0 -8px -8px}
+#shop .trfold::before{content:"";position:absolute;inset:-5px 0}
+/* 右側裝備欄：捲動框往左放寬 6px，裝備格位置不變，點擊區不被裁掉 */
+#shop .packpanel .items{gap:8px;width:calc(100% + 8px);margin:-1px -2px -2px -6px;padding:4px 4px 4px 8px}
+#shop .packpanel .item::before{inset:-5px 0 -5px -9px}
+/* 圖鑑分頁：捲動框上方多留 2px 給點擊區 */
+#modal .box.codex>.cx-tabs{padding-top:4px;margin-top:-2px}
+#modal .box.codex>.cx-tabs .tr{position:relative}
+#modal .box.codex>.cx-tabs .tr::before{inset:-6px 0}
+/* 羈絆圖鑑：清單列距 8px；詳情標題列（追蹤／返回／✕）用滿標題列高度，✕ 與返回間距 8px */
+#modal .trait-list{gap:8px;padding-block:4px;margin-block:-2px}
+#modal .trait-list button::before{inset:-5px 0}
+.trait-heading{gap:8px}
+#modal .trait-heading button::before{inset:-5px 0}
+#modal .trait-heading>button::before{inset:-5px 0 -5px -5px}
+#modal .trait-heading>button:last-child::before{inset:-5px 0 -5px -9px}
+#modal .pk-back::before{inset:-5px 0}
+#title>button.big::before,#title .trow button::before{inset:-7px 0}
+/* 難度選單：select 不能有 ::before，改成 select 本身透明放大、外框畫在外層 */
+@media (orientation:landscape){
+  #title .asc-field.has-readout select{
+    margin-block:-4px;min-height:48px;height:calc(100% + 8px);border-color:transparent;background:transparent
+  }
+  #title .asc-field.has-readout::before{
+    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:#FFFBF1;border:2px solid var(--ink);border-radius:10px
+  }
+}
+@media (orientation:landscape) and (max-height:340px){
+  #title{row-gap:8px}
+  #title .asc-field.has-readout select{min-height:44px}
+  /* 離開鍵與羈絆收合鍵上下疊在一起，羈絆列往下 2px 才放得下兩個 44px */
+  #shop .trpanel .traits{margin-top:2px}
+  #shop .trfold::before{inset:-3px 0 -7px}
+}

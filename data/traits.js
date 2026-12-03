@@ -16,14 +16,14 @@
   };
   FA.DATA.lotteryRules = { perShot: 2, goldCap: 2, shotCap: 1, name: { none: '沒中', dmg: '本發傷害', stack: '撞牆加成多 1 層', shot: '大獎！多 1 動', gold: '特別獎 +1 金' }, onName: { wall: '撞牆', boom: '爆炸', pull: '吸附' } };
   FA.DATA.traits = {
-    blast: { name: '爆破', color: '#ff6b3d', tiers: [{ n: 2, mods: { blastMul: 0.1 }, lottery: LOT.blast2 }, { n: 4, mods: { blastMul: 0.24 }, lottery: LOT.blast4 }, { n: 6, mods: { blastMul: 0.45, atkPct: 0.08 }, lottery: LOT.blast6 }] },
+    blast: { name: '爆破', color: '#ff6b3d', tiers: [{ n: 2, mods: { blastMul: 0.1 }, lottery: LOT.blast2 }, { n: 4, mods: { blastMul: 0.18 }, lottery: LOT.blast4 }, { n: 6, mods: { blastMul: 0.45, atkPct: 0.08 }, lottery: LOT.blast6 }] },
     magnet: { name: '磁力', color: '#6b8cff', tiers: [{ n: 2, mods: { pullMul: 0.3, atkPct: 0.1 }, lottery: LOT.magnet2 }, { n: 4, mods: { pullMul: 0.6, atkPct: 0.06 }, lottery: LOT.magnet4 }] },
     wall: { name: '鐵壁', color: '#7fbf5a', tiers: [{ n: 2, mods: { shieldPct: 0.1 } }, { n: 4, mods: { shieldPct: 0.07, hpPct: 0.02 } }, { n: 6, mods: { shieldPct: 0.12 } }] },
-    swift: { name: '疾風', color: '#7fe3ff', tiers: [{ n: 2, mods: { speedPct: 0.05, atkPct: 0.06 } }, { n: 4, mods: { speedPct: 0.06, atkPct: 0.12 } }] },
+    swift: { name: '疾風', color: '#7fe3ff', tiers: [{ n: 2, mods: { speedPct: 0.05, atkPct: 0.06 } }, { n: 4, mods: { speedPct: 0.06, atkPct: 0.1 } }] },
     heavy: { name: '重裝', color: '#b08d57', tiers: [{ n: 2, mods: { massPct: 0.2, hpPct: 0.1 } }, { n: 4, mods: { massPct: 0.35, hpPct: 0.16 } }] },
     toxic: { name: '毒素', color: '#9ccc65', tiers: [{ n: 2, mods: { poisonMul: 1.0, hpPct: 0.17 } }, { n: 3, mods: { poisonMul: 1.1, hpPct: 0.13 } }] },
     mech: { name: '機械', color: '#90a4ae', tiers: [{ n: 2, mods: { atkPct: 0.1, massPct: 0.1 } }, { n: 4, mods: { atkPct: 0.16, massPct: 0.25, hpPct: 0.08 } }] },
-    bounce: { name: '彈跳', color: '#2ec4b6', tiers: [{ n: 2, mods: { wallAdd: 0.15 }, lottery: LOT.bounce2 }, { n: 4, mods: { wallAdd: 0.08, bounces: 1 }, lottery: LOT.bounce4 }] },
+    bounce: { name: '彈跳', color: '#2ec4b6', tiers: [{ n: 2, mods: { wallAdd: 0.15 }, lottery: LOT.bounce2 }, { n: 4, mods: { wallAdd: 0.05, bounces: 1 }, lottery: LOT.bounce4 }] },
     // ---- 第七輪擴充 ----：beats 剋制／weakTo 被剋（圖鑑顯示），why 說明
     snipe: { name: '狙擊', color: '#ff5370', beats: ['wall'], weakTo: ['magnet', 'shade'], why: '長距離助跑的高額單發能壓過護盾與減傷；被吸到身邊就沒助跑距離，單發大傷害也怕被閃避',
       tiers: [{ n: 2, mods: { farDmg: 0.02 } }, { n: 4, mods: { farDmg: 0.03 } }] },

@@ -1,6 +1,8 @@
 // 平衡模擬器：node sim/simulate.js [場數=1000] [seed=1] [敵人詞綴=aff_jail,aff_frenzy（可省略；位面強化以第 1 位面計）]
 // AI 互打，統計各角色、羈絆、裝備勝率（目標 45%～55%）
 // 環境變數：THINK=1 量 AI 思考時間｜CAND=40 AI 思考深度（預設 10）｜CFG='{"hpMul":1.4}' 暫時覆蓋 config｜EXPERT=1 雙方都用「高手 AI」（會用甜蜜點、多次反彈、撞球連撞、二次操作最佳時機）
+// 裝備／武器抽法：預設每隻 35% 帶裝備（其中 25% 進階，從全部進階裝備均勻抽）、25% 帶武器（11 把均勻抽）
+// UNIFORM=1：裝備改從全部基礎＋進階均勻抽｜ITEMP=0.35 帶裝備機率｜WPNP=0.25 帶武器機率（調高可增加樣本）
 const path = require('path');
 ['data/config', 'data/units', 'data/ults', 'data/traits', 'data/items', 'data/enemies', 'data/run', 'src/core/battle', 'src/core/ai', 'src/core/run']
   .forEach(f => require(path.join(__dirname, '..', f + '.js')));
@@ -9,15 +11,18 @@ const FA = globalThis.FA, D = FA.DATA;
 if (process.env.CFG) { const o = JSON.parse(process.env.CFG); for (const k in o) D.config[k] = (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) ? Object.assign({}, D.config[k], o[k]) : o[k]; }
 const N = +process.argv[2] || 1000, rs = { s: +process.argv[3] || 1 };
 const ids = Object.keys(D.units).filter(k => !D.units[k].noShop), traitIds = Object.keys(D.traits), baseItems = Object.keys(D.items).filter(k => D.items[k].tier === 'base');
+const advItems = Object.keys(D.items).filter(k => D.items[k].tier === 'adv'), allItems = baseItems.concat(advItems), wpnIds = Object.keys(D.weapons);
+const UNIFORM = process.env.UNIFORM === '1', ITEMP = process.env.ITEMP ? +process.env.ITEMP : 0.35, WPNP = process.env.WPNP ? +process.env.WPNP : 0.25;
+if (UNIFORM || process.env.ITEMP || process.env.WPNP) console.log(`裝備：${UNIFORM ? '基礎＋進階均勻' : '基礎 75%／進階 25%'}，帶裝備 ${ITEMP}、帶武器 ${WPNP}`);
 
 function team() {
   const main = FA.rng.pick(rs, traitIds);
   const pool = ids.filter(id => D.units[id].traits.includes(main));
   const pick = () => FA.rng.next(rs) < 0.7 ? FA.rng.pick(rs, pool) : FA.rng.pick(rs, ids);
   const mk = id => {
-    const u = { id, star: FA.rng.next(rs) < 0.3 ? 2 : 1, items: [], weapon: FA.rng.next(rs) < 0.25 ? FA.rng.pick(rs, Object.keys(D.weapons)) : null };
+    const u = { id, star: FA.rng.next(rs) < 0.3 ? 2 : 1, items: [], weapon: FA.rng.next(rs) < WPNP ? FA.rng.pick(rs, wpnIds) : null };
     if (FA.rng.next(rs) < 0.08) u.items.push(FA.run.makeItem({ rng: rs }, FA.rng.pick(rs, Object.keys(D.emblems)))); // 徽章
-    if (FA.rng.next(rs) < 0.35) { const it = FA.rng.next(rs) < 0.25 ? FA.rng.pick(rs, ['blastspring', 'vampboots']) : FA.rng.pick(rs, baseItems); u.items.push(FA.run.makeItem({ rng: rs }, it)); }
+    if (FA.rng.next(rs) < ITEMP) { const it = UNIFORM ? FA.rng.pick(rs, allItems) : FA.rng.next(rs) < 0.25 ? FA.rng.pick(rs, advItems) : FA.rng.pick(rs, baseItems); u.items.push(FA.run.makeItem({ rng: rs }, it)); }
     return u;
   };
   const front = [], back = [];

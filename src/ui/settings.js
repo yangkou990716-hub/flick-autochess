@@ -4,6 +4,19 @@
   const FA = g.FA, $ = id => document.getElementById(id);
   const VERSION = FA.VERSION = '1.1';
   const S = FA.settings, save = () => FA.saveSettings && FA.saveSettings();
+  // 設定值損毀（手改、舊版、寫一半）時逐項回預設：型別或選項不合就換掉；字串／陣列被展開出的 "0","1"… 也清掉
+  (function sanitize() {
+    const OK = { vibrate: 'b', reduceMotion: 'b', onboard: 'b', shopFold: 'b', speed: [1, 2], aim: ['short', 'long'], hand: ['left', 'right'], lang: ['zh-Hant'] };
+    const DEF = { vibrate: true, onboard: true, shopFold: true, speed: 1, aim: 'short', hand: 'right', lang: 'zh-Hant',
+      reduceMotion: !!(g.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
+    let bad = false;
+    Object.keys(S).forEach(k => { if (/^\d+$/.test(k)) { delete S[k]; bad = true; } });
+    Object.keys(OK).forEach(k => {
+      const ok = OK[k] === 'b' ? typeof S[k] === 'boolean' : OK[k].includes(S[k]);
+      if (!ok) { S[k] = DEF[k]; bad = true; }
+    });
+    if (bad) { save(); try { FA.ui && FA.ui.setBtns && FA.ui.setBtns(); } catch (e) { } }
+  })();
 
   // ---------- 語言：目前只有繁中；新增語言＝在 LANGS 加一項、在 STR 加同 key 的字串表，介面文字逐步改用 FA.t(key) ----------
   const LANGS = { 'zh-Hant': '繁體中文' };
@@ -13,7 +26,7 @@
 
   // ---------- 更新紀錄（玩家看得懂的版本，依 git log 整理）----------
   const LOG = [
-    { v: '1.1', d: '2026-12-02', items: ['介面照貨幣戰爭重排：右下商店展開 5 張卡、23 節點路線、投資策略與環境卡、圖鑑三態', '戰鬥照豹豹碰碰：自己回合撞人只有對方受傷、力道不影響傷害、輕碰也有傷害，棋子下方顯示 ♥生命 ⚔傷害', '每隻角色專屬大招，能量滿自動放', '果凍彈性動畫、商店／扣血／金幣動畫、一局結束畫面重做', '取消開局詞綴；同名角色不能同時上場；商店可追蹤羈絆', '畫面減法：面板統一奶油色、棋子放大、數字自動錯開不重疊'] },
+    { v: '1.1', d: '2026-12-02', items: ['介面照貨幣戰爭重排：右下商店展開 5 張卡、23 節點路線、投資策略與環境卡、圖鑑三態', '戰鬥照豹豹碰碰：自己回合撞人只有對方受傷、力道不影響傷害、輕碰也有傷害，棋子下方顯示 ♥生命 ⚔傷害', '每隻角色專屬大招，能量滿自動放', '果凍彈性動畫、商店／扣血／金幣動畫、一局結束畫面重做', '取消開局詞綴；同名角色不能同時上場；商店可追蹤羈絆', '畫面減法：面板統一奶油色、棋子放大、數字自動錯開不重疊', '本輪已出手的棋子變暗；橫屏時飄字改成往上飄', '前台沒人按出戰會自動上場；備戰欄滿了買的角色直接上場；人數旁提醒「還能上 N 隻」', '一局結束可直接再來一局；連線大廳改奶油色', '圖片改 WebP，第一次載入少約 13MB', '修首領分裂時可能當掉的問題'] },
     { v: '1.0', d: '2026-11-27', items: ['新手引導重做：提示只在第一次用到時出現，可跳過，📘 教學可挑章節重看', '第一場戰鬥前有練習關：手指示範怎麼拉射', '新增 ⚙ 設定：音樂、音效、震動、播放速度、瞄準線長短、左右手、減少動態效果、清除存檔', '第一次開啟提示「加入主畫面」，像 App 一樣全螢幕玩', '羈絆加上圖示和 ✓，不用靠顏色分辨；按鈕放大、小字放大', '連線失敗、房號錯、房間滿的訊息更清楚'] },
     { v: '0.9', d: '2026-11-27', items: ['連線自走棋：換手機也能接著玩、淘汰後可觀戰', '6 隻高操作角色：甜蜜點、撞球、花式反彈、節奏，還有飛行中點畫面引爆／分身', '機械、火花平衡調整'] },
     { v: '0.8', d: '2026-11-26', items: ['新模式「連線自走棋」：2～4 人各自經營、兩兩對戰、扣血淘汰', '8 隻新角色＋狙擊、幽影羈絆；圖鑑顯示羈絆剋制', '美術全面升級：2.5D 陰影、壓扁回彈；6 首背景音樂與新音效'] },
@@ -58,8 +71,8 @@
       const t = e.target.closest('button'); if (!t) return;
       if (t.dataset.tg) {
         const k = t.dataset.tg;
-        if (k === 'music') { FA.sound.init && FA.sound.init(); FA.sound.toggleMusic(); }
-        else if (k === 'sound') { FA.sound.init && FA.sound.init(); FA.sound.toggle(); }
+        if (k === 'music') { if (FA.sound) { FA.sound.init && FA.sound.init(); FA.sound.toggleMusic(); } }
+        else if (k === 'sound') { if (FA.sound) { FA.sound.init && FA.sound.init(); FA.sound.toggle(); } }
         else { S[k] = !S[k]; save(); if (k === 'vibrate' && S.vibrate) try { navigator.vibrate && navigator.vibrate(30); } catch (er) { } }
       } else if (t.dataset.sk) { const k = t.dataset.sk, v = t.dataset.sv; S[k] = k === 'speed' ? +v : v; save(); }
       else if (t.dataset.act === 'fb') return feedback(() => settings(back));

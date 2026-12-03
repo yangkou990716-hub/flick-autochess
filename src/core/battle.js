@@ -36,7 +36,7 @@
       baseItem: null, itemMuted: false, hitCos: 1, preSp: 0, hitShot: false, sweet: 0, cueNext: 0, caromBy: -1, caromDmg: 0, stacks: 0, tapUsed: false, skillDmg: 0, skillEn: 0 }; // ---- 神技 ----
   }
 
-  function makeBody(inst, team, sideMods, traitsActive, env) {
+  function makeBody(inst, team = 0, sideMods = {}, traitsActive = {}, env = {}) {
     const cfg = C(), rm = env.radiusMul || 1;
     const base = blankBody(team);
     if (inst.boss) {
@@ -172,8 +172,7 @@
     relax(b);
   }
 
-  // 回合開始效果（炮擊爆炸擊退、毒／電擊觸發首領分身等）在瞄準階段不跑物理，留下的速度會殘留到下一發才突然生效（畫面也會拖尾）：
-  // 效果結算完一律把所有棋子速度歸零，瞄準階段棋子必定靜止
+  // 回合開始效果結算後，瞄準階段不保留擊退速度。
   function startTurn(b) { const r = turnStart(b); b.bodies.forEach(o => { o.vx = o.vy = 0; }); return r; }
   function turnStart(b) {
     const s = b.sides[b.turn], foe = 1 - b.turn;
@@ -346,9 +345,9 @@
     if (tgt.split && !tgt.split.done && tgt.hp > 0 && tgt.hp < tgt.maxHp * tgt.split.at) {
       tgt.split.done = true; tgt.r *= 0.78; tgt.m *= 0.6;
       const c = JSON.parse(JSON.stringify(tgt)); c.i = b.bodies.length; c.x += tgt.r * 1.2; c.y -= tgt.r * 0.4; c.vx = -tgt.vx; c.vy = tgt.vy + 200; c.name += '分身'; c.boss = false; c.split = null;
-      c.ultOn = ''; c.ultRestore = null; c.ultUsed = 0; c.ultStop = 0; // 分身不是首領，查不到首領大招：不可繼承本體施放中的大招狀態（否則 ultHit 讀不到大招資料當機）
+      c.ultOn = ''; c.ultRestore = null; c.ultUsed = 0; c.ultStop = 0;
       b.bodies.push(c); b.events.push({ t: 'bossSplit', x: tgt.x, y: tgt.y });
-      if (b.phase !== 'moving') relax(b); // 瞄準階段（回合開始的毒／電擊）分裂：沒有物理步會把分身推回場內，當下就推開
+      if (b.phase !== 'moving') relax(b);
     }
     if (tgt.hp <= 0 && tgt.ab && tgt.ab.type === 'decoy' && !tgt.decoyUsed && !tgt.temp) { tgt.decoyUsed = true; tgt.hp = tgt.maxHp * tgt.ab.keep; tgt.poison = null; b.events.push({ t: 'decoy', x: tgt.x, y: tgt.y }); } // 替身：每場一次
     const sd = b.sides[tgt.team];
@@ -413,6 +412,10 @@
   }
 
   const hyp = (x, y) => Math.sqrt(x * x + y * y);
+  function collisionStat(o) {
+    const cfg = C();
+    return (cfg.speedDmgTypes || []).includes(o.ab?.type) ? '—' : Math.round((o.atk || 0) * (cfg.hitFlat || 1));
+  }
   function atkOf(o) { return o.ab && o.ab.type === 'rage' ? o.baseAtk * (1 + o.ab.max * (1 - o.hp / o.maxHp)) : o.atk; }
 
   function onHit(b, src, tgt, speed) {
@@ -919,7 +922,8 @@
   }
   function ultHit(b, src, tgt, atk) {
     if (!src.ultRestore) return;
-    const u = ultFor(src); if (!u) return;
+    const u = ultFor(src);
+    if (!u) return; // 分身等臨時棋子可能沿用了 ultRestore，但本身沒有大招資料
     if (u.type === 'quake') { if (tgt.alive) ultPush(src, tgt, u.force); return; }
     if (u.type === 'sticky') {
       ultFear(b, tgt, u.pct);
@@ -995,7 +999,8 @@
   function ultStop(b, mv) {
     mv.ultStop = 1;
     if (!mv.ultRestore) return false;
-    const u = ultFor(mv), atk = atkOf(mv); if (!u) return false;
+    const u = ultFor(mv), atk = atkOf(mv);
+    if (!u) return false;
     const foes = alive(b, 1 - mv.team);
     const nearby = () => foes.filter(o => dist(o, mv) < u.r + o.r);
     switch (u.type) {
@@ -1325,5 +1330,5 @@
   function runShot(b) { let k = 0; while (!step(b) && k++ < 2500); }
 
   FA.battle = { ultFor, ultReady, avail, create, launch, step, endShot, runShot, predict, startTurn, alive, hpSum, traitTiers, dealDamage, canMove, addMods, atkOf, expose,
-    factionTiers, emblemMap, unitTraits, tap, canTap, tapAbility };
+    factionTiers, emblemMap, unitTraits, makeBody, buildSide, collisionStat, tap, canTap, tapAbility };
 })(globalThis);
